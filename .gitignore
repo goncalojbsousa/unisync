@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build & Framework caches
+.svelte-kit/
+.vite/
+build/
+dist/
+.turbo/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+bun-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Docker local volumes
+.data/

@@ -1,0 +1,29 @@
+{
+  "name": "unisync",
+  "private": true,
+  "description": "UniSync — Plataforma académica colaborativa",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "bun run --parallel dev:backend dev:frontend",
+    "dev:backend": "bun --filter @unisync/backend dev",
+    "dev:frontend": "bun --filter @unisync/frontend dev",
+    "build": "bun --filter @unisync/frontend build",
+    "typecheck": "bun --filter '*' typecheck",
+    "format": "bun ./node_modules/@biomejs/biome/bin/biome format --write .",
+    "lint": "bun ./node_modules/@biomejs/biome/bin/biome lint .",
+    "check": "bun ./node_modules/@biomejs/biome/bin/biome check --write .",
+    "db:up": "docker compose up -d mongodb",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f mongodb",
+    "db:seed": "bun --filter @unisync/backend db:seed"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11"
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  }
+}
