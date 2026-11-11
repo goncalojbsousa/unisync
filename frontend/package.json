@@ -1,0 +1,26 @@
+{
+  "name": "@unisync/frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun ../node_modules/vite/bin/vite.js dev",
+    "build": "bun ../node_modules/vite/bin/vite.js build",
+    "preview": "bun ../node_modules/vite/bin/vite.js preview",
+    "prepare": "bun ../node_modules/@sveltejs/kit/svelte-kit.js sync || echo ''",
+    "typecheck": "bun ../node_modules/@sveltejs/kit/svelte-kit.js sync && bun ../node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "better-auth": "^1.2.12",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-auto": "^6.0.0",
+    "@sveltejs/kit": "^2.21.0",
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "svelte": "^5.28.0",
+    "svelte-check": "^4.1.6",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
+  }
+}
