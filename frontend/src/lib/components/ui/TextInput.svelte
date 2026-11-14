@@ -76,7 +76,7 @@ const hintId = $derived(`${id}-hint`);
 
   .input {
     width: 100%;
-    height: 3rem;
+    height: var(--control-height);
     padding: 0 0.875rem;
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -84,9 +84,7 @@ const hintId = $derived(`${id}-hint`);
     font-size: var(--text-sm);
     color: var(--color-text);
     outline: none;
-    transition:
-      border-color var(--transition-fast),
-      box-shadow var(--transition-fast);
+    transition: border-color var(--transition-fast);
   }
 
   .input::placeholder {
@@ -98,10 +96,6 @@ const hintId = $derived(`${id}-hint`);
   }
 
   .input.has-error {
-    border-color: var(--color-danger-border);
-  }
-
-  .input.has-error:focus {
     border-color: var(--color-danger-border);
   }
 

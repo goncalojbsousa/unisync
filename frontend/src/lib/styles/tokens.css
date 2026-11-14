@@ -13,6 +13,7 @@
 
   /* Superfícies claras */
   --color-bg: #ffffff;
+  --color-page-bg: #f6f5f1;
   --color-bg-subtle: #f8f7f4;
   --color-surface: #ffffff;
   --color-surface-muted: #eeede8;
@@ -37,9 +38,13 @@
   /* Estados semânticos */
   --color-success: #28663a;
   --color-warning: #945b0b;
+  --color-info-bg: #eef4ff;
+  --color-info-text: #2c5282;
   --color-danger: #b53229;
   --color-danger-bg: #fdf2f2;
   --color-danger-border: #b53229;
+  --color-alert-bg: #fceae7;
+  --color-alert-border: #f3c6bf;
 
   /* Estados desativados */
   --color-disabled-bg: #eeede8;
@@ -82,6 +87,9 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
+
+  /* Controlos */
+  --control-height: 2.875rem;
 
   /* Transições */
   --transition-fast: 150ms ease;

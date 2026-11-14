@@ -42,7 +42,7 @@ let {
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-height: 3rem;
+    min-height: var(--control-height);
     padding: 0 var(--space-5);
     border-radius: var(--radius-md);
     font-size: var(--text-sm);
@@ -50,8 +50,7 @@ let {
     transition:
       background-color var(--transition-fast),
       border-color var(--transition-fast),
-      color var(--transition-fast),
-      opacity var(--transition-fast);
+      color var(--transition-fast);
   }
 
   .full-width {

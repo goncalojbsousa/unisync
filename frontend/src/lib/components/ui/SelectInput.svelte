@@ -97,7 +97,7 @@ const hintId = $derived(`${id}-hint`);
 
   .select {
     width: 100%;
-    height: 3rem;
+    height: var(--control-height);
     padding: 0 2.5rem 0 0.875rem;
     appearance: none;
     background-color: var(--color-surface);

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Fundo escuro institucional -->
+  <rect width="64" height="64" rx="15" fill="#1F1F1D" />
+
+  <!-- Ponto e onda quadrada de sincronização (marca UniSync) -->
+  <circle cx="15.5" cy="19.5" r="4.2" fill="#F0AB24" />
+  <path
+    d="M23.5 22H29.5V15.5H38V22H44.5V15.5H51V22.5"
+    stroke="#F0AB24"
+    stroke-width="3.6"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Monograma geométrico "u" (branco) + "s" (âmbar) -->
+  <path
+    d="M12.5 31V42.5C12.5 47.4 16.1 50.5 21 50.5C24.2 50.5 26.6 49.1 28 46.8V49.8H33.2V31H27.7V41.5C27.7 44.3 25.9 45.9 23.2 45.9C20.5 45.9 18.8 44.3 18.8 41.5V31H12.5Z"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M44.6 50.6C49.6 50.6 53 48.1 53 44.3C53 41 50.8 39.3 46.2 38.4L44.2 38C42.4 37.6 41.7 37 41.7 36.1C41.7 35 42.9 34.2 44.7 34.2C46.7 34.2 48.2 35.1 49.1 36.4L52.6 33.4C50.9 31.3 48.2 30.2 44.7 30.2C39.8 30.2 36.5 32.7 36.5 36.4C36.5 39.7 38.7 41.4 43.1 42.3L45.1 42.7C47 43.1 47.7 43.7 47.7 44.7C47.7 45.9 46.5 46.7 44.6 46.7C42.3 46.7 40.5 45.7 39.4 44.2L35.8 47.3C37.7 49.5 40.8 50.6 44.6 50.6Z"
+    fill="#F0AB24"
+  />
+</svg>
