@@ -3,6 +3,7 @@ import { goto } from "$app/navigation";
 import { loginWithEmail } from "$lib/auth/service";
 import {
   getInstitutionalEmailError,
+  isInstitutionalEmail,
   type LoginFormErrors,
   validateLoginForm,
 } from "$lib/auth/validation";
@@ -69,6 +70,9 @@ async function handleSubmit(event: SubmitEvent) {
       bind:value={email}
       onblur={() => {
         emailTouched = true;
+        if (errors.email && isInstitutionalEmail(email)) {
+          errors = { ...errors, email: undefined };
+        }
       }}
     />
 
@@ -105,10 +109,6 @@ async function handleSubmit(event: SubmitEvent) {
     <p class="switch-auth">
       <span>Ainda não tens conta?</span>
       <a class="switch-link" href="/registo">Criar conta</a>
-    </p>
-
-    <p class="legal-note">
-      Ao entrar, aceitas as condições de utilização e a política de privacidade.
     </p>
   {/snippet}
 </AuthLayout>
@@ -149,45 +149,29 @@ async function handleSubmit(event: SubmitEvent) {
     font-weight: 500;
   }
 
-  .access-note,
-  .legal-note {
+  .access-note {
     margin: 0;
     font-size: var(--text-xs);
     color: var(--color-text-muted);
     line-height: 1.5;
-  }
-
-  .legal-note {
-    margin-top: var(--space-3);
+    text-align: center;
   }
 
   .switch-auth {
     margin: 0;
     font-size: var(--text-xs);
-    color: var(--color-text);
-    font-weight: 700;
+    color: var(--color-text-muted);
     display: flex;
+    justify-content: center;
     gap: 0.25rem;
   }
 
   .switch-link {
-    text-decoration: none;
+    color: var(--color-text);
+    font-weight: 700;
   }
 
   .switch-link:hover {
     text-decoration: underline;
-  }
-
-  @media (max-width: 959px) {
-    .switch-auth {
-      justify-content: center;
-      color: var(--color-text-muted);
-      font-weight: 400;
-    }
-
-    .switch-link {
-      color: var(--color-text);
-      font-weight: 700;
-    }
   }
 </style>

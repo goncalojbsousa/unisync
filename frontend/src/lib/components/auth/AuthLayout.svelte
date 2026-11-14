@@ -6,11 +6,26 @@ import SemesterPreviewCard from "./SemesterPreviewCard.svelte";
 interface Props {
   title: string;
   subtitle: string;
+  compact?: boolean;
+  heroEyebrow?: string;
+  heroHeading?: string;
+  heroSubtitle?: string;
+  heroCard?: Snippet;
   children: Snippet;
   footer?: Snippet;
 }
 
-let { title, subtitle, children, footer }: Props = $props();
+let {
+  title,
+  subtitle,
+  compact = false,
+  heroEyebrow = "MENOS SURPRESAS. MAIS EQUILÍBRIO.",
+  heroHeading = "O semestre é de todos.",
+  heroSubtitle = "Planeia as avaliações com a tua turma.",
+  heroCard,
+  children,
+  footer,
+}: Props = $props();
 </script>
 
 <div class="auth-shell">
@@ -20,19 +35,23 @@ let { title, subtitle, children, footer }: Props = $props();
       <span class="institution-badge hero-badge">UNIPVC</span>
 
       <div class="hero-copy">
-        <p class="hero-eyebrow">MENOS SURPRESAS. MAIS EQUILÍBRIO.</p>
-        <h2 class="hero-heading">O semestre é de todos.</h2>
-        <p class="hero-subtitle">Planeia as avaliações com a tua turma.</p>
+        <p class="hero-eyebrow">{heroEyebrow}</p>
+        <h2 class="hero-heading">{heroHeading}</h2>
+        <p class="hero-subtitle">{heroSubtitle}</p>
       </div>
 
-      <SemesterPreviewCard />
+      {#if heroCard}
+        {@render heroCard()}
+      {:else}
+        <SemesterPreviewCard />
+      {/if}
 
       <p class="hero-footnote">UNIPVC · Comunidade académica</p>
     </div>
   </aside>
 
   <!-- Painel direito com formulário -->
-  <main class="form-panel">
+  <main class="form-panel" class:compact>
     <div class="form-container">
       <header class="form-header">
         <BrandLogo subtitle="Calendário colaborativo de avaliações" />
@@ -58,10 +77,6 @@ let { title, subtitle, children, footer }: Props = $props();
       <div class="mobile-institution">
         <span class="institution-badge mobile-badge">UNIPVC</span>
       </div>
-
-      <a class="support-link" href="mailto:suporte@ipvc.pt">
-        Precisas de ajuda? Contacta o suporte <span aria-hidden="true">↗</span>
-      </a>
     </div>
   </main>
 </div>
@@ -79,7 +94,7 @@ let { title, subtitle, children, footer }: Props = $props();
     display: none;
     background-color: var(--color-hero-bg);
     color: var(--color-hero-text);
-    padding: var(--space-12) var(--space-10);
+    padding: var(--space-10);
   }
 
   .hero-inner {
@@ -89,7 +104,7 @@ let { title, subtitle, children, footer }: Props = $props();
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: var(--space-8);
+    gap: var(--space-6);
     min-height: 100%;
   }
 
@@ -113,7 +128,7 @@ let { title, subtitle, children, footer }: Props = $props();
   .hero-copy {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
 
   .hero-eyebrow {
@@ -148,13 +163,15 @@ let { title, subtitle, children, footer }: Props = $props();
   .form-panel {
     display: flex;
     justify-content: center;
-    align-items: flex-start;
-    padding: var(--space-8) var(--space-6) var(--space-12);
+    align-items: center;
+    min-height: 100vh;
+    padding: var(--space-8) var(--space-6);
   }
 
   .form-container {
     width: 100%;
     max-width: 28rem;
+    margin: auto 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
@@ -209,11 +226,14 @@ let { title, subtitle, children, footer }: Props = $props();
   .form-footer {
     display: flex;
     flex-direction: column;
+    align-items: center;
+    text-align: center;
     gap: var(--space-3);
   }
 
   .mobile-institution {
-    display: block;
+    display: flex;
+    justify-content: center;
     margin-top: var(--space-2);
   }
 
@@ -222,15 +242,31 @@ let { title, subtitle, children, footer }: Props = $props();
     color: var(--color-text);
   }
 
-  .support-link {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-text);
-    width: fit-content;
+  /* Modo compacto (formulário de registo sem scroll em desktop) */
+  .form-panel.compact {
+    --control-height: 2.5rem;
+    padding: var(--space-5) var(--space-6);
   }
 
-  .support-link:hover {
-    text-decoration: underline;
+  .form-panel.compact .form-container {
+    max-width: 31rem;
+    gap: var(--space-4);
+  }
+
+  .form-panel.compact .form-header {
+    gap: var(--space-3);
+  }
+
+  .form-panel.compact .heading-group {
+    gap: 0.25rem;
+  }
+
+  .form-panel.compact .form-title {
+    font-size: 1.625rem;
+  }
+
+  .form-panel.compact :global(.logo) {
+    height: 2.25rem;
   }
 
   @media (min-width: 960px) {
@@ -243,8 +279,11 @@ let { title, subtitle, children, footer }: Props = $props();
     }
 
     .form-panel {
-      align-items: center;
-      padding: var(--space-12) var(--space-10);
+      padding: var(--space-10);
+    }
+
+    .form-panel.compact {
+      padding: var(--space-5) var(--space-10);
     }
 
     .mobile-institution {

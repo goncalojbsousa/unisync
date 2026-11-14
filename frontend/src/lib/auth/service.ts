@@ -77,3 +77,11 @@ export async function registerWithEmail(payload: RegisterPayload): Promise<AuthA
     };
   }
 }
+
+export async function logoutSession(): Promise<void> {
+  try {
+    await authClient.signOut();
+  } catch {
+    // Em modo offline/sem backend, permite redirecionar para /login na mesma.
+  }
+}
