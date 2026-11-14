@@ -81,6 +81,11 @@ onMount(() => {
         {/if}
       </div>
     </div>
+
+    <div class="auth-links">
+      <a class="link-primary" href="/login">Ir para Login</a>
+      <a class="link-secondary" href="/registo">Ir para Registo</a>
+    </div>
   </section>
 </main>
 
@@ -153,5 +158,35 @@ onMount(() => {
   small {
     color: var(--color-text-muted);
     font-size: 0.75rem;
+  }
+
+  .auth-links {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .link-primary,
+  .link-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.625rem 1.125rem;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .link-primary {
+    background-color: var(--color-primary);
+    color: var(--color-primary-text);
+    border: 1.5px solid var(--color-primary-border);
+  }
+
+  .link-secondary {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
   }
 </style>
