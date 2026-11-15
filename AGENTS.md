@@ -31,11 +31,13 @@ Este documento define as regras obrigatórias para qualquer agente de IA que tra
 ## 4. Regras de Git e Commits
 
 ### Proibição de co-autoria / atribuição a agentes
+
 - **Nenhum agente se deve colocar como colaborador ou co-autor no Git.**
 - **Nunca** adiciones trailers como `Co-authored-by:`, `Signed-off-by:` de agentes/ferramentas de IA, nem alteres `user.name` ou `user.email` do Git.
 - Os commits devem pertencer exclusivamente ao autor humano configurado no repositório local.
 
 ### Nomenclatura de Commits
+
 Segue obrigatoriamente a convenção já utilizada no histórico do repositório (**Conventional Commits** em inglês, descrição no imperativo, em minúsculas e sem ponto final):
 
 ```text
@@ -43,6 +45,7 @@ Segue obrigatoriamente a convenção já utilizada no histórico do repositório
 ```
 
 Tipos recomendados:
+
 - `feat:` — nova funcionalidade (ex.: `feat: add login and registration pages with modular UI components`)
 - `fix:` — correção de bug (ex.: `fix: validate @ipvc.pt domain on registration form`)
 - `refactor:` — refatoração sem alteração de comportamento
@@ -52,6 +55,7 @@ Tipos recomendados:
 - `test:` — testes automatizados
 
 Exemplos reais do repositório:
+
 - `feat: scaffold Svelte 5 frontend with SvelteKit and base styles`
 - `feat: integrate Better Auth with MongoDB adapter and session plugin`
 - `docs: add project README and UI mockups`

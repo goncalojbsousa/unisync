@@ -40,6 +40,7 @@ bun run dev
 ```
 
 Endereços locais:
+
 - Frontend: `http://localhost:5173`
 - API: `http://localhost:3000/api/v1/health`
 - OpenAPI: `http://localhost:3000/docs`
