@@ -3,8 +3,10 @@ import type { Snippet } from "svelte";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import { logoutSession } from "$lib/auth/service";
+import NotificationsMenu from "$lib/components/layout/NotificationsMenu.svelte";
 import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
 import Button from "$lib/components/ui/Button.svelte";
+import { getUserInitials } from "$lib/onboarding/catalog";
 
 interface Props {
   courseLabel: string;
@@ -15,6 +17,7 @@ interface Props {
   notificationsCount?: number;
   profileHref?: string;
   onAddAssessment?: () => void;
+  onOpenProposal?: () => void;
   children: Snippet;
 }
 
@@ -25,8 +28,9 @@ let {
   userRoleLabel = "Estudante · UNIPVC",
   unitsCount,
   notificationsCount = 0,
-  profileHref = "/onboarding",
+  profileHref = "/perfil",
   onAddAssessment,
+  onOpenProposal,
   children,
 }: Props = $props();
 
@@ -57,22 +61,68 @@ function handleWindowKeydown(event: KeyboardEvent) {
 
 const navItems = [
   { id: "calendario", label: "Calendário", href: "/" },
-  { id: "propostas", label: "Propostas", href: "/#proposta" },
-  { id: "notificacoes", label: "Notificações", href: "/#avaliacoes" },
+  { id: "propostas", label: "Propostas", href: "/propostas" },
   { id: "docente", label: "Vista docente", href: "/#carga" },
-  { id: "perfil", label: "Perfil", href: "/onboarding" },
+  { id: "perfil", label: "Perfil", href: "/perfil" },
 ] as const;
 
 const activePath = $derived(page.url.pathname);
-const userInitials = $derived(
-  userName
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "US"
-);
+
+function isNavItemActive(itemId: (typeof navItems)[number]["id"]): boolean {
+  if (itemId === "calendario") return activePath === "/";
+  if (itemId === "propostas") return activePath.startsWith("/propostas");
+  if (itemId === "perfil") return activePath.startsWith("/perfil");
+  return false;
+}
+const userInitials = $derived(getUserInitials(userName));
 </script>
+
+{#snippet navIcon(id: (typeof navItems)[number]["id"])}
+  {#if id === "calendario"}
+    <svg viewBox="0 0 20 20" fill="none">
+      <rect x="3" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
+      <rect x="11" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
+      <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
+      <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
+    </svg>
+  {:else if id === "propostas"}
+    <svg viewBox="0 0 20 20" fill="none">
+      <rect x="4" y="3" width="12" height="14" rx="2" stroke="currentColor" stroke-width="1.6" />
+      <path
+        d="M7.5 10L9.2 11.7L12.8 8.1"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  {:else if id === "docente"}
+    <svg viewBox="0 0 20 20" fill="none">
+      <path
+        d="M10 4L17 7.5L10 11L3 7.5L10 4Z"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M6 9.5V13C6 14.4 7.8 15.5 10 15.5C12.2 15.5 14 14.4 14 13V9.5"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+      />
+    </svg>
+  {:else}
+    <svg viewBox="0 0 20 20" fill="none">
+      <circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.6" />
+      <path
+        d="M4.5 16.2C5.4 13.5 7.4 12.2 10 12.2C12.6 12.2 14.6 13.5 15.5 16.2"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+      />
+    </svg>
+  {/if}
+{/snippet}
 
 <svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />
 
@@ -85,58 +135,32 @@ const userInitials = $derived(
         <span class="brand-caption">CALENDÁRIO COLABORATIVO</span>
       </a>
 
-      <span class="institution-badge">UNIPVC</span>
+      <div class="institution-badge">
+        <span>UNIPVC · ESTG</span>
+        <span class="institution-dot" aria-hidden="true"></span>
+      </div>
 
       <nav class="side-nav" aria-label="Navegação principal">
         {#each navItems.filter((item) => item.id !== "perfil") as item (item.id)}
-          {@const isActive = item.id === "calendario" && activePath === "/"}
+          {@const isActive = isNavItemActive(item.id)}
           <a class="nav-link" class:active={isActive} href={item.href}>
             <span class="nav-icon" aria-hidden="true">
-              {#if item.id === "calendario"}
-                <svg viewBox="0 0 20 20" fill="none">
-                  <rect x="3" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-                  <rect x="11" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-                  <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-                  <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-                </svg>
-              {:else if item.id === "propostas"}
-                <svg viewBox="0 0 20 20" fill="none">
-                  <rect x="4" y="3" width="12" height="14" rx="2" stroke="currentColor" stroke-width="1.6" />
-                  <path d="M7.5 10L9.2 11.7L12.8 8.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              {:else if item.id === "notificacoes"}
-                <svg viewBox="0 0 20 20" fill="none">
-                  <path d="M10 3.5C7.5 3.5 5.5 5.5 5.5 8V11.5L4 13.5H16L14.5 11.5V8C14.5 5.5 12.5 3.5 10 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-                  <path d="M8.5 15.8C8.9 16.5 9.4 16.8 10 16.8C10.6 16.8 11.1 16.5 11.5 15.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                </svg>
-              {:else if item.id === "docente"}
-                <svg viewBox="0 0 20 20" fill="none">
-                  <path d="M10 4L17 7.5L10 11L3 7.5L10 4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-                  <path d="M6 9.5V13C6 14.4 7.8 15.5 10 15.5C12.2 15.5 14 14.4 14 13V9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                </svg>
-              {:else}
-                <svg viewBox="0 0 20 20" fill="none">
-                  <circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.6" />
-                  <path d="M4.5 16.2C5.4 13.5 7.4 12.2 10 12.2C12.6 12.2 14.6 13.5 15.5 16.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                </svg>
-              {/if}
+              {@render navIcon(item.id)}
             </span>
             <span>{item.label}</span>
-            {#if item.id === "notificacoes" && notificationsCount > 0}
-              <span class="nav-count">{notificationsCount}</span>
-            {/if}
           </a>
         {/each}
       </nav>
+    </div>
 
+    <div class="sidebar-bottom">
       <div class="term-card">
         <span class="term-eyebrow">ANO LETIVO 2025/26</span>
         <strong class="term-title">1.º semestre</strong>
-        <span class="term-meta">15 semanas · {unitsCount} UCs</span>
+        <span class="term-meta">15 semanas · {unitsCount} {unitsCount === 1 ? "UC ativa" : "UCs ativas"}</span>
       </div>
-    </div>
 
-    <div class="user-menu-anchor" bind:this={userMenuEl}>
+      <div class="user-menu-anchor" bind:this={userMenuEl}>
       {#if isUserMenuOpen}
         <div class="user-menu" role="menu" aria-label="Opções da conta">
           <a
@@ -213,6 +237,7 @@ const userInitials = $derived(
           />
         </svg>
       </button>
+      </div>
     </div>
   </aside>
 
@@ -224,7 +249,13 @@ const userInitials = $derived(
         <BrandLogo theme="dark" />
         <span class="mobile-sub">Estudante · 1.º semestre</span>
       </div>
-      <span class="avatar-initials" aria-label={userName}>{userInitials}</span>
+      <div class="mobile-actions">
+        {#if onOpenProposal}
+          <Button size="sm" onclick={onOpenProposal}>Abrir votação</Button>
+        {/if}
+        <NotificationsMenu count={notificationsCount} theme="dark" />
+        <span class="avatar-initials" aria-label={userName}>{userInitials}</span>
+      </div>
     </header>
 
     <!-- Cabeçalho desktop claro -->
@@ -235,8 +266,15 @@ const userInitials = $derived(
       </div>
 
       <div class="topbar-actions">
-        <span class="sync-status">Atualizado agora</span>
-        <Button onclick={onAddAssessment}>
+        <span class="sync-status">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span>Atualizado agora</span>
+        </span>
+        <NotificationsMenu count={notificationsCount} theme="light" />
+        {#if onOpenProposal}
+          <Button size="sm" onclick={onOpenProposal}>Abrir votação</Button>
+        {/if}
+        <Button size="sm" onclick={onAddAssessment}>
           <span aria-hidden="true">+</span>
           <span>Adicionar avaliação</span>
         </Button>
@@ -258,36 +296,10 @@ const userInitials = $derived(
   <!-- Navegação inferior (telemóvel) -->
   <nav class="bottom-nav" aria-label="Navegação inferior">
     {#each navItems as item (item.id)}
-      {@const isActive = item.id === "calendario" && activePath === "/"}
+      {@const isActive = isNavItemActive(item.id)}
       <a class="bottom-link" class:active={isActive} href={item.href}>
         <span class="bottom-icon" aria-hidden="true">
-          {#if item.id === "calendario"}
-            <svg viewBox="0 0 20 20" fill="none">
-              <rect x="3" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-              <rect x="11" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-              <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-              <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-            </svg>
-          {:else if item.id === "propostas"}
-            <svg viewBox="0 0 20 20" fill="none">
-              <rect x="4" y="3" width="12" height="14" rx="2" stroke="currentColor" stroke-width="1.6" />
-              <path d="M7.5 10L9.2 11.7L12.8 8.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          {:else if item.id === "notificacoes"}
-            <svg viewBox="0 0 20 20" fill="none">
-              <path d="M10 3.5C7.5 3.5 5.5 5.5 5.5 8V11.5L4 13.5H16L14.5 11.5V8C14.5 5.5 12.5 3.5 10 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-            </svg>
-          {:else if item.id === "docente"}
-            <svg viewBox="0 0 20 20" fill="none">
-              <path d="M10 4L17 7.5L10 11L3 7.5L10 4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-              <path d="M6 9.5V13C6 14.4 7.8 15.5 10 15.5C12.2 15.5 14 14.4 14 13V9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-          {:else}
-            <svg viewBox="0 0 20 20" fill="none">
-              <circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.6" />
-              <path d="M4.5 16.2C5.4 13.5 7.4 12.2 10 12.2C12.6 12.2 14.6 13.5 15.5 16.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-          {/if}
+          {@render navIcon(item.id)}
         </span>
         <span>{item.label}</span>
       </a>
@@ -338,30 +350,42 @@ const userInitials = $derived(
   }
 
   .institution-badge {
-    margin: 0 var(--space-2);
-    padding: 0.55rem 0.75rem;
+    margin: 0 var(--space-1);
+    padding: 0.45rem 0.7rem;
     border-radius: var(--radius-sm);
+    background-color: var(--color-hero-card);
     border: 1px solid var(--color-hero-border);
-    font-size: var(--text-xs);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     color: var(--color-hero-text);
+  }
+
+  .institution-dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-primary);
+    flex-shrink: 0;
   }
 
   .side-nav {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.35rem;
   }
 
   .nav-link {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    padding: 0.65rem 0.75rem;
-    border-radius: var(--radius-md);
-    font-size: var(--text-sm);
-    font-weight: 500;
+    gap: 0.625rem;
+    padding: 0.5625rem 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.84rem;
+    font-weight: 600;
     color: var(--color-hero-muted);
     transition:
       background-color var(--transition-fast),
@@ -374,59 +398,62 @@ const userInitials = $derived(
   }
 
   .nav-link.active {
-    background-color: var(--color-hero-card);
-    color: var(--color-hero-text);
+    background-color: var(--color-primary);
+    color: var(--color-primary-text);
     font-weight: 700;
   }
 
   .nav-link.active .nav-icon {
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   .nav-icon {
-    width: 1.125rem;
-    height: 1.125rem;
+    width: 1.05rem;
+    height: 1.05rem;
     display: inline-flex;
     flex-shrink: 0;
   }
 
-  .nav-count {
-    margin-left: auto;
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-hero-muted);
+  .sidebar-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
   }
 
   .term-card {
-    margin: var(--space-2) var(--space-2) 0;
-    padding: var(--space-4);
+    margin: 0 var(--space-1);
+    padding: 0.75rem 0.85rem;
     border-radius: var(--radius-md);
     background-color: var(--color-hero-card);
+    border: 1px solid var(--color-hero-border);
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.18rem;
   }
 
   .term-eyebrow {
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     color: var(--color-hero-muted);
   }
 
   .term-title {
     font-size: var(--text-sm);
+    font-weight: 700;
     color: var(--color-hero-text);
   }
 
   .term-meta {
-    font-size: var(--text-xs);
+    font-size: 0.7rem;
     color: var(--color-hero-muted);
   }
 
   .user-menu-anchor {
     position: relative;
     margin: 0 var(--space-1);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-hero-border);
   }
 
   .user-card {
@@ -434,11 +461,11 @@ const userInitials = $derived(
     text-align: left;
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: 0.6rem 0.7rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-hero-card);
-    border: 1px solid var(--color-hero-border);
+    gap: 0.625rem;
+    padding: 0.45rem 0.55rem;
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    border: 1px solid transparent;
     color: var(--color-hero-text);
     transition:
       border-color var(--transition-fast),
@@ -447,20 +474,21 @@ const userInitials = $derived(
 
   .user-card:hover,
   .user-card.open {
-    border-color: var(--color-primary);
+    background-color: var(--color-hero-card);
+    border-color: var(--color-hero-border);
   }
 
   .user-avatar {
-    width: 2.1rem;
-    height: 2.1rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-hero-bg);
-    border: 1.5px solid var(--color-primary);
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-hero-card);
+    border: 1px solid var(--color-hero-border);
     color: var(--color-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.6875rem;
+    font-size: 0.72rem;
     font-weight: 800;
     flex-shrink: 0;
   }
@@ -513,7 +541,7 @@ const userInitials = $derived(
     border-radius: var(--radius-md);
     background-color: var(--color-hero-card);
     border: 1px solid var(--color-hero-border);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--shadow-popover-dark);
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
@@ -603,6 +631,12 @@ const userInitials = $derived(
     color: var(--color-hero-muted);
   }
 
+  .mobile-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
   .avatar-initials {
     width: 2.25rem;
     height: 2.25rem;
@@ -646,18 +680,31 @@ const userInitials = $derived(
   .topbar-actions {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   .sync-status {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-page-bg);
+    border: 1px solid var(--color-border-subtle);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+  }
+
+  .sync-dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-success);
   }
 
   .page-content {
     width: 100%;
-    max-width: 72rem;
-    margin: 0 auto;
     padding: var(--space-5) var(--space-4) 5.5rem;
     display: flex;
     flex-direction: column;
@@ -677,7 +724,7 @@ const userInitials = $derived(
     background-color: var(--color-hero-bg);
     border-top: 1px solid var(--color-hero-border);
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 0.5rem 0.25rem;
   }
 
@@ -709,13 +756,22 @@ const userInitials = $derived(
     .app-shell {
       display: grid;
       grid-template-columns: 14.5rem minmax(0, 1fr);
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
     }
 
     .sidebar {
       display: flex;
-      position: sticky;
-      top: 0;
-      height: 100vh;
+      height: 100%;
+      overflow-y: auto;
+      overscroll-behavior: none;
+    }
+
+    .main-column {
+      height: 100%;
+      overflow-y: auto;
+      overscroll-behavior: none;
     }
 
     .mobile-header,
