@@ -6,6 +6,7 @@ interface Props {
   value: string;
   placeholder?: string;
   helper?: string;
+  success?: string | null;
   error?: string | null;
   required?: boolean;
   autocomplete?: string;
@@ -19,6 +20,7 @@ let {
   value = $bindable(""),
   placeholder = "",
   helper,
+  success = null,
   error = null,
   required = false,
   autocomplete,
@@ -45,13 +47,15 @@ const hintId = $derived(`${id}-hint`);
     class="input"
     class:has-error={Boolean(error)}
     aria-invalid={Boolean(error)}
-    aria-describedby={error || helper ? hintId : undefined}
+    aria-describedby={error || success || helper ? hintId : undefined}
     bind:value
     {onblur}
   />
 
   {#if error}
     <p id={hintId} class="message error" role="alert">{error}</p>
+  {:else if success}
+    <p id={hintId} class="message success">{success}</p>
   {:else if helper}
     <p id={hintId} class="message helper">{helper}</p>
   {/if}
@@ -61,7 +65,7 @@ const hintId = $derived(`${id}-hint`);
   .field {
     display: flex;
     flex-direction: column;
-    gap: 0.375rem;
+    gap: 0.3rem;
   }
 
   .label {
@@ -96,17 +100,22 @@ const hintId = $derived(`${id}-hint`);
   }
 
   .input.has-error {
-    border-color: var(--color-danger-border);
+    border-color: var(--color-danger);
   }
 
   .message {
     margin: 0;
     font-size: var(--text-xs);
-    line-height: 1.4;
+    line-height: 1.35;
   }
 
   .helper {
     color: var(--color-text-muted);
+  }
+
+  .success {
+    color: var(--color-success);
+    font-weight: 600;
   }
 
   .error {

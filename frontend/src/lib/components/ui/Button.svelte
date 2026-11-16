@@ -4,6 +4,7 @@ import type { Snippet } from "svelte";
 interface Props {
   type?: "button" | "submit" | "reset";
   variant?: "primary" | "ghost";
+  size?: "md" | "sm";
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
@@ -14,6 +15,7 @@ interface Props {
 let {
   type = "button",
   variant = "primary",
+  size = "md",
   disabled = false,
   loading = false,
   fullWidth = false,
@@ -24,7 +26,7 @@ let {
 
 <button
   {type}
-  class="btn btn-{variant}"
+  class="btn btn-{variant} btn-{size}"
   class:full-width={fullWidth}
   disabled={disabled || loading}
   aria-busy={loading}
@@ -51,6 +53,12 @@ let {
       background-color var(--transition-fast),
       border-color var(--transition-fast),
       color var(--transition-fast);
+  }
+
+  .btn-sm {
+    min-height: 2.25rem;
+    padding: 0 var(--space-4);
+    font-size: var(--text-xs);
   }
 
   .full-width {
@@ -81,12 +89,12 @@ let {
   .btn-ghost {
     background-color: transparent;
     color: var(--color-text);
-    border: 1px solid var(--color-border);
+    border: 1.5px solid var(--color-border-strong);
   }
 
   .btn-ghost:hover:not(:disabled) {
-    background-color: var(--color-bg-subtle);
-    border-color: var(--color-border-strong);
+    background-color: var(--color-surface-muted);
+    border-color: var(--color-text-muted);
   }
 
   .spinner {
