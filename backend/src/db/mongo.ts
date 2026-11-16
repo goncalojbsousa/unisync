@@ -1,7 +1,7 @@
 import { type Db, MongoClient } from "mongodb";
 import { env } from "../config/env";
 
-export const mongoClient = new MongoClient(env.mongodbUri, {
+const mongoClient = new MongoClient(env.mongodbUri, {
   serverSelectionTimeoutMS: 5000,
 });
 
@@ -29,8 +29,9 @@ export async function pingMongo(): Promise<boolean> {
 }
 
 export async function disconnectMongo(): Promise<void> {
-  if (connected) {
+  try {
     await mongoClient.close();
+  } finally {
     connected = false;
   }
 }

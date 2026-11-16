@@ -2,7 +2,7 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { ensureIndexes } from "./db/indexes";
 import { connectMongo, disconnectMongo } from "./db/mongo";
-import { socketEngine } from "./ws/socket";
+import { io, socketEngine } from "./ws/socket";
 
 async function bootstrap() {
   try {
@@ -35,6 +35,7 @@ async function bootstrap() {
 
   const shutdown = async (signal: string) => {
     console.log(`\n[api] A encerrar servidor (${signal})...`);
+    await io.close();
     await disconnectMongo();
     process.exit(0);
   };

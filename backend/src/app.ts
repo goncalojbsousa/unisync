@@ -5,6 +5,7 @@ import { env } from "./config/env";
 import { auth } from "./lib/auth";
 import { healthRoutes } from "./modules/health/health.routes";
 import { authPlugin } from "./plugins/auth.plugin";
+import type { ApiErrorResponse } from "./types/api";
 import { socketEngine } from "./ws/socket";
 
 export function createApp() {
@@ -52,7 +53,7 @@ export function createApp() {
         }
       )
     )
-    .onError(({ code, error, set }) => {
+    .onError(({ code, error, set }): ApiErrorResponse => {
       if (code === "NOT_FOUND") {
         set.status = 404;
         return {
@@ -74,6 +75,7 @@ export function createApp() {
         };
       }
 
+      console.error("[api] Erro inesperado:", error);
       set.status = 500;
       return {
         error: {
