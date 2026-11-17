@@ -1,109 +1,128 @@
 <script lang="ts">
-import SelectInput from "$lib/components/ui/SelectInput.svelte";
 import type { DashboardAssessment } from "$lib/dashboard/data";
-import type { SelectedUnit } from "$lib/onboarding/catalog";
+import {
+  getEffectiveAssessmentWeek,
+  getSemesterWeekMeta,
+  isProposalTargetAssessment,
+  type TimelineTrack,
+} from "$lib/dashboard/timeline";
+import type { ProposalItem } from "$lib/proposals/data";
 
 interface Props {
   assessments: DashboardAssessment[];
-  units?: SelectedUnit[];
-  selectedWeek: number | null;
-  onClearWeek: () => void;
+  tracks: TimelineTrack[];
+  selectedWeek: number;
+  activeProposal: ProposalItem | null;
+  simulateProposal: boolean;
+  onSelectWeek: (week: number) => void;
+  onSelectAssessment: (assessment: DashboardAssessment) => void;
 }
 
-let { assessments, units = [], selectedWeek, onClearWeek }: Props = $props();
+let {
+  assessments,
+  tracks,
+  selectedWeek,
+  activeProposal,
+  simulateProposal,
+  onSelectWeek,
+  onSelectAssessment,
+}: Props = $props();
 
-let unitFilter = $state("all");
-let typeFilter = $state("all");
-
-const unitOptions = $derived([
-  { value: "all", label: "Todas as UCs" },
-  ...Array.from(
-    new Set([...units.map((unit) => unit.acronym), ...assessments.map((item) => item.unitAcronym)])
-  ).map((acronym) => ({
-    value: acronym,
-    label: acronym,
-  })),
-]);
-
-const typeOptions = [
-  { value: "all", label: "Todos os tipos" },
-  { value: "Teste escrito", label: "Teste escrito" },
-  { value: "Teste prático", label: "Teste prático" },
-  { value: "Mini-teste", label: "Mini-teste" },
-];
-
-const filtered = $derived(
-  assessments.filter((item) => {
-    if (selectedWeek !== null && item.week !== selectedWeek) return false;
-    if (unitFilter !== "all" && item.unitAcronym !== unitFilter) return false;
-    if (typeFilter !== "all" && item.type !== typeFilter) return false;
-    return true;
-  })
+const trackColors = $derived(
+  new Map(tracks.map((track) => [track.acronym.toUpperCase(), track.colorVar]))
 );
+
+const weekMeta = $derived(getSemesterWeekMeta(selectedWeek));
+
+const weekAssessments = $derived(
+  assessments.filter(
+    (item) => getEffectiveAssessmentWeek(item, activeProposal, simulateProposal) === selectedWeek
+  )
+);
+
+function getTrackColor(acronym: string): string {
+  return trackColors.get(acronym.toUpperCase()) ?? "var(--color-text-muted)";
+}
 </script>
 
-<section id="avaliacoes" class="card">
-  <h2 class="card-title">Próximas avaliações</h2>
+<section class="card" aria-label={`Avaliações da semana ${selectedWeek}`}>
+  <header class="card-header">
+    <div>
+      <h2 class="card-title">Semana {selectedWeek} · {weekMeta.label}</h2>
+      <p class="card-sub">
+        {#if weekAssessments.length === 1}
+          1 avaliação agendada nesta semana
+        {:else}
+          {weekAssessments.length} avaliações agendadas nesta semana
+        {/if}
+        {#if simulateProposal}
+          · modo simulação
+        {/if}
+      </p>
+    </div>
 
-  <div class="filters">
-    <SelectInput
-      id="filter-unit"
-      label="Unidade curricular"
-      options={unitOptions}
-      bind:value={unitFilter}
-    />
+    <div class="week-nav">
+      <button
+        type="button"
+        class="nav-step-btn"
+        disabled={selectedWeek <= 1}
+        onclick={() => onSelectWeek(Math.max(1, selectedWeek - 1))}
+      >
+        ← Ant.
+      </button>
+      <button
+        type="button"
+        class="nav-step-btn"
+        disabled={selectedWeek >= 15}
+        onclick={() => onSelectWeek(Math.min(15, selectedWeek + 1))}
+      >
+        Seg. →
+      </button>
+    </div>
+  </header>
 
-    <SelectInput
-      id="filter-type"
-      label="Tipo de avaliação"
-      options={typeOptions}
-      bind:value={typeFilter}
-    />
-  </div>
-
-  <div class="week-heading">
-    <span class="week-title">
-      {#if selectedWeek !== null}
-        Semana {selectedWeek}
+  {#if weekAssessments.length === 0}
+    <div class="empty-week">
+      {#if assessments.length === 0}
+        Ainda não existem avaliações registadas. Usa “+ Adicionar avaliação” para começar.
       {:else}
-        Todas as semanas
-      {/if}
-    </span>
-
-    <div class="week-right">
-      <span class="count-label">
-        {filtered.length} {filtered.length === 1 ? "avaliação" : "avaliações"}
-      </span>
-      {#if selectedWeek !== null}
-        <button type="button" class="clear-btn" onclick={onClearWeek}>Limpar semana</button>
+        Semana {selectedWeek} livre — sem avaliações agendadas.
       {/if}
     </div>
-  </div>
-
-  {#if assessments.length === 0}
-    <p class="empty-msg">Ainda não existem avaliações registadas para este semestre.</p>
-  {:else if filtered.length === 0}
-    <p class="empty-msg">Nenhuma avaliação encontrada para os filtros selecionados.</p>
   {:else}
-    <div class="list">
-      {#each filtered as item (item.id)}
-        <article class="assessment-row">
-          <div class="date-box">
-            <span class="date-text">{item.day} {item.month}</span>
-          </div>
+    <div class="week-list">
+      {#each weekAssessments as item (item.id)}
+        {@const isSimulated = simulateProposal && isProposalTargetAssessment(item, activeProposal)}
+        <button
+          type="button"
+          class="week-item"
+          onclick={() => onSelectAssessment(item)}
+        >
+          <span class="date-box">
+            <span class="d-day">{item.day}</span>
+            <span class="d-mon">{item.month}</span>
+          </span>
 
-          <div class="assessment-info">
-            <strong class="assessment-title">{item.title}</strong>
-            <span class="assessment-meta">{item.meta}</span>
-          </div>
+          <span class="item-info">
+            <span class="item-title">
+              <span
+                class="uc-dot"
+                style={`background-color: ${getTrackColor(item.unitAcronym)};`}
+                aria-hidden="true"
+              ></span>
+              <span>{item.unitAcronym} · {item.title}</span>
+              {#if isSimulated}
+                <span class="sim-pill">Simulada</span>
+              {/if}
+            </span>
+            <span class="item-meta">{item.meta}</span>
+          </span>
 
-          <span class="status-badge status-{item.status}">{item.statusLabel}</span>
-        </article>
+          <span class="status-pill status-{item.status}">{item.statusLabel}</span>
+        </button>
       {/each}
     </div>
   {/if}
-
-  <a class="full-calendar-link" href="#carga">Ver calendário completo →</a>
 </section>
 
 <style>
@@ -111,143 +130,199 @@ const filtered = $derived(
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    padding: var(--space-6);
+    box-shadow: var(--shadow-tactile-md);
+    padding: 1.375rem 1.5rem;
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
   }
 
-  .card-title {
-    margin: 0;
-    font-size: var(--text-base);
-    font-weight: 700;
-    color: var(--color-text);
-  }
-
-  .filters {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-  }
-
-  .week-heading {
+  .card-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    padding-top: var(--space-1);
+    flex-wrap: wrap;
   }
 
-  .week-title {
-    font-size: var(--text-xs);
-    font-weight: 700;
+  .card-title {
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: 800;
+    letter-spacing: -0.015em;
     color: var(--color-text);
   }
 
-  .week-right {
+  .card-sub {
+    margin: 0.15rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  .week-nav {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: 0.45rem;
   }
 
-  .count-label {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-  }
-
-  .clear-btn {
-    border: none;
-    background: transparent;
-    padding: 0;
-    font-size: var(--text-xs);
-    font-weight: 700;
+  .nav-step-btn {
+    padding: 0.35rem 0.65rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-tactile-xs);
+    font-size: 0.72rem;
+    font-weight: 600;
     color: var(--color-text);
-    text-decoration: underline;
+    transition:
+      transform var(--transition-fast),
+      border-color var(--transition-fast);
   }
 
-  .empty-msg {
-    margin: 0;
-    padding: var(--space-5);
+  .nav-step-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: var(--color-border-strong);
+  }
+
+  .nav-step-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .empty-week {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: var(--space-6) var(--space-4);
     border-radius: var(--radius-md);
-    background-color: var(--color-bg-subtle);
+    border: 1px dashed var(--color-border-strong);
+    background-color: var(--color-surface-card);
     font-size: var(--text-xs);
-    color: var(--color-text-muted);
+    font-weight: 500;
+    color: var(--color-text-secondary);
     text-align: center;
   }
 
-  .list {
+  .week-list {
     display: flex;
     flex-direction: column;
+    gap: 0.625rem;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 0.375rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
   }
 
-  .assessment-row {
+  .week-item {
+    width: 100%;
+    text-align: left;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-4) 0;
-    border-bottom: 1px solid var(--color-border);
+    gap: 0.8125rem;
+    padding: 0.625rem 0.8125rem;
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-tactile-xs);
+    transition:
+      transform var(--transition-fast),
+      box-shadow var(--transition-fast),
+      background-color var(--transition-fast),
+      border-color var(--transition-fast);
   }
 
-  .assessment-row:first-child {
-    padding-top: var(--space-2);
+  .week-item:hover {
+    background-color: var(--color-surface);
+    border-color: var(--color-border-strong);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-tactile-sm);
   }
 
   .date-box {
-    min-width: 4rem;
-    padding: 0.65rem 0.6rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface-muted);
-    text-align: center;
-  }
-
-  .date-text {
-    font-size: var(--text-xs);
-    font-weight: 700;
+    background-color: var(--color-surface);
     color: var(--color-text);
-    white-space: nowrap;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 0.375rem 0.25rem;
+    text-align: center;
+    font-family: var(--font-mono);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
 
-  .assessment-info {
+  .d-day {
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .d-mon {
+    font-size: 0.58rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    margin-top: 0.15rem;
+    text-transform: uppercase;
+  }
+
+  .item-info {
     display: flex;
     flex-direction: column;
     gap: 0.15rem;
     min-width: 0;
   }
 
-  .assessment-title {
-    font-size: var(--text-sm);
-    color: var(--color-text);
-  }
-
-  .assessment-meta {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-  }
-
-  .status-badge {
-    grid-column: 2;
-    width: fit-content;
-    padding: 0.25rem 0.6rem;
-    border-radius: var(--radius-sm);
-    font-size: 0.6875rem;
+  .item-title {
+    font-size: 0.85rem;
     font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .status-confirmed {
-    background-color: var(--color-info-bg);
-    color: var(--color-info-text);
-  }
-
-  .status-official {
-    background-color: var(--color-surface-muted);
     color: var(--color-text);
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    flex-wrap: wrap;
   }
 
-  .status-pending {
-    background-color: var(--color-load-medium-bg);
-    color: var(--color-load-medium-text);
+  .uc-dot {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: var(--radius-pill);
+    flex-shrink: 0;
+  }
+
+  .sim-pill {
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--radius-xs, 4px);
+    background-color: var(--color-primary-soft);
+    color: var(--color-warning);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .item-meta {
+    font-size: 0.74rem;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .status-pill {
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .status-contested {
@@ -255,28 +330,10 @@ const filtered = $derived(
     color: var(--color-load-high-text);
   }
 
-  .full-calendar-link {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-text);
-    width: fit-content;
-  }
-
-  .full-calendar-link:hover {
-    text-decoration: underline;
-  }
-
-  @media (min-width: 640px) {
-    .filters {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .assessment-row {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-    }
-
-    .status-badge {
-      grid-column: auto;
+  @media (min-width: 960px) {
+    .card {
+      height: 0;
+      min-height: 100%;
     }
   }
 </style>
