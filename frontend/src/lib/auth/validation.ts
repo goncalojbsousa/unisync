@@ -70,10 +70,15 @@ export function validateRegisterForm(values: RegisterFormValues): RegisterFormEr
 
   if (!values.name.trim()) {
     errors.name = "Indica o teu nome completo.";
+  } else if (values.name.trim().length < 2) {
+    errors.name = "O nome deve ter pelo menos 2 caracteres.";
   }
 
-  if (!values.studentNumber.trim()) {
+  const trimmedStudentNumber = values.studentNumber.trim();
+  if (!trimmedStudentNumber) {
     errors.studentNumber = "Indica o teu número de aluno.";
+  } else if (!/^\d{4,12}$/.test(trimmedStudentNumber)) {
+    errors.studentNumber = "Usa apenas dígitos (entre 4 e 12 números, ex.: 202312345).";
   }
 
   const emailError = getInstitutionalEmailError(values.email);

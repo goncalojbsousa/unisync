@@ -21,6 +21,66 @@ export interface AuthActionResult {
   error?: string;
 }
 
+interface BetterAuthErrorLike {
+  code?: string;
+  message?: string;
+  status?: number;
+  statusText?: string;
+}
+
+function mapAuthError(error: BetterAuthErrorLike, context: "login" | "register"): string {
+  const code = (error.code ?? "").toUpperCase();
+  const message = (error.message ?? "").trim();
+  const normalizedMessage = message.toLowerCase();
+  const status = error.status ?? 0;
+
+  if (
+    status >= 500 ||
+    normalizedMessage.includes("mongo") ||
+    normalizedMessage.includes("topology") ||
+    normalizedMessage.includes("econnrefused") ||
+    normalizedMessage.includes("internal server error")
+  ) {
+    return "O servidor não conseguiu aceder à base de dados neste momento. Confirma se o serviço de base de dados (MongoDB) está ativo e tenta novamente.";
+  }
+
+  if (status === 429 || code.includes("TOO_MANY_REQUESTS")) {
+    return "Demasiadas tentativas seguidas. Aguarda alguns instantes antes de voltar a tentar.";
+  }
+
+  if (
+    code.includes("USER_ALREADY_EXISTS") ||
+    normalizedMessage.includes("already exists") ||
+    normalizedMessage.includes("duplicate")
+  ) {
+    return "Já existe uma conta registada com este email institucional. Podes iniciar sessão na página de entrada.";
+  }
+
+  if (code.includes("INVALID_EMAIL_OR_PASSWORD") || code.includes("INVALID_CREDENTIALS")) {
+    return "Email ou palavra-passe incorretos. Verifica se não tens o Caps Lock ativo e tenta novamente.";
+  }
+
+  if (code.includes("INVALID_EMAIL")) {
+    return "O email indicado não é válido. Utiliza o teu endereço institucional terminado em @ipvc.pt.";
+  }
+
+  if (code.includes("PASSWORD_TOO_SHORT")) {
+    return "A palavra-passe é demasiado curta. Deve ter pelo menos 8 caracteres.";
+  }
+
+  if (code.includes("PASSWORD_TOO_LONG")) {
+    return "A palavra-passe ultrapassa o comprimento máximo permitido.";
+  }
+
+  if (message && !/^[A-Z0-9_]+$/.test(message) && normalizedMessage !== "bad request") {
+    return message;
+  }
+
+  return context === "login"
+    ? "Não foi possível iniciar sessão. Verifica o email institucional e a palavra-passe."
+    : "Não foi possível criar a conta. Revê os campos assinalados e tenta novamente.";
+}
+
 export async function loginWithEmail(payload: LoginPayload): Promise<AuthActionResult> {
   try {
     const result = await authClient.signIn.email({
@@ -32,7 +92,7 @@ export async function loginWithEmail(payload: LoginPayload): Promise<AuthActionR
     if (result.error) {
       return {
         ok: false,
-        error: result.error.message ?? "Credenciais inválidas. Verifica o email e a palavra-passe.",
+        error: mapAuthError(result.error as BetterAuthErrorLike, "login"),
       };
     }
 
@@ -40,7 +100,8 @@ export async function loginWithEmail(payload: LoginPayload): Promise<AuthActionR
   } catch {
     return {
       ok: false,
-      error: "Não foi possível contactar o servidor. Tenta novamente.",
+      error:
+        "Não foi possível contactar o servidor de autenticação. Verifica a tua ligação ou se o backend está a correr.",
     };
   }
 }
@@ -65,7 +126,7 @@ export async function registerWithEmail(payload: RegisterPayload): Promise<AuthA
     if (result.error) {
       return {
         ok: false,
-        error: result.error.message ?? "Não foi possível criar a conta. Verifica os dados.",
+        error: mapAuthError(result.error as BetterAuthErrorLike, "register"),
       };
     }
 
@@ -73,7 +134,8 @@ export async function registerWithEmail(payload: RegisterPayload): Promise<AuthA
   } catch {
     return {
       ok: false,
-      error: "Não foi possível contactar o servidor. Tenta novamente.",
+      error:
+        "Não foi possível contactar o servidor de autenticação. Verifica a tua ligação ou se o backend está a correr.",
     };
   }
 }

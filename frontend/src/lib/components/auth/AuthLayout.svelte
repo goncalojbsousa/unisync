@@ -244,13 +244,13 @@ let {
 
   /* Modo compacto (formulário de registo sem scroll em desktop) */
   .form-panel.compact {
-    --control-height: 2.5rem;
-    padding: var(--space-5) var(--space-6);
+    --control-height: 2.2rem;
+    padding: var(--space-4) var(--space-5);
   }
 
   .form-panel.compact .form-container {
-    max-width: 31rem;
-    gap: var(--space-4);
+    max-width: 29rem;
+    gap: var(--space-3);
   }
 
   .form-panel.compact .form-header {
@@ -262,11 +262,38 @@ let {
   }
 
   .form-panel.compact .form-title {
-    font-size: 1.625rem;
+    font-size: 1.45rem;
   }
 
   .form-panel.compact :global(.logo) {
-    height: 2.25rem;
+    height: 1.9rem;
+  }
+
+  .form-panel.compact .form-subtitle {
+    font-size: var(--text-xs);
+  }
+
+  .form-panel.compact .community-pill {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.625rem;
+  }
+
+  .form-panel.compact :global(.field) {
+    gap: 0.2rem;
+  }
+
+  .form-panel.compact :global(.label) {
+    font-size: var(--text-xs);
+  }
+
+  .form-panel.compact :global(.input),
+  .form-panel.compact :global(.select) {
+    font-size: 0.8125rem;
+    padding-left: 0.75rem;
+  }
+
+  .form-panel.compact :global(.message) {
+    font-size: 0.6875rem;
   }
 
   @media (min-width: 960px) {
@@ -283,7 +310,7 @@ let {
     }
 
     .form-panel.compact {
-      padding: var(--space-5) var(--space-10);
+      padding: var(--space-4) var(--space-8);
     }
 
     .mobile-institution {
