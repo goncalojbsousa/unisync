@@ -22,7 +22,7 @@ export interface SelectedUnit {
   isRetake: boolean;
 }
 
-const DEFAULT_CLASSES = ["Turma A", "Turma B", "Turma C"];
+export const DEFAULT_CLASSES = ["Turma A", "Turma B", "Turma C"] as const;
 
 function makeUnits(
   courseId: CourseCode,
@@ -225,4 +225,19 @@ export function getUnitsByCourse(courseId: string): CourseUnitOption[] {
 
 export function getCourseLabel(courseId: string): string {
   return COURSE_OPTIONS.find((item) => item.value === courseId)?.label ?? "Engenharia Informática";
+}
+
+export function formatCourseHeader(courseId: string, curricularYear: number): string {
+  return `${getCourseLabel(courseId)} · ${curricularYear}.º ano`;
+}
+
+export function getUserInitials(name: string): string {
+  return (
+    name
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "US"
+  );
 }

@@ -7,18 +7,22 @@ const STORAGE_KEY = "unisync:onboarding:v1";
 export interface OnboardingState {
   completed: boolean;
   userName: string;
+  email: string;
   studentNumber: string;
   courseId: string;
   curricularYear: number;
+  isWorkingStudent: boolean;
   units: SelectedUnit[];
 }
 
 export const DEFAULT_ONBOARDING_STATE: OnboardingState = {
   completed: false,
   userName: "Inês Martins",
+  email: "ines.martins@ipvc.pt",
   studentNumber: "202312345",
   courseId: "EI",
   curricularYear: 3,
+  isWorkingStudent: false,
   units: [],
 };
 
@@ -47,8 +51,11 @@ export function saveOnboardingDraft(partial: Partial<OnboardingState>): Onboardi
   return next;
 }
 
-export async function finishOnboarding(data: Omit<OnboardingState, "completed">): Promise<void> {
-  const finalState: OnboardingState = { ...data, completed: true };
+export async function finishOnboarding(
+  data: Partial<Omit<OnboardingState, "completed">> &
+    Pick<OnboardingState, "userName" | "studentNumber" | "courseId" | "curricularYear" | "units">
+): Promise<void> {
+  const finalState: OnboardingState = { ...loadOnboardingState(), ...data, completed: true };
 
   if (browser) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(finalState));
