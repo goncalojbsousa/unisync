@@ -1,4 +1,5 @@
 <script lang="ts">
+import { CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
 import Button from "$lib/components/ui/Button.svelte";
 import Checkbox from "$lib/components/ui/Checkbox.svelte";
 import {
@@ -29,12 +30,7 @@ let query = $state("");
 let yearFilter = $state("all");
 let selectedMap = $state<Record<string, DraftSelectionItem>>({});
 
-const yearFilters = [
-  { value: "all", label: "Todos" },
-  { value: "1", label: "1.º ano" },
-  { value: "2", label: "2.º ano" },
-  { value: "3", label: "3.º ano" },
-] as const;
+const yearFilters = [{ value: "all", label: "Todos" }, ...CURRICULAR_YEAR_OPTIONS] as const;
 
 const availableUnits = $derived(
   getUnitsByCourse(courseId).filter((unit) => !existingUnitIds.includes(unit.id))
@@ -350,7 +346,7 @@ function handleKeydown(event: KeyboardEvent) {
     position: fixed;
     inset: 0;
     z-index: 40;
-    background-color: rgba(31, 31, 29, 0.55);
+    background-color: var(--color-backdrop);
     backdrop-filter: blur(2px);
     display: flex;
     align-items: center;

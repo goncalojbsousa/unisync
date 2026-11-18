@@ -1,6 +1,6 @@
 <script lang="ts">
 import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
-import type { SelectedUnit } from "$lib/onboarding/catalog";
+import { getUserInitials, type SelectedUnit } from "$lib/onboarding/catalog";
 import OnboardingStepper from "./OnboardingStepper.svelte";
 
 interface Props {
@@ -14,14 +14,7 @@ interface Props {
 
 let { step, userName, studentNumber, courseLabel, curricularYear, units }: Props = $props();
 
-const initials = $derived(
-  userName
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "US"
-);
+const initials = $derived(getUserInitials(userName));
 
 const retakeCount = $derived(units.filter((u) => u.isRetake).length);
 </script>
