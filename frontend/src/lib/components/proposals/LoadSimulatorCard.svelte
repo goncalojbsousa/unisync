@@ -6,35 +6,56 @@ import { simulateProposalWeeks } from "$lib/proposals/data";
 
 interface Props {
   beforeWeeks: PreviewWeek[];
-  fromWeek: number;
-  toWeek: number;
+  fromWeek?: number | null;
+  toWeek?: number | null;
 }
 
-let { beforeWeeks, fromWeek, toWeek }: Props = $props();
+let { beforeWeeks, fromWeek = null, toWeek = null }: Props = $props();
 
-const afterWeeks = $derived(simulateProposalWeeks(beforeWeeks, fromWeek, toWeek));
+const hasProposal = $derived(fromWeek !== null && toWeek !== null);
+const afterWeeks = $derived(
+  hasProposal && fromWeek !== null && toWeek !== null
+    ? simulateProposalWeeks(beforeWeeks, fromWeek, toWeek)
+    : beforeWeeks
+);
 
-const fromBefore = $derived(beforeWeeks.find((w) => w.week === fromWeek) ?? null);
-const fromAfter = $derived(afterWeeks.find((w) => w.week === fromWeek) ?? null);
-const toBefore = $derived(beforeWeeks.find((w) => w.week === toWeek) ?? null);
-const toAfter = $derived(afterWeeks.find((w) => w.week === toWeek) ?? null);
+const fromBefore = $derived(
+  fromWeek !== null ? (beforeWeeks.find((w) => w.week === fromWeek) ?? null) : null
+);
+const fromAfter = $derived(
+  fromWeek !== null ? (afterWeeks.find((w) => w.week === fromWeek) ?? null) : null
+);
+const toBefore = $derived(
+  toWeek !== null ? (beforeWeeks.find((w) => w.week === toWeek) ?? null) : null
+);
+const toAfter = $derived(
+  toWeek !== null ? (afterWeeks.find((w) => w.week === toWeek) ?? null) : null
+);
 </script>
 
 <section class="simulator-card" aria-label="Simulador de carga semanal">
   <div class="header-block">
     <h2 class="card-title">Simulador · A minha carga</h2>
     <p class="card-subtitle">
-      Prévia do efeito desta proposta. O calendário atual mantém-se inalterado.
+      {#if hasProposal}
+        Prévia do efeito desta proposta. O calendário atual mantém-se inalterado.
+      {:else}
+        Distribuição atual das tuas avaliações nas 15 semanas. Abre uma votação para simular o
+        impacto de uma mudança de data.
+      {/if}
     </p>
   </div>
 
   <div class="row-group">
-    <span class="row-label">Antes · Calendário atual</span>
+    <span class="row-label">
+      {hasProposal ? "Antes · Calendário atual" : "Calendário atual · 15 semanas"}
+    </span>
     <div class="weeks-grid">
       {#each beforeWeeks as item (item.week)}
         <div
           class="week-cell load-{item.level}"
-          class:highlight={item.week === fromWeek}
+          class:is-empty={item.count === 0}
+          class:highlight={hasProposal && item.week === fromWeek}
         >
           <span class="week-label">Sem. {item.week}</span>
           <strong class="week-count">{item.count}</strong>
@@ -44,23 +65,26 @@ const toAfter = $derived(afterWeeks.find((w) => w.week === toWeek) ?? null);
     </div>
   </div>
 
-  <div class="row-group">
-    <span class="row-label">Depois · Se a proposta for aprovada</span>
-    <div class="weeks-grid">
-      {#each afterWeeks as item (item.week)}
-        <div
-          class="week-cell load-{item.level}"
-          class:highlight-changed={item.week === fromWeek || item.week === toWeek}
-        >
-          <span class="week-label">Sem. {item.week}</span>
-          <strong class="week-count">{item.count}</strong>
-          <span class="week-unit">aval.</span>
-        </div>
-      {/each}
+  {#if hasProposal}
+    <div class="row-group">
+      <span class="row-label">Depois · Se a proposta for aprovada</span>
+      <div class="weeks-grid">
+        {#each afterWeeks as item (item.week)}
+          <div
+            class="week-cell load-{item.level}"
+            class:is-empty={item.count === 0}
+            class:highlight-changed={item.week === fromWeek || item.week === toWeek}
+          >
+            <span class="week-label">Sem. {item.week}</span>
+            <strong class="week-count">{item.count}</strong>
+            <span class="week-unit">aval.</span>
+          </div>
+        {/each}
+      </div>
     </div>
-  </div>
+  {/if}
 
-  {#if fromBefore && fromAfter && toBefore && toAfter}
+  {#if hasProposal && fromBefore && fromAfter && toBefore && toAfter}
     <div class="impact-grid">
       <div class="impact-card load-{fromAfter.level}">
         <strong class="impact-title">
@@ -84,7 +108,7 @@ const toAfter = $derived(afterWeeks.find((w) => w.week === toWeek) ?? null);
     </div>
   {/if}
 
-  <LoadLegend />
+  <LoadLegend footnote="" />
 </section>
 
 <style>
@@ -93,21 +117,21 @@ const toAfter = $derived(afterWeeks.find((w) => w.week === toWeek) ?? null);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-tactile-md);
-    padding: var(--space-6);
+    padding: var(--space-5);
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: 0.85rem;
   }
 
   .header-block {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.2rem;
   }
 
   .card-title {
     margin: 0;
-    font-size: var(--text-base);
+    font-size: 0.95rem;
     font-weight: 700;
     color: var(--color-text);
   }
@@ -121,7 +145,7 @@ const toAfter = $derived(afterWeeks.find((w) => w.week === toWeek) ?? null);
   .row-group {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0.35rem;
   }
 
   .row-label {
@@ -133,69 +157,64 @@ const toAfter = $derived(afterWeeks.find((w) => w.week === toWeek) ?? null);
   .weeks-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
 
   .week-cell {
     border-radius: var(--radius-md);
-    padding: 0.6rem 0.35rem;
+    padding: 0.45rem 0.25rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.15rem;
+    gap: 0.1rem;
     border: 1px solid var(--color-border-subtle);
     box-shadow: var(--shadow-tactile-xs);
   }
 
   .week-label,
   .week-unit {
-    font-size: 0.65rem;
+    font-size: 0.6rem;
     font-weight: 500;
     line-height: 1.1;
   }
 
   .week-count {
-    font-size: 1.15rem;
+    font-size: 1rem;
     font-weight: 700;
     line-height: 1.15;
   }
 
   .load-low {
+    background-color: var(--color-tint-green-bg);
+    color: var(--color-tint-green-text);
+    border-color: var(--color-border-subtle);
+  }
+
+  .load-low.is-empty {
     background-color: var(--color-surface-card);
     color: var(--color-text-muted);
+    border-color: var(--color-border-subtle);
   }
 
   .load-medium {
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text);
+    background-color: var(--color-load-medium-bg);
+    color: var(--color-load-medium-text);
+    border-color: var(--color-primary-border);
   }
 
   .load-high {
-    background-color: var(--color-critical-col-bg);
+    background-color: var(--color-load-high-bg);
     color: var(--color-load-high-text);
-    border-color: var(--color-danger-border);
-    box-shadow: var(--shadow-tactile-critical);
+    border-color: var(--color-load-high-border);
   }
 
   .week-cell.highlight {
-    border-color: var(--color-load-high-border);
+    box-shadow: 0 0 0 1.5px var(--color-load-high-border);
   }
 
-  .week-cell.highlight-changed.load-medium {
-    background-color: var(--color-primary-soft);
-    border-color: var(--color-primary);
-    color: var(--color-warning);
-  }
-
-  .week-cell.highlight-changed.load-low {
-    background-color: var(--color-primary-soft);
-    border-color: var(--color-primary);
-    color: var(--color-text);
-  }
-
-  .week-cell.highlight-changed.load-high {
-    border-color: var(--color-load-high-border);
+  .week-cell.highlight-changed {
+    box-shadow: 0 0 0 1.5px var(--color-primary);
   }
 
   .impact-grid {
@@ -205,23 +224,26 @@ const toAfter = $derived(afterWeeks.find((w) => w.week === toWeek) ?? null);
   }
 
   .impact-card {
-    padding: 0.85rem 1rem;
+    padding: 0.45rem 0.75rem;
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border-subtle);
     box-shadow: var(--shadow-tactile-xs);
     display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
   }
 
   .impact-title {
-    font-size: var(--text-sm);
+    font-size: 0.76rem;
     font-weight: 700;
   }
 
   .impact-meta {
-    font-size: var(--text-xs);
-    opacity: 0.9;
+    font-size: 0.7rem;
+    font-weight: 600;
+    opacity: 0.88;
   }
 
   @media (min-width: 720px) {

@@ -3,7 +3,7 @@ import type { Snippet } from "svelte";
 
 interface Props {
   type?: "button" | "submit" | "reset";
-  variant?: "primary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   size?: "md" | "sm";
   disabled?: boolean;
   loading?: boolean;
@@ -52,7 +52,8 @@ let {
     transition:
       background-color var(--transition-fast),
       border-color var(--transition-fast),
-      color var(--transition-fast);
+      color var(--transition-fast),
+      box-shadow var(--transition-fast);
   }
 
   .btn-sm {
@@ -68,7 +69,8 @@ let {
   .btn-primary {
     background-color: var(--color-primary);
     color: var(--color-primary-text);
-    border: 1.5px solid var(--color-primary-border);
+    border: 1px solid transparent;
+    box-shadow: var(--shadow-tactile-cta);
   }
 
   .btn-primary:hover:not(:disabled) {
@@ -83,18 +85,43 @@ let {
     background-color: var(--color-disabled-bg);
     color: var(--color-disabled-text);
     border-color: transparent;
+    box-shadow: none;
     cursor: not-allowed;
   }
 
+  .btn-secondary {
+    background-color: var(--color-hero-bg);
+    color: var(--color-hero-text);
+    border: 1px solid transparent;
+    box-shadow: var(--shadow-tactile-xs);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-hero-card);
+  }
+
   .btn-ghost {
-    background-color: transparent;
+    background-color: var(--color-surface);
     color: var(--color-text);
-    border: 1.5px solid var(--color-border-strong);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-tactile-xs);
   }
 
   .btn-ghost:hover:not(:disabled) {
-    background-color: var(--color-surface-muted);
-    border-color: var(--color-text-muted);
+    background-color: var(--color-surface-card);
+    border-color: var(--color-border-strong);
+  }
+
+  .btn-danger {
+    background-color: var(--color-surface);
+    color: var(--color-danger);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-tactile-xs);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background-color: var(--color-danger-bg);
+    border-color: var(--color-danger-border);
   }
 
   .spinner {

@@ -46,6 +46,30 @@ const TRACK_COLOR_VARS = [
   "var(--color-track-8)",
 ] as const;
 
+export const SEMESTER_START_UTC = Date.UTC(2025, 8, 15);
+export const SEMESTER_MIN_DATE = "2025-09-15";
+export const SEMESTER_MAX_DATE = "2025-12-28";
+
+export interface AcronymTint {
+  bg: string;
+  text: string;
+}
+
+const ACRONYM_TINTS: readonly AcronymTint[] = [
+  { bg: "var(--color-tint-amber-bg)", text: "var(--color-tint-amber-text)" },
+  { bg: "var(--color-tint-blue-bg)", text: "var(--color-tint-blue-text)" },
+  { bg: "var(--color-tint-rose-bg)", text: "var(--color-tint-rose-text)" },
+  { bg: "var(--color-tint-green-bg)", text: "var(--color-tint-green-text)" },
+  { bg: "var(--color-tint-purple-bg)", text: "var(--color-tint-purple-text)" },
+  { bg: "var(--color-tint-teal-bg)", text: "var(--color-tint-teal-text)" },
+  { bg: "var(--color-tint-copper-bg)", text: "var(--color-tint-copper-text)" },
+  { bg: "var(--color-tint-plum-bg)", text: "var(--color-tint-plum-text)" },
+];
+
+export function getAcronymTint(index: number): AcronymTint {
+  return ACRONYM_TINTS[index % ACRONYM_TINTS.length];
+}
+
 export function getTrackColorVar(index: number): string {
   return TRACK_COLOR_VARS[index % TRACK_COLOR_VARS.length];
 }
@@ -58,6 +82,15 @@ export function getSemesterWeekMeta(week: number): SemesterWeekMeta {
       label: `Semana ${week}`,
     }
   );
+}
+
+export function getSemesterWeekStartDate(week: number): string {
+  const clamped = Math.max(1, Math.min(15, Math.floor(week)));
+  const date = new Date(SEMESTER_START_UTC + (clamped - 1) * 7 * 24 * 60 * 60 * 1000);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function buildTimelineTracks(

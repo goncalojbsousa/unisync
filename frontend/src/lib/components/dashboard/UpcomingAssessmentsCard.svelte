@@ -1,32 +1,17 @@
 <script lang="ts">
+import SliderBar from "$lib/components/ui/SliderBar.svelte";
 import type { DashboardAssessment } from "$lib/dashboard/data";
-import {
-  getEffectiveAssessmentWeek,
-  getSemesterWeekMeta,
-  isProposalTargetAssessment,
-  type TimelineTrack,
-} from "$lib/dashboard/timeline";
-import type { ProposalItem } from "$lib/proposals/data";
+import { getSemesterWeekMeta, type TimelineTrack } from "$lib/dashboard/timeline";
 
 interface Props {
   assessments: DashboardAssessment[];
   tracks: TimelineTrack[];
   selectedWeek: number;
-  activeProposal: ProposalItem | null;
-  simulateProposal: boolean;
   onSelectWeek: (week: number) => void;
   onSelectAssessment: (assessment: DashboardAssessment) => void;
 }
 
-let {
-  assessments,
-  tracks,
-  selectedWeek,
-  activeProposal,
-  simulateProposal,
-  onSelectWeek,
-  onSelectAssessment,
-}: Props = $props();
+let { assessments, tracks, selectedWeek, onSelectWeek, onSelectAssessment }: Props = $props();
 
 const trackColors = $derived(
   new Map(tracks.map((track) => [track.acronym.toUpperCase(), track.colorVar]))
@@ -34,11 +19,9 @@ const trackColors = $derived(
 
 const weekMeta = $derived(getSemesterWeekMeta(selectedWeek));
 
-const weekAssessments = $derived(
-  assessments.filter(
-    (item) => getEffectiveAssessmentWeek(item, activeProposal, simulateProposal) === selectedWeek
-  )
-);
+const weekAssessments = $derived(assessments.filter((item) => item.week === selectedWeek));
+
+const weekHasAssessments = $derived(new Set(assessments.map((item) => item.week - 1)));
 
 function getTrackColor(acronym: string): string {
   return trackColors.get(acronym.toUpperCase()) ?? "var(--color-text-muted)";
@@ -55,44 +38,77 @@ function getTrackColor(acronym: string): string {
         {:else}
           {weekAssessments.length} avaliações agendadas nesta semana
         {/if}
-        {#if simulateProposal}
-          · modo simulação
-        {/if}
       </p>
-    </div>
-
-    <div class="week-nav">
-      <button
-        type="button"
-        class="nav-step-btn"
-        disabled={selectedWeek <= 1}
-        onclick={() => onSelectWeek(Math.max(1, selectedWeek - 1))}
-      >
-        ← Ant.
-      </button>
-      <button
-        type="button"
-        class="nav-step-btn"
-        disabled={selectedWeek >= 15}
-        onclick={() => onSelectWeek(Math.min(15, selectedWeek + 1))}
-      >
-        Seg. →
-      </button>
     </div>
   </header>
 
   {#if weekAssessments.length === 0}
     <div class="empty-week">
+      <span class="empty-icon" class:is-free={assessments.length > 0} aria-hidden="true">
+        {#if assessments.length === 0}
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect
+              x="3.5"
+              y="5"
+              width="17"
+              height="15"
+              rx="2.5"
+              stroke="currentColor"
+              stroke-width="1.6"
+            />
+            <path d="M3.5 9.5H20.5" stroke="currentColor" stroke-width="1.6" />
+            <path
+              d="M8 3V6.5M16 3V6.5M12 12.5V16.5M10 14.5H14"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+        {:else}
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect
+              x="3.5"
+              y="5"
+              width="17"
+              height="15"
+              rx="2.5"
+              stroke="currentColor"
+              stroke-width="1.6"
+            />
+            <path d="M3.5 9.5H20.5" stroke="currentColor" stroke-width="1.6" />
+            <path
+              d="M8 3V6.5M16 3V6.5"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+            <path
+              d="M9.25 14.75L11.25 16.75L15 12.75"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        {/if}
+      </span>
+
       {#if assessments.length === 0}
-        Ainda não existem avaliações registadas. Usa “+ Adicionar avaliação” para começar.
+        <strong class="empty-title">Sem avaliações registadas</strong>
+        <p class="empty-desc">
+          Ainda não existem avaliações no semestre. Usa “+ Adicionar avaliação” para começar.
+        </p>
       {:else}
-        Semana {selectedWeek} livre — sem avaliações agendadas.
+        <strong class="empty-title">Semana {selectedWeek} livre</strong>
+        <p class="empty-desc">
+          Sem avaliações agendadas para {weekMeta.label}. Uma boa semana para adiantar trabalhos ou
+          preparar as próximas entregas.
+        </p>
       {/if}
     </div>
   {:else}
     <div class="week-list">
       {#each weekAssessments as item (item.id)}
-        {@const isSimulated = simulateProposal && isProposalTargetAssessment(item, activeProposal)}
         <button
           type="button"
           class="week-item"
@@ -110,10 +126,11 @@ function getTrackColor(acronym: string): string {
                 style={`background-color: ${getTrackColor(item.unitAcronym)};`}
                 aria-hidden="true"
               ></span>
-              <span>{item.unitAcronym} · {item.title}</span>
-              {#if isSimulated}
-                <span class="sim-pill">Simulada</span>
-              {/if}
+              <span>
+                {item.title.startsWith(`${item.unitAcronym} ·`)
+                  ? item.title
+                  : `${item.unitAcronym} · ${item.title}`}
+              </span>
             </span>
             <span class="item-meta">{item.meta}</span>
           </span>
@@ -123,6 +140,23 @@ function getTrackColor(acronym: string): string {
       {/each}
     </div>
   {/if}
+
+  <SliderBar
+    total={15}
+    currentIndex={selectedWeek - 1}
+    countLabel={`S${String(selectedWeek).padStart(2, "0")}/15`}
+    ariaLabel="Navegar entre semanas do semestre"
+    tablistLabel="Selecionar semana"
+    prevLabel="Semana anterior"
+    nextLabel="Semana seguinte"
+    itemLabelPrefix="Semana"
+    prevDisabled={selectedWeek <= 1}
+    nextDisabled={selectedWeek >= 15}
+    highlightedIndices={weekHasAssessments}
+    onPrev={() => onSelectWeek(Math.max(1, selectedWeek - 1))}
+    onNext={() => onSelectWeek(Math.min(15, selectedWeek + 1))}
+    onSelect={(idx) => onSelectWeek(idx + 1)}
+  />
 </section>
 
 <style>
@@ -161,48 +195,54 @@ function getTrackColor(acronym: string): string {
     color: var(--color-text-muted);
   }
 
-  .week-nav {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .nav-step-btn {
-    padding: 0.35rem 0.65rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-tactile-xs);
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--color-text);
-    transition:
-      transform var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .nav-step-btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    border-color: var(--color-border-strong);
-  }
-
-  .nav-step-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
   .empty-week {
     flex: 1;
-    display: grid;
-    place-items: center;
-    padding: var(--space-6) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: var(--space-8) var(--space-6);
     border-radius: var(--radius-md);
     border: 1px dashed var(--color-border-strong);
     background-color: var(--color-surface-card);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    color: var(--color-text-secondary);
     text-align: center;
+  }
+
+  .empty-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-md);
+    background-color: var(--color-tint-amber-bg);
+    color: var(--color-tint-amber-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.25rem;
+  }
+
+  .empty-icon.is-free {
+    background-color: var(--color-tint-green-bg);
+    color: var(--color-tint-green-text);
+  }
+
+  .empty-icon svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .empty-title {
+    font-size: var(--text-sm);
+    font-weight: 800;
+    color: var(--color-text);
+  }
+
+  .empty-desc {
+    margin: 0;
+    max-width: 21rem;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    line-height: 1.5;
   }
 
   .week-list {
@@ -292,17 +332,6 @@ function getTrackColor(acronym: string): string {
     height: 0.4375rem;
     border-radius: var(--radius-pill);
     flex-shrink: 0;
-  }
-
-  .sim-pill {
-    padding: 0.1rem 0.45rem;
-    border-radius: var(--radius-xs, 4px);
-    background-color: var(--color-primary-soft);
-    color: var(--color-warning);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 600;
-    text-transform: uppercase;
   }
 
   .item-meta {

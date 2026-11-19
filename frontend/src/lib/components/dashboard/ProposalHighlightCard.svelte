@@ -1,4 +1,6 @@
 <script lang="ts">
+import Button from "$lib/components/ui/Button.svelte";
+import SliderBar from "$lib/components/ui/SliderBar.svelte";
 import {
   formatShortProposalDate,
   getProposalMinQuorumVotes,
@@ -10,10 +12,27 @@ import {
 
 interface Props {
   proposal: ProposalItem | null;
+  currentIndex?: number;
+  totalCount?: number;
+  onPrev?: () => void;
+  onNext?: () => void;
+  onSelectIndex?: (index: number) => void;
   onVote?: (choice: ProposalVoteChoice) => void;
+  onOpenProposal?: () => void;
+  onViewConcluded?: () => void;
 }
 
-let { proposal, onVote }: Props = $props();
+let {
+  proposal,
+  currentIndex = 0,
+  totalCount = 0,
+  onPrev,
+  onNext,
+  onSelectIndex,
+  onVote,
+  onOpenProposal,
+  onViewConcluded,
+}: Props = $props();
 
 const totalVotes = $derived(proposal ? getProposalTotalVotes(proposal) : 0);
 const minQuorum = $derived(proposal ? getProposalMinQuorumVotes(proposal) : 0);
@@ -109,16 +128,41 @@ const abstainPercent = $derived(
         </div>
       </div>
 
-      <a class="details-link" href="/propostas">Abrir página de propostas →</a>
+      {#if totalCount > 0 && onPrev && onNext}
+        <SliderBar
+          total={totalCount}
+          {currentIndex}
+          countLabel={`${currentIndex + 1} / ${totalCount}`}
+          ariaLabel="Navegar entre propostas em votação"
+          tablistLabel="Selecionar proposta"
+          prevLabel="Proposta anterior"
+          nextLabel="Próxima proposta"
+          itemLabelPrefix="Proposta"
+          prevDisabled={totalCount <= 1}
+          nextDisabled={totalCount <= 1}
+          {onPrev}
+          {onNext}
+          onSelect={(idx) => onSelectIndex?.(idx)}
+        />
+      {/if}
     </div>
   {:else}
     <div class="empty-state">
       <strong class="empty-title">Sem propostas em votação</strong>
       <p class="empty-desc">
-        Quando a turma abrir uma proposta para alterar a data de uma avaliação, poderás acompanhá-la
-        e votar aqui.
+        Quando existir sobrecarga numa semana, a turma pode abrir uma proposta para sugerir uma data
+        alternativa ao docente.
       </p>
-      <a class="details-link" href="/propostas">Ver propostas concluídas →</a>
+      <div class="empty-actions">
+        {#if onOpenProposal}
+          <Button size="sm" onclick={onOpenProposal}>Abrir votação</Button>
+        {/if}
+        {#if onViewConcluded}
+          <button type="button" class="details-link" onclick={onViewConcluded}>
+            Ver propostas concluídas →
+          </button>
+        {/if}
+      </div>
     </div>
   {/if}
 </aside>
@@ -339,6 +383,9 @@ const abstainPercent = $derived(
   }
 
   .details-link {
+    border: none;
+    background: transparent;
+    padding: 0;
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-text-secondary);
@@ -348,6 +395,14 @@ const abstainPercent = $derived(
   .details-link:hover {
     color: var(--color-text);
     text-decoration: underline;
+  }
+
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
   }
 
   .empty-state {

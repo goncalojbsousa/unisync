@@ -7,12 +7,8 @@ import AppShell from "$lib/components/layout/AppShell.svelte";
 import AddUnitModal from "$lib/components/onboarding/AddUnitModal.svelte";
 import PersonalInfoCard from "$lib/components/profile/PersonalInfoCard.svelte";
 import ProfileUnitsCard from "$lib/components/profile/ProfileUnitsCard.svelte";
-import {
-  appendDashboardAssessment,
-  buildSemesterWeeks,
-  type DashboardAssessment,
-  loadDashboardAssessments,
-} from "$lib/dashboard/data";
+import { buildSemesterWeeks, type DashboardAssessment } from "$lib/dashboard/data";
+import { createAssessmentApi, fetchAssessments } from "$lib/dashboard/service";
 import { formatCourseHeader, type SelectedUnit } from "$lib/onboarding/catalog";
 import {
   DEFAULT_ONBOARDING_STATE,
@@ -26,9 +22,13 @@ let isAddUnitOpen = $state(false);
 let isAddAssessmentOpen = $state(false);
 let isLoggingOut = $state(false);
 
-onMount(() => {
+onMount(async () => {
   profile = loadOnboardingState();
-  assessments = loadDashboardAssessments();
+  try {
+    assessments = await fetchAssessments();
+  } catch (err) {
+    console.error("[perfil] Erro ao carregar avaliações:", err);
+  }
 });
 
 const courseHeader = $derived(formatCourseHeader(profile.courseId, profile.curricularYear));
@@ -69,8 +69,13 @@ function handleAddUnits(newUnits: SelectedUnit[]) {
   profile = saveOnboardingDraft({ units: merged });
 }
 
-function handleAddAssessment(assessment: DashboardAssessment) {
-  assessments = appendDashboardAssessment(assessments, assessment);
+async function handleAddAssessment(assessment: DashboardAssessment) {
+  try {
+    const created = await createAssessmentApi(assessment);
+    assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+  } catch (err) {
+    console.error("[perfil] Erro ao criar avaliação:", err);
+  }
 }
 
 async function handleLogout() {
@@ -165,9 +170,9 @@ async function handleLogout() {
 
   .heading {
     margin: 0;
-    font-size: var(--text-2xl);
+    font-size: var(--text-page-title);
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     color: var(--color-text);
     line-height: 1.15;
   }

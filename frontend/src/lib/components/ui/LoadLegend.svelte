@@ -50,8 +50,8 @@ let {
   }
 
   .swatch-low {
-    background-color: var(--color-load-low-bg);
-    border-color: var(--color-load-low-text);
+    background-color: var(--color-tint-green-bg);
+    border-color: var(--color-tint-green-text);
   }
 
   .swatch-medium {

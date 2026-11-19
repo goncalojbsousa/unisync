@@ -1,4 +1,5 @@
 import type { PreviewWeek, WeekLoadLevel } from "$lib/auth/constants";
+import { SEMESTER_START_UTC } from "$lib/dashboard/timeline";
 
 export type AssessmentStatus = "confirmed" | "official" | "pending" | "contested";
 
@@ -41,9 +42,6 @@ export interface DashboardAssessment {
   status: AssessmentStatus;
   statusLabel: string;
 }
-
-const SEMESTER_START_UTC = Date.UTC(2025, 8, 15); // 15 set. 2025
-const STORAGE_KEY = "unisync.assessments.v1";
 
 const MONTHS_PT = [
   "JAN",
@@ -117,57 +115,9 @@ export function buildSemesterWeeks(
   });
 }
 
-export function loadDashboardAssessments(): DashboardAssessment[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DashboardAssessment[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveDashboardAssessments(items: DashboardAssessment[]): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-}
-
-export function appendDashboardAssessment(
-  current: DashboardAssessment[],
-  assessment: DashboardAssessment
-): DashboardAssessment[] {
-  const next = [...current, assessment].sort((a, b) => a.date.localeCompare(b.date));
-  saveDashboardAssessments(next);
-  return next;
-}
-
-export function updateDashboardAssessmentStatus(
-  current: DashboardAssessment[],
-  assessmentId: string,
-  status: AssessmentStatus
-): DashboardAssessment[] {
-  const next = current.map((item) => {
-    if (item.id !== assessmentId) return item;
-    if (status === "confirmed") {
-      const match = item.statusLabel.match(/(\d+)/);
-      const count = (match ? Number(match[1]) : 0) + 1;
-      return {
-        ...item,
-        status: "confirmed" as const,
-        statusLabel: `Confirmada · ${count} ${count === 1 ? "colega" : "colegas"}`,
-      };
-    }
-    if (status === "contested") {
-      return {
-        ...item,
-        status: "contested" as const,
-        statusLabel: "Contestada",
-      };
-    }
-    return { ...item, status };
-  });
-  saveDashboardAssessments(next);
-  return next;
+export function pickInitialWeek(weeks: PreviewWeek[]): number {
+  const firstCritical = weeks.find((item) => item.level === "high");
+  if (firstCritical) return firstCritical.week;
+  const firstNonEmpty = weeks.find((item) => item.count > 0);
+  return firstNonEmpty ? firstNonEmpty.week : 1;
 }
