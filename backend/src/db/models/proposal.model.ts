@@ -21,6 +21,9 @@ export interface ProposalDoc {
   classScope: string;
   /** Delegado que abriu a votação */
   createdBy: string;
+  authorName?: string;
+  authorRole?: string;
+  assessmentType?: string;
   title: string;
   justification: string;
   currentDate: Date;

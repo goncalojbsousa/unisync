@@ -3,7 +3,10 @@ import { openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
 import { env } from "./config/env";
 import { auth } from "./lib/auth";
+import { apiError } from "./lib/http";
+import { assessmentsRoutes } from "./modules/assessments/assessments.routes";
 import { healthRoutes } from "./modules/health/health.routes";
+import { proposalsRoutes } from "./modules/proposals/proposals.routes";
 import { authPlugin } from "./plugins/auth.plugin";
 import type { ApiErrorResponse } from "./types/api";
 import { socketEngine } from "./ws/socket";
@@ -39,51 +42,37 @@ export function createApp() {
       return socketEngine.handleRequest(request, server);
     })
     .group("/api/v1", (api) =>
-      api.use(healthRoutes).get(
-        "/me",
-        ({ user }) => ({
-          data: user,
-        }),
-        {
-          requireAuth: true,
-          detail: {
-            tags: ["Auth"],
-            summary: "Utilizador autenticado atual",
-          },
-        }
-      )
+      api
+        .use(healthRoutes)
+        .use(assessmentsRoutes)
+        .use(proposalsRoutes)
+        .get(
+          "/me",
+          ({ user }) => ({
+            data: user,
+          }),
+          {
+            requireAuth: true,
+            detail: {
+              tags: ["Auth"],
+              summary: "Utilizador autenticado atual",
+            },
+          }
+        )
     )
     .onError(({ code, error, set }): ApiErrorResponse => {
       if (code === "NOT_FOUND") {
         set.status = 404;
-        return {
-          error: {
-            code: "NOT_FOUND",
-            message: "Recurso não encontrado.",
-          },
-        };
+        return apiError("NOT_FOUND", "Recurso não encontrado.");
       }
 
       if (code === "VALIDATION") {
         set.status = 400;
-        return {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Dados de entrada inválidos.",
-            details: error.message,
-          },
-        };
+        return apiError("VALIDATION_ERROR", "Dados de entrada inválidos.", error.message);
       }
 
       console.error("[api] Erro inesperado:", error);
       set.status = 500;
-      return {
-        error: {
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro interno no servidor.",
-        },
-      };
+      return apiError("INTERNAL_SERVER_ERROR", "Erro interno no servidor.");
     });
 }
-
-export type App = ReturnType<typeof createApp>;
