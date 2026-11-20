@@ -1,5 +1,5 @@
 import { API_URL } from "$lib/config";
-import type { ApiErrorResponse, ApiResponse, HealthStatus } from "$lib/types/api";
+import type { ApiErrorResponse, ApiResponse } from "$lib/types/api";
 
 export class ApiClientError extends Error {
   constructor(
@@ -39,7 +39,3 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   return payload;
 }
-
-export const api = {
-  health: () => apiRequest<HealthStatus>("/health"),
-};

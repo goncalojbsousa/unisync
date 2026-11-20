@@ -10,12 +10,3 @@ export interface ApiErrorResponse {
     details?: unknown;
   };
 }
-
-export interface HealthStatus {
-  status: "ok" | "degraded";
-  timestamp: string;
-  uptimeSeconds: number;
-  services: {
-    database: "connected" | "disconnected";
-  };
-}
