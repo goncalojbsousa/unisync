@@ -2,17 +2,17 @@
 import { onMount } from "svelte";
 import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
 import AssessmentDetailDrawer from "$lib/components/dashboard/AssessmentDetailDrawer.svelte";
+import HeroAlertBanner from "$lib/components/dashboard/HeroAlertBanner.svelte";
 import MultiTrackTimeline from "$lib/components/dashboard/MultiTrackTimeline.svelte";
-import ProposalHighlightCard from "$lib/components/dashboard/ProposalHighlightCard.svelte";
-import UpcomingAssessmentsCard from "$lib/components/dashboard/UpcomingAssessmentsCard.svelte";
+import SemesterKpiStrip from "$lib/components/dashboard/SemesterKpiStrip.svelte";
 import AppShell from "$lib/components/layout/AppShell.svelte";
+import { buildSemesterWeeks, type DashboardAssessment, pickInitialWeek } from "$lib/dashboard/data";
 import {
-  appendDashboardAssessment,
-  buildSemesterWeeks,
-  type DashboardAssessment,
-  loadDashboardAssessments,
-  updateDashboardAssessmentStatus,
-} from "$lib/dashboard/data";
+  confirmAssessmentApi,
+  contestAssessmentApi,
+  createAssessmentApi,
+  fetchAssessments,
+} from "$lib/dashboard/service";
 import {
   buildTimelineTracks,
   getEffectiveAssessmentWeek,
@@ -20,14 +20,8 @@ import {
 } from "$lib/dashboard/timeline";
 import { formatCourseHeader } from "$lib/onboarding/catalog";
 import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
-import {
-  castProposalVote,
-  getProposalTotalVotes,
-  loadProposals,
-  type ProposalItem,
-  type ProposalVoteChoice,
-  saveProposals,
-} from "$lib/proposals/data";
+import { getProposalTotalVotes, type ProposalItem } from "$lib/proposals/data";
+import { fetchProposals } from "$lib/proposals/service";
 
 let profile = $state(DEFAULT_ONBOARDING_STATE);
 let assessments = $state<DashboardAssessment[]>([]);
@@ -36,40 +30,52 @@ let selectedWeek = $state<number>(9);
 let simulateProposal = $state(false);
 let activeAssessmentId = $state<string | null>(null);
 let isAddAssessmentOpen = $state(false);
+let quickAddUnitId = $state<string | null>(null);
+let quickAddDate = $state<string | null>(null);
 
-onMount(() => {
+onMount(async () => {
   profile = loadOnboardingState();
-  assessments = loadDashboardAssessments();
-  proposals = loadProposals();
 
-  const weeks = buildSemesterWeeks(assessments);
-  const firstCritical = weeks.find((week) => week.count >= 4);
-  if (firstCritical) {
-    selectedWeek = firstCritical.week;
-  } else {
-    const firstNonEmpty = weeks.find((week) => week.count > 0);
-    if (firstNonEmpty) selectedWeek = firstNonEmpty.week;
+  try {
+    const [loadedAssessments, loadedProposals] = await Promise.all([
+      fetchAssessments(),
+      fetchProposals(),
+    ]);
+    assessments = loadedAssessments;
+    proposals = loadedProposals;
+  } catch (err) {
+    console.error("[calendario] Erro ao carregar dados da API:", err);
   }
+
+  selectedWeek = pickInitialWeek(buildSemesterWeeks(assessments));
 });
 
-function handleAddAssessment(assessment: DashboardAssessment) {
-  assessments = appendDashboardAssessment(assessments, assessment);
-  selectedWeek = assessment.week;
+async function handleAddAssessment(assessment: DashboardAssessment) {
+  try {
+    const created = await createAssessmentApi(assessment);
+    assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+    selectedWeek = created.week;
+  } catch (err) {
+    console.error("[calendario] Erro ao criar avaliação:", err);
+  }
 }
 
-function handleConfirmAssessment(id: string) {
-  assessments = updateDashboardAssessmentStatus(assessments, id, "confirmed");
+async function handleConfirmAssessment(id: string) {
+  try {
+    const updated = await confirmAssessmentApi(id);
+    assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
+  } catch (err) {
+    console.error("[calendario] Erro ao confirmar avaliação:", err);
+  }
 }
 
-function handleContestAssessment(id: string) {
-  assessments = updateDashboardAssessmentStatus(assessments, id, "contested");
-}
-
-function handleVote(choice: ProposalVoteChoice) {
-  if (!openProposal) return;
-  const updated = castProposalVote(openProposal, choice);
-  proposals = proposals.map((item) => (item.id === updated.id ? updated : item));
-  saveProposals(proposals);
+async function handleContestAssessment(id: string) {
+  try {
+    const updated = await contestAssessmentApi(id);
+    assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
+  } catch (err) {
+    console.error("[calendario] Erro ao contestar avaliação:", err);
+  }
 }
 
 const openProposal = $derived(proposals.find((item) => item.status === "open") ?? null);
@@ -128,6 +134,8 @@ const openProposalVotes = $derived(openProposal ? getProposalTotalVotes(openProp
   {unitsCount}
   notificationsCount={0}
   onAddAssessment={() => {
+    quickAddUnitId = null;
+    quickAddDate = null;
     isAddAssessmentOpen = true;
   }}
 >
@@ -138,85 +146,23 @@ const openProposalVotes = $derived(openProposal ? getProposalTotalVotes(openProp
       <p class="subtitle">{subtitleText}</p>
     </div>
 
-    <div class="kpi-strip" aria-label="Resumo do semestre">
-      <div class="kpi-chip">
-        <span class="k-label">
-          <span class="kpi-dot" aria-hidden="true"></span>
-          <span>Semestre</span>
-        </span>
-        <strong class="k-val">{assessments.length} aval.</strong>
-      </div>
-
-      <div class="kpi-chip" class:is-danger={peakWeek.count >= 4}>
-        <span class="k-label">
-          <span class="kpi-dot" aria-hidden="true"></span>
-          <span>{peakWeek.count >= 4 ? "Semana crítica" : "Pico semanal"}</span>
-        </span>
-        <strong class="k-val">
-          S{String(peakWeek.week).padStart(2, "0")} · {peakWeek.count} aval.
-        </strong>
-      </div>
-
-      {#if openProposal}
-        <div class="kpi-chip is-amber">
-          <span class="k-label">
-            <span class="kpi-dot" aria-hidden="true"></span>
-            <span>Votação ativa</span>
-          </span>
-          <strong class="k-val">{openProposalVotes} / {openProposal.eligibleVotersCount}</strong>
-        </div>
-      {/if}
-    </div>
+    <SemesterKpiStrip
+      assessmentsCount={assessments.length}
+      {peakWeek}
+      {openProposalVotes}
+      openProposalEligible={openProposal ? openProposal.eligibleVotersCount : null}
+    />
   </header>
 
-  {#if criticalWeek || simulateProposal}
-    <section
-      class="alert-banner"
-      class:is-resolved={simulateProposal && !criticalWeek}
-      aria-label="Alerta de carga semanal"
-    >
-      <div class="alert-body">
-        <div class="alert-title">
-          {#if simulateProposal}
-            <span>
-              ✓ Simulação ativa: {openProposal?.unitAcronym ?? "UC"} movida para a semana
-              {openProposal?.proposedWeek ?? 11}
-            </span>
-            <span class="alert-stamp">Simulação</span>
-          {:else if criticalWeek && criticalWeekMeta}
-            <span>
-              ⚠ Semana {criticalWeek.week} crítica: {criticalWeek.count} avaliações
-            </span>
-            <span class="alert-stamp alert-stamp-danger">{criticalWeekMeta.range}</span>
-          {/if}
-        </div>
-        <p class="alert-desc">
-          {#if simulateProposal}
-            A timeline abaixo mostra o impacto previsto caso a proposta seja aprovada.
-          {:else if openProposal}
-            Várias avaliações acumulam-se na mesma semana. Existe uma proposta aberta para aliviar a carga.
-          {:else}
-            Tens uma carga elevada nesta semana. Verifica as avaliações agendadas nas pistas abaixo.
-          {/if}
-        </p>
-      </div>
-
-      {#if openProposal}
-        <div class="alert-actions">
-          <button
-            type="button"
-            class="alert-btn alert-btn-primary"
-            onclick={() => {
-              simulateProposal = !simulateProposal;
-            }}
-          >
-            {simulateProposal ? "✕ Sair da simulação" : "⇄ Simular proposta na timeline"}
-          </button>
-          <a class="alert-btn" href="#proposta">Ver votação →</a>
-        </div>
-      {/if}
-    </section>
-  {/if}
+  <HeroAlertBanner
+    {criticalWeek}
+    {criticalWeekMeta}
+    {openProposal}
+    {simulateProposal}
+    onToggleSimulation={() => {
+      simulateProposal = !simulateProposal;
+    }}
+  />
 
   <MultiTrackTimeline
     {tracks}
@@ -230,29 +176,20 @@ const openProposalVotes = $derived(openProposal ? getProposalTotalVotes(openProp
     onSelectAssessment={(assessment) => {
       activeAssessmentId = assessment.id;
     }}
+    onQuickAdd={({ unitId, week, date }) => {
+      selectedWeek = week;
+      quickAddUnitId = unitId;
+      quickAddDate = date;
+      isAddAssessmentOpen = true;
+    }}
   />
-
-  <div class="bottom-grid">
-    <UpcomingAssessmentsCard
-      {assessments}
-      {tracks}
-      {selectedWeek}
-      activeProposal={openProposal}
-      {simulateProposal}
-      onSelectWeek={(week) => {
-        selectedWeek = week;
-      }}
-      onSelectAssessment={(assessment) => {
-        activeAssessmentId = assessment.id;
-      }}
-    />
-
-    <ProposalHighlightCard proposal={openProposal} onVote={handleVote} />
-  </div>
 </AppShell>
 
 <AssessmentDetailDrawer
   assessment={activeAssessment}
+  weekCount={activeAssessment
+    ? (personalWeeks.find((w) => w.week === activeAssessment.week)?.count ?? 1)
+    : 1}
   onClose={() => {
     activeAssessmentId = null;
   }}
@@ -265,8 +202,12 @@ const openProposalVotes = $derived(openProposal ? getProposalTotalVotes(openProp
   courseId={profile.courseId}
   units={profile.units}
   {personalWeeks}
+  initialUnitId={quickAddUnitId}
+  initialDate={quickAddDate}
   onClose={() => {
     isAddAssessmentOpen = false;
+    quickAddUnitId = null;
+    quickAddDate = null;
   }}
   onAdd={handleAddAssessment}
 />
@@ -297,7 +238,7 @@ const openProposalVotes = $derived(openProposal ? getProposalTotalVotes(openProp
 
   .greeting {
     margin: 0;
-    font-size: clamp(1.35rem, 2vw, 1.7rem);
+    font-size: var(--text-page-title);
     font-weight: 800;
     letter-spacing: -0.025em;
     color: var(--color-text);
@@ -308,178 +249,5 @@ const openProposalVotes = $derived(openProposal ? getProposalTotalVotes(openProp
     margin: 0;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
-  }
-
-  .kpi-strip {
-    display: inline-flex;
-    align-items: stretch;
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-tactile-md);
-    overflow: hidden;
-  }
-
-  .kpi-chip {
-    padding: 0.5625rem 1rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.125rem;
-    min-width: 6.75rem;
-  }
-
-  .kpi-chip + .kpi-chip {
-    border-left: 1px solid var(--color-border-subtle);
-  }
-
-  .k-label {
-    font-size: 0.66rem;
-    font-weight: 600;
-    color: var(--color-text-muted);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3125rem;
-  }
-
-  .kpi-dot {
-    width: 0.375rem;
-    height: 0.375rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-border-strong);
-    flex-shrink: 0;
-  }
-
-  .kpi-chip.is-danger {
-    background-color: var(--color-danger-bg);
-  }
-
-  .kpi-chip.is-danger .kpi-dot {
-    background-color: var(--color-danger);
-  }
-
-  .kpi-chip.is-amber .kpi-dot {
-    background-color: var(--color-primary);
-  }
-
-  .k-val {
-    font-family: var(--font-mono);
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-  }
-
-  .kpi-chip.is-danger .k-val {
-    color: var(--color-load-high-text);
-  }
-
-  .alert-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: 0.875rem 1.125rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-alert-bg);
-    border: 1px solid var(--color-alert-border);
-    border-left: 3px solid var(--color-load-high-border);
-    box-shadow: var(--shadow-tactile-md);
-  }
-
-  .alert-banner.is-resolved {
-    border-left-color: var(--color-success);
-  }
-
-  .alert-body {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .alert-title {
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text);
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-
-  .alert-stamp {
-    padding: 0.15rem 0.5rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 600;
-    text-transform: uppercase;
-  }
-
-  .alert-stamp-danger {
-    background-color: var(--color-load-high-bg);
-    color: var(--color-load-high-text);
-  }
-
-  .alert-desc {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-  }
-
-  .alert-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-  }
-
-  .alert-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.45rem 0.8rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-tactile-xs);
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--color-text);
-    transition:
-      transform var(--transition-fast),
-      box-shadow var(--transition-fast),
-      background-color var(--transition-fast);
-  }
-
-  .alert-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-tactile-sm);
-  }
-
-  .alert-btn-primary {
-    background-color: var(--color-primary);
-    border-color: var(--color-primary-border);
-    box-shadow: var(--shadow-tactile-cta);
-  }
-
-  .alert-btn-primary:hover {
-    background-color: var(--color-primary-hover);
-  }
-
-  .bottom-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-6);
-    align-items: stretch;
-  }
-
-  @media (min-width: 960px) {
-    .bottom-grid {
-      grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.95fr);
-    }
   }
 </style>

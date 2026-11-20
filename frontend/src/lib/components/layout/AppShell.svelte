@@ -1,9 +1,8 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
-import { goto } from "$app/navigation";
 import { page } from "$app/state";
-import { logoutSession } from "$lib/auth/service";
 import NotificationsMenu from "$lib/components/layout/NotificationsMenu.svelte";
+import SidebarUserMenu from "$lib/components/layout/SidebarUserMenu.svelte";
 import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
 import Button from "$lib/components/ui/Button.svelte";
 import { getUserInitials } from "$lib/onboarding/catalog";
@@ -34,47 +33,22 @@ let {
   children,
 }: Props = $props();
 
-let isUserMenuOpen = $state(false);
-let isLoggingOut = $state(false);
-let userMenuEl = $state<HTMLDivElement | null>(null);
-
-async function handleLogout() {
-  isLoggingOut = true;
-  await logoutSession();
-  isLoggingOut = false;
-  isUserMenuOpen = false;
-  await goto("/login", { replaceState: true });
-}
-
-function handleWindowClick(event: MouseEvent) {
-  if (!isUserMenuOpen || !userMenuEl) return;
-  if (!userMenuEl.contains(event.target as Node)) {
-    isUserMenuOpen = false;
-  }
-}
-
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (isUserMenuOpen && event.key === "Escape") {
-    isUserMenuOpen = false;
-  }
-}
-
 const navItems = [
   { id: "calendario", label: "Calendário", href: "/" },
-  { id: "propostas", label: "Propostas", href: "/propostas" },
+  { id: "avaliacoes", label: "Avaliações", href: "/avaliacoes" },
   { id: "docente", label: "Vista docente", href: "/#carga" },
   { id: "perfil", label: "Perfil", href: "/perfil" },
 ] as const;
 
 const activePath = $derived(page.url.pathname);
+const userInitials = $derived(getUserInitials(userName));
 
 function isNavItemActive(itemId: (typeof navItems)[number]["id"]): boolean {
   if (itemId === "calendario") return activePath === "/";
-  if (itemId === "propostas") return activePath.startsWith("/propostas");
+  if (itemId === "avaliacoes") return activePath.startsWith("/avaliacoes");
   if (itemId === "perfil") return activePath.startsWith("/perfil");
   return false;
 }
-const userInitials = $derived(getUserInitials(userName));
 </script>
 
 {#snippet navIcon(id: (typeof navItems)[number]["id"])}
@@ -85,7 +59,7 @@ const userInitials = $derived(getUserInitials(userName));
       <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
       <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
     </svg>
-  {:else if id === "propostas"}
+  {:else if id === "avaliacoes"}
     <svg viewBox="0 0 20 20" fill="none">
       <rect x="4" y="3" width="12" height="14" rx="2" stroke="currentColor" stroke-width="1.6" />
       <path
@@ -124,10 +98,33 @@ const userInitials = $derived(getUserInitials(userName));
   {/if}
 {/snippet}
 
-<svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />
+{#snippet openProposalButton()}
+  {#if onOpenProposal}
+    <Button variant="ghost" size="sm" onclick={onOpenProposal}>
+      <svg class="topbar-btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect
+          x="2.5"
+          y="2.5"
+          width="11"
+          height="11"
+          rx="2"
+          stroke="currentColor"
+          stroke-width="1.4"
+        />
+        <path
+          d="M5.5 8.25L7.25 10L10.75 6.25"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <span>Abrir votação</span>
+    </Button>
+  {/if}
+{/snippet}
 
 <div class="app-shell">
-  <!-- Sidebar escura (desktop) -->
   <aside class="sidebar">
     <div class="sidebar-top">
       <a class="sidebar-brand" href="/">
@@ -157,108 +154,28 @@ const userInitials = $derived(getUserInitials(userName));
       <div class="term-card">
         <span class="term-eyebrow">ANO LETIVO 2025/26</span>
         <strong class="term-title">1.º semestre</strong>
-        <span class="term-meta">15 semanas · {unitsCount} {unitsCount === 1 ? "UC ativa" : "UCs ativas"}</span>
-      </div>
-
-      <div class="user-menu-anchor" bind:this={userMenuEl}>
-      {#if isUserMenuOpen}
-        <div class="user-menu" role="menu" aria-label="Opções da conta">
-          <a
-            class="user-menu-item"
-            role="menuitem"
-            href={profileHref}
-            onclick={() => {
-              isUserMenuOpen = false;
-            }}
-          >
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.6" />
-              <path
-                d="M4.5 16.2C5.4 13.5 7.4 12.2 10 12.2C12.6 12.2 14.6 13.5 15.5 16.2"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-              />
-            </svg>
-            <span>Página do perfil</span>
-          </a>
-
-          <div class="user-menu-divider" role="separator"></div>
-
-          <button
-            type="button"
-            class="user-menu-item danger"
-            role="menuitem"
-            disabled={isLoggingOut}
-            onclick={handleLogout}
-          >
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path
-                d="M12.5 5.5V4.5C12.5 3.7 11.8 3 11 3H5C4.2 3 3.5 3.7 3.5 4.5V15.5C3.5 16.3 4.2 17 5 17H11C11.8 17 12.5 16.3 12.5 15.5V14.5"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-              />
-              <path
-                d="M9 10H16.5M14 7.5L16.5 10L14 12.5"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <span>{isLoggingOut ? "A terminar..." : "Terminar sessão"}</span>
-          </button>
-        </div>
-      {/if}
-
-      <button
-        type="button"
-        class="user-card"
-        class:open={isUserMenuOpen}
-        aria-haspopup="menu"
-        aria-expanded={isUserMenuOpen}
-        onclick={() => {
-          isUserMenuOpen = !isUserMenuOpen;
-        }}
-      >
-        <span class="user-avatar" aria-hidden="true">{userInitials}</span>
-        <span class="user-copy">
-          <strong class="user-name">{userName}</strong>
-          <span class="user-role">{userRoleLabel}</span>
+        <span class="term-meta">
+          15 semanas · {unitsCount} {unitsCount === 1 ? "UC ativa" : "UCs ativas"}
         </span>
-        <svg class="user-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path
-            d="M6.5 12L10 8.5L13.5 12"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
       </div>
+
+      <SidebarUserMenu {userName} {userRoleLabel} {profileHref} />
     </div>
   </aside>
 
-  <!-- Coluna principal -->
   <div class="main-column">
-    <!-- Cabeçalho mobile escuro -->
     <header class="mobile-header">
       <div class="mobile-brand">
         <BrandLogo theme="dark" />
         <span class="mobile-sub">Estudante · 1.º semestre</span>
       </div>
       <div class="mobile-actions">
-        {#if onOpenProposal}
-          <Button size="sm" onclick={onOpenProposal}>Abrir votação</Button>
-        {/if}
+        {@render openProposalButton()}
         <NotificationsMenu count={notificationsCount} theme="dark" />
         <span class="avatar-initials" aria-label={userName}>{userInitials}</span>
       </div>
     </header>
 
-    <!-- Cabeçalho desktop claro -->
     <header class="desktop-topbar">
       <div class="course-info">
         <strong class="course-name">{courseLabel}</strong>
@@ -266,14 +183,8 @@ const userInitials = $derived(getUserInitials(userName));
       </div>
 
       <div class="topbar-actions">
-        <span class="sync-status">
-          <span class="sync-dot" aria-hidden="true"></span>
-          <span>Atualizado agora</span>
-        </span>
         <NotificationsMenu count={notificationsCount} theme="light" />
-        {#if onOpenProposal}
-          <Button size="sm" onclick={onOpenProposal}>Abrir votação</Button>
-        {/if}
+        {@render openProposalButton()}
         <Button size="sm" onclick={onAddAssessment}>
           <span aria-hidden="true">+</span>
           <span>Adicionar avaliação</span>
@@ -293,7 +204,6 @@ const userInitials = $derived(getUserInitials(userName));
     </main>
   </div>
 
-  <!-- Navegação inferior (telemóvel) -->
   <nav class="bottom-nav" aria-label="Navegação inferior">
     {#each navItems as item (item.id)}
       {@const isActive = isNavItemActive(item.id)}
@@ -449,157 +359,6 @@ const userInitials = $derived(getUserInitials(userName));
     color: var(--color-hero-muted);
   }
 
-  .user-menu-anchor {
-    position: relative;
-    margin: 0 var(--space-1);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-hero-border);
-  }
-
-  .user-card {
-    width: 100%;
-    text-align: left;
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.45rem 0.55rem;
-    border-radius: var(--radius-sm);
-    background-color: transparent;
-    border: 1px solid transparent;
-    color: var(--color-hero-text);
-    transition:
-      border-color var(--transition-fast),
-      background-color var(--transition-fast);
-  }
-
-  .user-card:hover,
-  .user-card.open {
-    background-color: var(--color-hero-card);
-    border-color: var(--color-hero-border);
-  }
-
-  .user-avatar {
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-hero-card);
-    border: 1px solid var(--color-hero-border);
-    color: var(--color-primary);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.72rem;
-    font-weight: 800;
-    flex-shrink: 0;
-  }
-
-  .user-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 0.05rem;
-    min-width: 0;
-    flex: 1;
-  }
-
-  .user-name {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-hero-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .user-role {
-    font-size: 0.6875rem;
-    color: var(--color-hero-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .user-chevron {
-    width: 1rem;
-    height: 1rem;
-    color: var(--color-hero-muted);
-    flex-shrink: 0;
-    transition: transform var(--transition-fast);
-  }
-
-  .user-card.open .user-chevron {
-    transform: rotate(180deg);
-    color: var(--color-primary);
-  }
-
-  .user-menu {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(100% + 0.5rem);
-    z-index: 30;
-    padding: 0.35rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-hero-card);
-    border: 1px solid var(--color-hero-border);
-    box-shadow: var(--shadow-popover-dark);
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .user-menu-item {
-    width: 100%;
-    border: none;
-    background: transparent;
-    padding: 0.55rem 0.65rem;
-    border-radius: var(--radius-sm);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--color-hero-text);
-    text-decoration: none;
-    text-align: left;
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  .user-menu-item:hover:not(:disabled) {
-    background-color: var(--color-hero-bg);
-  }
-
-  .user-menu-item svg {
-    width: 1rem;
-    height: 1rem;
-    color: var(--color-hero-muted);
-    flex-shrink: 0;
-  }
-
-  .user-menu-item:hover svg {
-    color: var(--color-primary);
-  }
-
-  .user-menu-item.danger {
-    color: var(--color-load-high-bg);
-  }
-
-  .user-menu-item.danger svg {
-    color: var(--color-load-high-border);
-  }
-
-  .user-menu-item.danger:hover:not(:disabled) {
-    background-color: var(--color-hero-bg);
-    color: var(--color-load-high-border);
-  }
-
-  .user-menu-divider {
-    height: 1px;
-    background-color: var(--color-hero-border);
-    margin: 0.1rem 0.25rem;
-  }
-
   .main-column {
     flex: 1;
     display: flex;
@@ -683,24 +442,10 @@ const userInitials = $derived(getUserInitials(userName));
     gap: var(--space-3);
   }
 
-  .sync-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.3rem 0.65rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-page-bg);
-    border: 1px solid var(--color-border-subtle);
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: var(--color-text-secondary);
-  }
-
-  .sync-dot {
-    width: 0.375rem;
-    height: 0.375rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-success);
+  .topbar-btn-icon {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex-shrink: 0;
   }
 
   .page-content {
@@ -733,7 +478,7 @@ const userInitials = $derived(getUserInitials(userName));
     flex-direction: column;
     align-items: center;
     gap: 0.2rem;
-    font-size: 0.6875rem;
+    font-size: var(--text-eyebrow);
     color: var(--color-hero-muted);
   }
 
