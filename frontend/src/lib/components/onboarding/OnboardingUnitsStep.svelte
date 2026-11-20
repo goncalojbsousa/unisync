@@ -1,9 +1,8 @@
 <script lang="ts">
 import Button from "$lib/components/ui/Button.svelte";
 import {
-  COURSE_UNITS_CATALOG,
   type CourseUnitOption,
-  DEFAULT_CLASSES,
+  getClassesForUnit,
   type SelectedUnit,
 } from "$lib/onboarding/catalog";
 
@@ -37,9 +36,7 @@ let {
   onContinue,
 }: Props = $props();
 
-function getUnitClasses(unitId: string): readonly string[] {
-  return COURSE_UNITS_CATALOG.find((item) => item.id === unitId)?.classes ?? DEFAULT_CLASSES;
-}
+const getUnitClasses = getClassesForUnit;
 </script>
 
 <section class="card">

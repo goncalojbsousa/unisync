@@ -8,8 +8,8 @@ interface Props {
   subtitle: string;
   previewLabel: string;
   onClose: () => void;
-  onSubmit: (event: SubmitEvent) => void;
-  icon: Snippet;
+  onSubmit?: (event: SubmitEvent) => void;
+  icon?: Snippet;
   details: Snippet;
   preview: Snippet;
 }
@@ -50,9 +50,11 @@ function handleWindowKeydown(event: KeyboardEvent) {
 
       <header class="modal-header">
         <div class="header-left">
-          <span class="header-icon" aria-hidden="true">
-            {@render icon()}
-          </span>
+          {#if icon}
+            <span class="header-icon" aria-hidden="true">
+              {@render icon()}
+            </span>
+          {/if}
           <div>
             <h2 id={titleId} class="modal-title">{title}</h2>
             <p class="modal-subtitle">{subtitle}</p>
@@ -71,15 +73,27 @@ function handleWindowKeydown(event: KeyboardEvent) {
         </button>
       </header>
 
-      <form class="modal-body" onsubmit={onSubmit} novalidate>
-        <div class="details-pane">
-          {@render details()}
-        </div>
+      {#if onSubmit}
+        <form class="modal-body" onsubmit={onSubmit} novalidate>
+          <div class="details-pane">
+            {@render details()}
+          </div>
 
-        <aside class="preview-pane" aria-label={previewLabel}>
-          {@render preview()}
-        </aside>
-      </form>
+          <aside class="preview-pane" aria-label={previewLabel}>
+            {@render preview()}
+          </aside>
+        </form>
+      {:else}
+        <div class="modal-body">
+          <div class="details-pane">
+            {@render details()}
+          </div>
+
+          <aside class="preview-pane" aria-label={previewLabel}>
+            {@render preview()}
+          </aside>
+        </div>
+      {/if}
     </div>
   </div>
 {/if}

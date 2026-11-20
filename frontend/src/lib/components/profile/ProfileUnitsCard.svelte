@@ -1,7 +1,7 @@
 <script lang="ts">
 import Button from "$lib/components/ui/Button.svelte";
-import { getTrackColorVar } from "$lib/dashboard/timeline";
-import { DEFAULT_CLASSES, getUnitsByCourse, type SelectedUnit } from "$lib/onboarding/catalog";
+import { getAcronymTint, getTrackColorVar } from "$lib/dashboard/timeline";
+import { getClassesForUnit as getCatalogClasses, type SelectedUnit } from "$lib/onboarding/catalog";
 import { normalizeSearchText } from "$lib/utils/text";
 
 interface Props {
@@ -16,8 +16,6 @@ let { courseId, units, onChangeClass, onRemoveUnit, onOpenAddUnit }: Props = $pr
 
 let searchQuery = $state("");
 let selectedYear = $state<number | "all">("all");
-
-const catalogById = $derived(new Map(getUnitsByCourse(courseId).map((unit) => [unit.id, unit])));
 
 const availableYears = $derived(
   Array.from(new Set(units.map((unit) => unit.curricularYear))).sort((a, b) => a - b)
@@ -47,13 +45,8 @@ $effect(() => {
 });
 
 function getClassesForUnit(unit: SelectedUnit): string[] {
-  const fromCatalog = catalogById.get(unit.unitId)?.classes;
-  if (fromCatalog && fromCatalog.length > 0) {
-    return fromCatalog.includes(unit.className) ? fromCatalog : [unit.className, ...fromCatalog];
-  }
-  return DEFAULT_CLASSES.includes(unit.className as (typeof DEFAULT_CLASSES)[number])
-    ? [...DEFAULT_CLASSES]
-    : [unit.className, ...DEFAULT_CLASSES];
+  const fromCatalog = getCatalogClasses(unit.unitId);
+  return fromCatalog.includes(unit.className) ? fromCatalog : [unit.className, ...fromCatalog];
 }
 </script>
 
@@ -158,6 +151,7 @@ function getClassesForUnit(unit: SelectedUnit): string[] {
       <ul class="units-list">
         {#each filteredUnits as unit, index (unit.unitId)}
           {@const classOptions = getClassesForUnit(unit)}
+          {@const acronymTint = getAcronymTint(index)}
           <li class="unit-row">
             <div class="unit-info">
               <div class="unit-title-row">
@@ -169,7 +163,12 @@ function getClassesForUnit(unit: SelectedUnit): string[] {
                 <strong class="unit-title">{unit.name}</strong>
               </div>
               <div class="unit-meta-row">
-                <span class="acronym-pill">{unit.acronym}</span>
+                <span
+                  class="acronym-pill"
+                  style={`background-color: ${acronymTint.bg}; color: ${acronymTint.text};`}
+                >
+                  {unit.acronym}
+                </span>
                 <span class="unit-year">{unit.curricularYear}.º ano</span>
                 {#if unit.isRetake}
                   <span class="retake-pill">Em atraso</span>
@@ -278,10 +277,10 @@ function getClassesForUnit(unit: SelectedUnit): string[] {
   }
 
   .count-pill {
-    padding: 0.1rem 0.5rem;
+    padding: 0.14rem 0.55rem;
     border-radius: var(--radius-pill);
-    background-color: var(--color-surface-muted);
-    color: var(--color-text-secondary);
+    background-color: var(--color-tint-blue-bg);
+    color: var(--color-tint-blue-text);
     font-size: 0.6875rem;
     font-weight: 700;
   }
@@ -299,26 +298,24 @@ function getClassesForUnit(unit: SelectedUnit): string[] {
     justify-content: space-between;
     gap: var(--space-3);
     flex-wrap: wrap;
-    padding: 0.5rem 0.65rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface-card);
-    border: 1px solid var(--color-border-subtle);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border-hairline);
   }
 
   .year-tabs {
     display: inline-flex;
     align-items: center;
     gap: 0.2rem;
-    padding: 0.15rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-surface-muted);
+    padding: 0.2rem;
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-subtle);
   }
 
   .year-tab {
     border: none;
     background: transparent;
-    padding: 0.3rem 0.6rem;
-    border-radius: 0.25rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: var(--radius-sm);
     font-size: 0.6875rem;
     font-weight: 700;
     color: var(--color-text-secondary);
@@ -489,11 +486,8 @@ function getClassesForUnit(unit: SelectedUnit): string[] {
   }
 
   .acronym-pill {
-    padding: 0.08rem 0.4rem;
-    border-radius: 4px;
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text-secondary);
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--radius-sm);
     font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.03em;

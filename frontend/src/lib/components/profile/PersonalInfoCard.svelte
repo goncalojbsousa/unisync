@@ -1,5 +1,10 @@
 <script lang="ts">
 import { COURSE_OPTIONS, CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
+import {
+  getInstitutionalEmailError,
+  getNameError,
+  getStudentNumberError,
+} from "$lib/auth/validation";
 import Button from "$lib/components/ui/Button.svelte";
 import Checkbox from "$lib/components/ui/Checkbox.svelte";
 import SelectInput from "$lib/components/ui/SelectInput.svelte";
@@ -66,16 +71,13 @@ function cancelEditing() {
 
 function handleSave(event: SubmitEvent) {
   event.preventDefault();
-  if (!draftName.trim()) {
-    formError = "Indica o teu nome completo.";
-    return;
-  }
-  if (!draftStudentNumber.trim()) {
-    formError = "Indica o teu n.º de aluno.";
-    return;
-  }
-  if (!draftEmail.trim() || !draftEmail.includes("@")) {
-    formError = "Indica um email institucional válido.";
+  const validationError =
+    getNameError(draftName) ??
+    getStudentNumberError(draftStudentNumber) ??
+    getInstitutionalEmailError(draftEmail);
+
+  if (validationError) {
+    formError = validationError;
     return;
   }
 
@@ -176,7 +178,7 @@ function handleSave(event: SubmitEvent) {
     {:else}
       <dl class="details-list">
         <div class="detail-row">
-          <span class="detail-icon" aria-hidden="true">
+          <span class="detail-icon detail-icon-blue" aria-hidden="true">
             <svg viewBox="0 0 18 18" fill="none">
               <rect
                 x="2.25"
@@ -203,7 +205,7 @@ function handleSave(event: SubmitEvent) {
         </div>
 
         <div class="detail-row">
-          <span class="detail-icon" aria-hidden="true">
+          <span class="detail-icon detail-icon-teal" aria-hidden="true">
             <svg viewBox="0 0 18 18" fill="none">
               <rect
                 x="2.25"
@@ -230,7 +232,7 @@ function handleSave(event: SubmitEvent) {
         </div>
 
         <div class="detail-row">
-          <span class="detail-icon" aria-hidden="true">
+          <span class="detail-icon detail-icon-amber" aria-hidden="true">
             <svg viewBox="0 0 18 18" fill="none">
               <path
                 d="M2.25 7L9 3.75L15.75 7L9 10.25L2.25 7Z"
@@ -267,7 +269,7 @@ function handleSave(event: SubmitEvent) {
     </div>
 
     <div class="card-footer">
-      <Button variant="ghost" size="sm" fullWidth disabled={isLoggingOut} onclick={onLogout}>
+      <Button variant="danger" size="sm" fullWidth disabled={isLoggingOut} onclick={onLogout}>
         <svg class="logout-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path
             d="M6.5 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75v8.5A1.25 1.25 0 0 0 3.75 13.5H6.5M10.5 11L13.5 8L10.5 5M13.5 8H6"
@@ -296,13 +298,13 @@ function handleSave(event: SubmitEvent) {
   }
 
   .identity-banner {
-    background-color: var(--color-surface-card);
+    background-color: var(--color-surface);
     color: var(--color-text);
-    padding: var(--space-3) var(--space-5);
-    border-bottom: 1px solid var(--color-border-subtle);
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--color-border-hairline);
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
 
   .banner-top {
@@ -323,8 +325,8 @@ function handleSave(event: SubmitEvent) {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.25rem 0.6rem;
-    border-radius: var(--radius-sm);
+    padding: 0.28rem 0.7rem;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--color-border);
     background-color: var(--color-surface);
     color: var(--color-text);
@@ -338,7 +340,7 @@ function handleSave(event: SubmitEvent) {
 
   .banner-edit-btn:hover {
     border-color: var(--color-border-strong);
-    background-color: var(--color-bg-subtle);
+    background-color: var(--color-surface-card);
   }
 
   .banner-edit-btn svg {
@@ -356,9 +358,8 @@ function handleSave(event: SubmitEvent) {
     width: 3rem;
     height: 3rem;
     border-radius: var(--radius-md);
-    background-color: var(--color-load-medium-bg);
-    border: 1px solid var(--color-border-subtle);
-    color: var(--color-load-medium-text);
+    background-color: var(--color-tint-amber-bg);
+    color: var(--color-tint-amber-text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -397,11 +398,10 @@ function handleSave(event: SubmitEvent) {
   }
 
   .year-pill {
-    padding: 0.1rem 0.45rem;
+    padding: 0.12rem 0.5rem;
     border-radius: var(--radius-pill);
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text-secondary);
+    background-color: var(--color-tint-blue-bg);
+    color: var(--color-tint-blue-text);
     font-size: 0.625rem;
     font-weight: 700;
   }
@@ -442,13 +442,27 @@ function handleSave(event: SubmitEvent) {
     height: 2rem;
     border-radius: var(--radius-sm);
     background-color: var(--color-surface-card);
-    border: 1px solid var(--color-border-subtle);
     color: var(--color-text-secondary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     margin-top: 0.1rem;
+  }
+
+  .detail-icon-blue {
+    background-color: var(--color-tint-blue-bg);
+    color: var(--color-tint-blue-text);
+  }
+
+  .detail-icon-teal {
+    background-color: var(--color-tint-teal-bg);
+    color: var(--color-tint-teal-text);
+  }
+
+  .detail-icon-amber {
+    background-color: var(--color-tint-amber-bg);
+    color: var(--color-tint-amber-text);
   }
 
   .detail-icon svg {

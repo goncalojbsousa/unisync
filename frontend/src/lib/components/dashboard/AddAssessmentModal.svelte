@@ -3,6 +3,7 @@ import type { PreviewWeek } from "$lib/auth/constants";
 import Button from "$lib/components/ui/Button.svelte";
 import SelectInput from "$lib/components/ui/SelectInput.svelte";
 import SplitModal from "$lib/components/ui/SplitModal.svelte";
+import { validateAndBuildAssessment } from "$lib/dashboard/assessment-form";
 import {
   ASSESSMENT_TYPES,
   type AssessmentSourceKind,
@@ -13,30 +14,33 @@ import {
   getLoadLevelLabel,
   getSemesterWeekFromDate,
 } from "$lib/dashboard/data";
-import { getUnitsByCourse, type SelectedUnit } from "$lib/onboarding/catalog";
+import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
+import { getUnitsByCourse, type SelectedUnit, toSelectedUnit } from "$lib/onboarding/catalog";
 
 interface Props {
   open: boolean;
   courseId: string;
   units: SelectedUnit[];
   personalWeeks: PreviewWeek[];
+  initialUnitId?: string | null;
+  initialDate?: string | null;
   onClose: () => void;
   onAdd: (assessment: DashboardAssessment) => void;
 }
 
-let { open, courseId, units, personalWeeks, onClose, onAdd }: Props = $props();
+let {
+  open,
+  courseId,
+  units,
+  personalWeeks,
+  initialUnitId = null,
+  initialDate = null,
+  onClose,
+  onAdd,
+}: Props = $props();
 
 const availableUnits = $derived(
-  units.length > 0
-    ? units
-    : getUnitsByCourse(courseId).map((u) => ({
-        unitId: u.id,
-        acronym: u.acronym,
-        name: u.name,
-        curricularYear: u.curricularYear,
-        className: u.classes[0] ?? "Turma A",
-        isRetake: false,
-      }))
+  units.length > 0 ? units : getUnitsByCourse(courseId).map((u) => toSelectedUnit(u, 1))
 );
 
 const hasMultipleYears = $derived(
@@ -72,8 +76,16 @@ let photoFileName = $state("");
 let errorMessage = $state<string | null>(null);
 
 $effect(() => {
-  if (open && (!unitId || !availableUnits.some((u) => u.unitId === unitId))) {
+  if (!open) return;
+
+  if (initialUnitId && availableUnits.some((u) => u.unitId === initialUnitId)) {
+    unitId = initialUnitId;
+  } else if (!unitId || !availableUnits.some((u) => u.unitId === unitId)) {
     unitId = availableUnits[0]?.unitId ?? "";
+  }
+
+  if (initialDate) {
+    date = initialDate;
   }
 });
 
@@ -139,65 +151,24 @@ function handleSubmit(event: SubmitEvent) {
   event.preventDefault();
   errorMessage = null;
 
-  if (!selectedUnit) {
-    errorMessage = "Seleciona uma unidade curricular.";
-    return;
-  }
-
-  if (!date) {
-    errorMessage = "Indica a data da avaliação.";
-    return;
-  }
-
-  const parsedWeight = Number(weight);
-  if (!Number.isFinite(parsedWeight) || parsedWeight <= 0 || parsedWeight > 100) {
-    errorMessage = "Indica um peso válido entre 1% e 100%.";
-    return;
-  }
-
-  const finalSource = sourceKind === "photo" ? photoFileName : sourceValue.trim();
-  if (!finalSource) {
-    if (sourceKind === "moodle") {
-      errorMessage = "Indica o link do Moodle ou escolhe outra fonte de informação.";
-    } else if (sourceKind === "photo") {
-      errorMessage = "Seleciona uma foto do slide (JPG ou PNG) ou escolhe outra fonte.";
-    } else {
-      errorMessage = "Indica em que aula foi anunciada a avaliação.";
-    }
-    return;
-  }
-
-  const { day, month, weekday } = formatAssessmentDateParts(date);
-  const week = getSemesterWeekFromDate(date);
-  const metaParts = [
-    weekday,
-    time.trim() || null,
+  const result = validateAndBuildAssessment({
+    selectedUnit,
     classScope,
-    `${parsedWeight}%`,
-    selectedUnit.isRetake ? "Em atraso" : `Semana ${week}`,
-  ].filter(Boolean);
-
-  onAdd({
-    id: `${selectedUnit.unitId}-${Date.now()}`,
-    date,
-    time: time.trim() || undefined,
-    day,
-    month,
-    unitId: selectedUnit.unitId,
-    unitAcronym: selectedUnit.acronym,
-    unitName: selectedUnit.name,
-    title: `${selectedUnit.acronym} · ${type}`,
     type,
-    classScope,
-    weight: parsedWeight,
+    date,
+    time,
+    weight,
     sourceKind,
-    sourceValue: finalSource,
-    meta: metaParts.join(" · "),
-    week,
-    status: "pending",
-    statusLabel: "Por confirmar",
+    sourceValue,
+    photoFileName,
   });
 
+  if (!result.ok) {
+    errorMessage = result.error;
+    return;
+  }
+
+  onAdd(result.assessment);
   resetForm();
   onClose();
 }
@@ -291,8 +262,8 @@ function handleSubmit(event: SubmitEvent) {
                 id="assessment-date"
                 type="date"
                 class="native-input"
-                min="2025-09-15"
-                max="2025-12-28"
+                min={SEMESTER_MIN_DATE}
+                max={SEMESTER_MAX_DATE}
                 required
                 bind:value={date}
               />

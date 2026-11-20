@@ -4,7 +4,11 @@ import { COURSE_OPTIONS, CURRICULAR_YEAR_OPTIONS, MIN_PASSWORD_LENGTH } from "$l
 import { registerWithEmail } from "$lib/auth/service";
 import {
   getInstitutionalEmailError,
+  getNameError,
+  getStudentNumberError,
   isInstitutionalEmail,
+  REGISTER_FIELD_IDS,
+  REGISTER_FIELD_LABELS,
   type RegisterFormErrors,
   validateRegisterForm,
 } from "$lib/auth/validation";
@@ -35,22 +39,10 @@ let errors = $state<RegisterFormErrors>({});
 let submitError = $state<string | null>(null);
 let isSubmitting = $state(false);
 
-const nameError = $derived.by(() => {
-  if (errors.name) return errors.name;
-  if (!nameTouched) return null;
-  if (!name.trim()) return "Indica o teu nome completo.";
-  if (name.trim().length < 2) return "O nome deve ter pelo menos 2 caracteres.";
-  return null;
-});
-
-const studentNumberError = $derived.by(() => {
-  if (errors.studentNumber) return errors.studentNumber;
-  if (!studentNumberTouched) return null;
-  const trimmed = studentNumber.trim();
-  if (!trimmed) return "Indica o teu número de aluno.";
-  if (!/^\d{4,12}$/.test(trimmed)) return "Usa apenas dígitos (4 a 12 números).";
-  return null;
-});
+const nameError = $derived(errors.name ?? (nameTouched ? getNameError(name) : null));
+const studentNumberError = $derived(
+  errors.studentNumber ?? (studentNumberTouched ? getStudentNumberError(studentNumber) : null)
+);
 
 const hasInvalidEmail = $derived(
   emailTouched && email.trim().length > 0 && !isInstitutionalEmail(email)
@@ -104,26 +96,11 @@ const confirmPasswordSuccess = $derived(
     : null
 );
 
-const validationSummary = $derived.by(() => {
-  const labels: Array<[keyof RegisterFormErrors, string]> = [
-    ["name", "Nome completo"],
-    ["studentNumber", "N.º de aluno"],
-    ["email", "Email institucional"],
-    ["password", "Palavra-passe"],
-    ["confirmPassword", "Confirmar palavra-passe"],
-    ["acceptedTerms", "Termos de utilização"],
-  ];
-  return labels.filter(([key]) => Boolean(errors[key])).map(([, label]) => label);
-});
-
-const FIELD_ID_BY_ERROR: Record<keyof RegisterFormErrors, string> = {
-  name: "register-name",
-  studentNumber: "register-student-number",
-  email: "register-email",
-  password: "register-password",
-  confirmPassword: "register-confirm-password",
-  acceptedTerms: "accept-terms",
-};
+const validationSummary = $derived(
+  (Object.keys(REGISTER_FIELD_LABELS) as Array<keyof RegisterFormErrors>)
+    .filter((key) => Boolean(errors[key]))
+    .map((key) => REGISTER_FIELD_LABELS[key])
+);
 
 function clearFieldError(field: keyof RegisterFormErrors) {
   if (errors[field]) {
@@ -135,30 +112,15 @@ function clearFieldError(field: keyof RegisterFormErrors) {
 }
 
 $effect(() => {
-  if (name.trim().length >= 2 && errors.name) clearFieldError("name");
-});
-
-$effect(() => {
-  if (/^\d{4,12}$/.test(studentNumber.trim()) && errors.studentNumber) {
+  if (!getNameError(name) && errors.name) clearFieldError("name");
+  if (!getStudentNumberError(studentNumber) && errors.studentNumber) {
     clearFieldError("studentNumber");
   }
-});
-
-$effect(() => {
   if (isInstitutionalEmail(email) && errors.email) clearFieldError("email");
-});
-
-$effect(() => {
   if (password.length >= MIN_PASSWORD_LENGTH && errors.password) clearFieldError("password");
-});
-
-$effect(() => {
   if (confirmPassword === password && confirmPassword.length > 0 && errors.confirmPassword) {
     clearFieldError("confirmPassword");
   }
-});
-
-$effect(() => {
   if (acceptedTerms && errors.acceptedTerms) clearFieldError("acceptedTerms");
 });
 
@@ -185,7 +147,7 @@ async function handleSubmit(event: SubmitEvent) {
 
   const firstErrorKey = (Object.keys(validationErrors) as Array<keyof RegisterFormErrors>)[0];
   if (firstErrorKey) {
-    document.getElementById(FIELD_ID_BY_ERROR[firstErrorKey])?.focus();
+    document.getElementById(REGISTER_FIELD_IDS[firstErrorKey])?.focus();
     return;
   }
 

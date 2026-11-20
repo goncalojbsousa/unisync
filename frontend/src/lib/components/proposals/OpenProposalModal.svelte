@@ -3,12 +3,13 @@ import Button from "$lib/components/ui/Button.svelte";
 import SelectInput from "$lib/components/ui/SelectInput.svelte";
 import SplitModal from "$lib/components/ui/SplitModal.svelte";
 import {
-  type AssessmentType,
   type DashboardAssessment,
   formatAssessmentDateParts,
   getSemesterWeekFromDate,
 } from "$lib/dashboard/data";
-import { createNewProposal, formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
+import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
+import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
+import { buildProposalCandidates, validateAndBuildProposal } from "$lib/proposals/proposal-form";
 
 interface Props {
   open: boolean;
@@ -18,68 +19,11 @@ interface Props {
   onCreate: (proposal: ProposalItem) => void;
 }
 
-interface AssessmentCandidate {
-  id: string;
-  label: string;
-  unitAcronym: string;
-  unitName: string;
-  classScope: string;
-  type: AssessmentType;
-  date: string;
-  time: string;
-}
-
-const FALLBACK_CANDIDATES: AssessmentCandidate[] = [
-  {
-    id: "fallback-sir",
-    label: "Teste escrito de SIR · 10 nov. (Sem. 9)",
-    unitAcronym: "SIR",
-    unitName: "Sistemas de Informação em Rede",
-    classScope: "Turma A",
-    type: "Teste escrito",
-    date: "2025-11-10",
-    time: "10:00",
-  },
-  {
-    id: "fallback-redes",
-    label: "Teste prático de Redes · 12 nov. (Sem. 9)",
-    unitAcronym: "RC",
-    unitName: "Redes de Computadores",
-    classScope: "Turma A",
-    type: "Teste prático",
-    date: "2025-11-12",
-    time: "14:00",
-  },
-  {
-    id: "fallback-bd",
-    label: "Teste escrito de Bases de Dados · 13 nov. (Sem. 9)",
-    unitAcronym: "BD",
-    unitName: "Bases de Dados",
-    classScope: "Turma B",
-    type: "Teste escrito",
-    date: "2025-11-13",
-    time: "09:00",
-  },
-];
-
 const QUORUM_PRESETS = ["50", "60", "75"] as const;
 
 let { open, assessments, authorName, onClose, onCreate }: Props = $props();
 
-const candidates = $derived<AssessmentCandidate[]>(
-  assessments.length > 0
-    ? assessments.map((item) => ({
-        id: item.id,
-        label: `${item.type} de ${item.unitAcronym} · ${formatShortProposalDate(item.date)} (Sem. ${item.week})`,
-        unitAcronym: item.unitAcronym,
-        unitName: item.unitName,
-        classScope: item.classScope,
-        type: item.type,
-        date: item.date,
-        time: item.time || "10:00",
-      }))
-    : FALLBACK_CANDIDATES
-);
+const candidates = $derived(buildProposalCandidates(assessments));
 
 const candidateOptions = $derived(
   candidates.map((item) => ({ value: item.id, label: item.label }))
@@ -131,42 +75,22 @@ function handleSubmit(event: SubmitEvent) {
   event.preventDefault();
   errorMessage = null;
 
-  if (!selectedCandidate) {
-    errorMessage = "Seleciona uma avaliação para propor alteração.";
-    return;
-  }
-  if (!proposedDate) {
-    errorMessage = "Indica a nova data proposta.";
-    return;
-  }
-  if (!justification.trim()) {
-    errorMessage = "Escreve uma breve justificação para explicar a proposta à turma.";
-    return;
-  }
-  const parsedQuorum = Number(quorumPercent);
-  if (Number.isNaN(parsedQuorum) || parsedQuorum < 10 || parsedQuorum > 100) {
-    errorMessage = "O quórum mínimo deve estar entre 10% e 100%.";
-    return;
-  }
-
-  const proposal = createNewProposal({
-    assessmentId: selectedCandidate.id,
-    unitAcronym: selectedCandidate.unitAcronym,
-    unitName: selectedCandidate.unitName,
-    classScope: selectedCandidate.classScope,
-    assessmentType: selectedCandidate.type,
-    currentDate: selectedCandidate.date,
-    currentTime: selectedCandidate.time,
+  const result = validateAndBuildProposal({
+    selectedCandidate,
     proposedDate,
-    proposedTime: selectedCandidate.time,
     justification,
-    deadlineDate: deadlineDate || "2025-11-07",
-    deadlineTime: deadlineTime || "18:00",
-    quorumPercent: parsedQuorum,
-    authorName: authorName || "Delegada",
+    deadlineDate,
+    deadlineTime,
+    quorumPercent,
+    authorName,
   });
 
-  onCreate(proposal);
+  if (!result.ok) {
+    errorMessage = result.error;
+    return;
+  }
+
+  onCreate(result.proposal);
   resetForm();
   onClose();
 }
@@ -227,8 +151,8 @@ function handleSubmit(event: SubmitEvent) {
                 id="proposal-new-date"
                 type="date"
                 class="native-input"
-                min="2025-09-15"
-                max="2025-12-28"
+                min={SEMESTER_MIN_DATE}
+                max={SEMESTER_MAX_DATE}
                 bind:value={proposedDate}
                 required
               />

@@ -15,6 +15,7 @@ import {
   getCourseLabel,
   getUnitsByCourse,
   type SelectedUnit,
+  toSelectedUnit,
 } from "$lib/onboarding/catalog";
 import {
   finishOnboarding,
@@ -115,28 +116,15 @@ function handleAddUnits(newUnits: SelectedUnit[]) {
 
 function handleQuickAddUnit(unit: CourseUnitOption) {
   if (existingUnitIds.includes(unit.id)) return;
-  units = [
-    ...units,
-    {
-      unitId: unit.id,
-      acronym: unit.acronym,
-      name: unit.name,
-      curricularYear: unit.curricularYear,
-      className: unit.classes[0] ?? "Turma A",
-      isRetake: false,
-    },
-  ];
+  units = [...units, { ...toSelectedUnit(unit, Number(curricularYear)), isRetake: false }];
   persistDraft();
 }
 
 function handleQuickAddAllRecommended() {
   if (recommendedUnits.length === 0) return;
-  const toAdd: SelectedUnit[] = recommendedUnits.map((unit) => ({
-    unitId: unit.id,
-    acronym: unit.acronym,
-    name: unit.name,
-    curricularYear: unit.curricularYear,
-    className: unit.classes[0] ?? "Turma A",
+  const studentYear = Number(curricularYear);
+  const toAdd = recommendedUnits.map((unit) => ({
+    ...toSelectedUnit(unit, studentYear),
     isRetake: false,
   }));
   units = [...units, ...toAdd];
@@ -398,7 +386,7 @@ async function handleFinish() {
 
   .title {
     margin: 0;
-    font-size: var(--text-2xl);
+    font-size: var(--text-page-title);
     font-weight: 800;
     letter-spacing: -0.025em;
     color: var(--color-text);
