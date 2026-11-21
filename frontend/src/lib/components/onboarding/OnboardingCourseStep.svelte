@@ -1,27 +1,27 @@
 <script lang="ts">
-import { COURSE_OPTIONS, CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
-import Button from "$lib/components/ui/Button.svelte";
-import SelectInput from "$lib/components/ui/SelectInput.svelte";
+  import { COURSE_OPTIONS, CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
+  import Button from "$lib/components/ui/Button.svelte";
+  import SelectInput from "$lib/components/ui/SelectInput.svelte";
 
-interface Props {
-  courseId: string;
-  curricularYear: string;
-  availableForYearCount: number;
-  onContinue: () => void;
-}
+  interface Props {
+    courseId: string;
+    curricularYear: string;
+    availableForYearCount: number;
+    onContinue: () => void;
+  }
 
-let {
-  courseId = $bindable(""),
-  curricularYear = $bindable("3"),
-  availableForYearCount,
-  onContinue,
-}: Props = $props();
+  let {
+    courseId = $bindable(""),
+    curricularYear = $bindable("3"),
+    availableForYearCount,
+    onContinue,
+  }: Props = $props();
 
-const stepHighlights = [
-  "Calendário único de 15 semanas",
-  "Alertas de semanas críticas",
-  "Votações da turma em tempo real",
-] as const;
+  const stepHighlights = [
+    "Calendário único de 15 semanas",
+    "Alertas de semanas críticas",
+    "Votações da turma em tempo real",
+  ] as const;
 </script>
 
 <section class="card">

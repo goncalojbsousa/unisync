@@ -1,22 +1,22 @@
 <script lang="ts">
-import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
-import { getUserInitials, type SelectedUnit } from "$lib/onboarding/catalog";
-import OnboardingStepper from "./OnboardingStepper.svelte";
+  import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
+  import { getUserInitials, type SelectedUnit } from "$lib/onboarding/catalog";
+  import OnboardingStepper from "./OnboardingStepper.svelte";
 
-interface Props {
-  step: 1 | 2 | 3;
-  userName: string;
-  studentNumber: string;
-  courseLabel: string;
-  curricularYear: string;
-  units: SelectedUnit[];
-}
+  interface Props {
+    step: 1 | 2 | 3;
+    userName: string;
+    studentNumber: string;
+    courseLabel: string;
+    curricularYear: string;
+    units: SelectedUnit[];
+  }
 
-let { step, userName, studentNumber, courseLabel, curricularYear, units }: Props = $props();
+  let { step, userName, studentNumber, courseLabel, curricularYear, units }: Props = $props();
 
-const initials = $derived(getUserInitials(userName));
+  const initials = $derived(getUserInitials(userName));
 
-const retakeCount = $derived(units.filter((u) => u.isRetake).length);
+  const retakeCount = $derived(units.filter((u) => u.isRetake).length);
 </script>
 
 <aside class="sidebar-panel" aria-label="Progresso e pré-visualização do perfil académico">
@@ -59,7 +59,9 @@ const retakeCount = $derived(units.filter((u) => u.isRetake).length);
       </div>
       <div class="stat-box">
         <span class="stat-label">UCs escolhidas</span>
-        <strong class="stat-value accent">{units.length} {units.length === 1 ? "UC" : "UCs"}</strong>
+        <strong class="stat-value accent"
+          >{units.length} {units.length === 1 ? "UC" : "UCs"}</strong
+        >
       </div>
     </div>
 

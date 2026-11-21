@@ -1,16 +1,16 @@
 <script lang="ts">
-import Button from "$lib/components/ui/Button.svelte";
-import type { SelectedUnit } from "$lib/onboarding/catalog";
+  import Button from "$lib/components/ui/Button.svelte";
+  import type { SelectedUnit } from "$lib/onboarding/catalog";
 
-interface Props {
-  units: SelectedUnit[];
-  retakeCount: number;
-  isFinishing: boolean;
-  onBack: () => void;
-  onFinish: () => void;
-}
+  interface Props {
+    units: SelectedUnit[];
+    retakeCount: number;
+    isFinishing: boolean;
+    onBack: () => void;
+    onFinish: () => void;
+  }
 
-let { units, retakeCount, isFinishing, onBack, onFinish }: Props = $props();
+  let { units, retakeCount, isFinishing, onBack, onFinish }: Props = $props();
 </script>
 
 <section class="card">

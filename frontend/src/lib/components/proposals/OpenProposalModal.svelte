@@ -1,99 +1,99 @@
 <script lang="ts">
-import Button from "$lib/components/ui/Button.svelte";
-import SelectInput from "$lib/components/ui/SelectInput.svelte";
-import SplitModal from "$lib/components/ui/SplitModal.svelte";
-import {
-  type DashboardAssessment,
-  formatAssessmentDateParts,
-  getSemesterWeekFromDate,
-} from "$lib/dashboard/data";
-import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
-import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
-import { buildProposalCandidates, validateAndBuildProposal } from "$lib/proposals/proposal-form";
+  import Button from "$lib/components/ui/Button.svelte";
+  import SelectInput from "$lib/components/ui/SelectInput.svelte";
+  import SplitModal from "$lib/components/ui/SplitModal.svelte";
+  import {
+    type DashboardAssessment,
+    formatAssessmentDateParts,
+    getSemesterWeekFromDate,
+  } from "$lib/dashboard/data";
+  import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
+  import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
+  import { buildProposalCandidates, validateAndBuildProposal } from "$lib/proposals/proposal-form";
 
-interface Props {
-  open: boolean;
-  assessments: DashboardAssessment[];
-  authorName: string;
-  onClose: () => void;
-  onCreate: (proposal: ProposalItem) => void;
-}
-
-const QUORUM_PRESETS = ["50", "60", "75"] as const;
-
-let { open, assessments, authorName, onClose, onCreate }: Props = $props();
-
-const candidates = $derived(buildProposalCandidates(assessments));
-
-const candidateOptions = $derived(
-  candidates.map((item) => ({ value: item.id, label: item.label }))
-);
-
-let selectedCandidateId = $state("");
-let proposedDate = $state("2025-11-24");
-let justification = $state("");
-let deadlineDate = $state("2025-11-07");
-let deadlineTime = $state("18:00");
-let quorumPercent = $state("50");
-let errorMessage = $state<string | null>(null);
-
-$effect(() => {
-  if (open && (!selectedCandidateId || !candidates.some((c) => c.id === selectedCandidateId))) {
-    selectedCandidateId = candidates[0]?.id ?? "";
+  interface Props {
+    open: boolean;
+    assessments: DashboardAssessment[];
+    authorName: string;
+    onClose: () => void;
+    onCreate: (proposal: ProposalItem) => void;
   }
-});
 
-const selectedCandidate = $derived(
-  candidates.find((item) => item.id === selectedCandidateId) ?? candidates[0] ?? null
-);
-const currentWeek = $derived(
-  selectedCandidate ? getSemesterWeekFromDate(selectedCandidate.date) : 9
-);
-const proposedWeek = $derived(getSemesterWeekFromDate(proposedDate));
-const proposedDateParts = $derived(formatAssessmentDateParts(proposedDate || "2025-11-24"));
-const currentShortDate = $derived(
-  selectedCandidate ? formatShortProposalDate(selectedCandidate.date) : "10 nov."
-);
-const proposedShortDate = $derived(formatShortProposalDate(proposedDate || "2025-11-24"));
-const deadlineShortDate = $derived(formatShortProposalDate(deadlineDate || "2025-11-07"));
+  const QUORUM_PRESETS = ["50", "60", "75"] as const;
 
-function resetForm() {
-  proposedDate = "2025-11-24";
-  justification = "";
-  deadlineDate = "2025-11-07";
-  deadlineTime = "18:00";
-  quorumPercent = "50";
-  errorMessage = null;
-}
+  let { open, assessments, authorName, onClose, onCreate }: Props = $props();
 
-function handleClose() {
-  errorMessage = null;
-  onClose();
-}
+  const candidates = $derived(buildProposalCandidates(assessments));
 
-function handleSubmit(event: SubmitEvent) {
-  event.preventDefault();
-  errorMessage = null;
+  const candidateOptions = $derived(
+    candidates.map((item) => ({ value: item.id, label: item.label }))
+  );
 
-  const result = validateAndBuildProposal({
-    selectedCandidate,
-    proposedDate,
-    justification,
-    deadlineDate,
-    deadlineTime,
-    quorumPercent,
-    authorName,
+  let selectedCandidateId = $state("");
+  let proposedDate = $state("2025-11-24");
+  let justification = $state("");
+  let deadlineDate = $state("2025-11-07");
+  let deadlineTime = $state("18:00");
+  let quorumPercent = $state("50");
+  let errorMessage = $state<string | null>(null);
+
+  $effect(() => {
+    if (open && (!selectedCandidateId || !candidates.some((c) => c.id === selectedCandidateId))) {
+      selectedCandidateId = candidates[0]?.id ?? "";
+    }
   });
 
-  if (!result.ok) {
-    errorMessage = result.error;
-    return;
+  const selectedCandidate = $derived(
+    candidates.find((item) => item.id === selectedCandidateId) ?? candidates[0] ?? null
+  );
+  const currentWeek = $derived(
+    selectedCandidate ? getSemesterWeekFromDate(selectedCandidate.date) : 9
+  );
+  const proposedWeek = $derived(getSemesterWeekFromDate(proposedDate));
+  const proposedDateParts = $derived(formatAssessmentDateParts(proposedDate || "2025-11-24"));
+  const currentShortDate = $derived(
+    selectedCandidate ? formatShortProposalDate(selectedCandidate.date) : "10 nov."
+  );
+  const proposedShortDate = $derived(formatShortProposalDate(proposedDate || "2025-11-24"));
+  const deadlineShortDate = $derived(formatShortProposalDate(deadlineDate || "2025-11-07"));
+
+  function resetForm() {
+    proposedDate = "2025-11-24";
+    justification = "";
+    deadlineDate = "2025-11-07";
+    deadlineTime = "18:00";
+    quorumPercent = "50";
+    errorMessage = null;
   }
 
-  onCreate(result.proposal);
-  resetForm();
-  onClose();
-}
+  function handleClose() {
+    errorMessage = null;
+    onClose();
+  }
+
+  function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    errorMessage = null;
+
+    const result = validateAndBuildProposal({
+      selectedCandidate,
+      proposedDate,
+      justification,
+      deadlineDate,
+      deadlineTime,
+      quorumPercent,
+      authorName,
+    });
+
+    if (!result.ok) {
+      errorMessage = result.error;
+      return;
+    }
+
+    onCreate(result.proposal);
+    resetForm();
+    onClose();
+  }
 </script>
 
 <SplitModal
@@ -129,186 +129,181 @@ function handleSubmit(event: SubmitEvent) {
   {#snippet details()}
     <span class="pane-kicker">DETALHES DA PROPOSTA</span>
 
-          <SelectInput
-            id="proposal-assessment"
-            label="Avaliação"
+    <SelectInput
+      id="proposal-assessment"
+      label="Avaliação"
+      required
+      searchable={candidateOptions.length > 6}
+      searchPlaceholder="Pesquisar avaliação..."
+      bind:value={selectedCandidateId}
+      options={candidateOptions}
+    />
+
+    <div class="two-cols">
+      <div class="native-field">
+        <div class="field-label-row">
+          <label class="field-label" for="proposal-new-date">
+            Nova data <span aria-hidden="true">*</span>
+          </label>
+          <span class="week-pill">Semana {proposedWeek}</span>
+        </div>
+        <input
+          id="proposal-new-date"
+          type="date"
+          class="native-input"
+          min={SEMESTER_MIN_DATE}
+          max={SEMESTER_MAX_DATE}
+          bind:value={proposedDate}
+          required
+        >
+      </div>
+
+      <div class="native-field">
+        <div class="field-label-row">
+          <label class="field-label" for="proposal-quorum">
+            Quórum <span aria-hidden="true">*</span>
+          </label>
+          <div class="quorum-presets" role="group" aria-label="Atalhos de quórum">
+            {#each QUORUM_PRESETS as preset (preset)}
+              <button
+                type="button"
+                class="preset-btn"
+                class:active={quorumPercent === preset}
+                onclick={() => {
+                  quorumPercent = preset;
+                }}
+              >
+                {preset}%
+              </button>
+            {/each}
+          </div>
+        </div>
+        <div class="suffix-input-wrap">
+          <input
+            id="proposal-quorum"
+            type="number"
+            min="10"
+            max="100"
+            class="native-input quorum-input"
+            bind:value={quorumPercent}
             required
-            searchable={candidateOptions.length > 6}
-            searchPlaceholder="Pesquisar avaliação..."
-            bind:value={selectedCandidateId}
-            options={candidateOptions}
-          />
+          >
+          <span class="input-suffix" aria-hidden="true">%</span>
+        </div>
+      </div>
+    </div>
 
-          <div class="two-cols">
-            <div class="native-field">
-              <div class="field-label-row">
-                <label class="field-label" for="proposal-new-date">
-                  Nova data <span aria-hidden="true">*</span>
-                </label>
-                <span class="week-pill">Semana {proposedWeek}</span>
-              </div>
-              <input
-                id="proposal-new-date"
-                type="date"
-                class="native-input"
-                min={SEMESTER_MIN_DATE}
-                max={SEMESTER_MAX_DATE}
-                bind:value={proposedDate}
-                required
-              />
-            </div>
+    <div class="two-cols">
+      <div class="native-field">
+        <label class="field-label" for="proposal-deadline">
+          Prazo da votação (data) <span aria-hidden="true">*</span>
+        </label>
+        <input
+          id="proposal-deadline"
+          type="date"
+          class="native-input"
+          bind:value={deadlineDate}
+          required
+        >
+      </div>
 
-            <div class="native-field">
-              <div class="field-label-row">
-                <label class="field-label" for="proposal-quorum">
-                  Quórum <span aria-hidden="true">*</span>
-                </label>
-                <div class="quorum-presets" role="group" aria-label="Atalhos de quórum">
-                  {#each QUORUM_PRESETS as preset (preset)}
-                    <button
-                      type="button"
-                      class="preset-btn"
-                      class:active={quorumPercent === preset}
-                      onclick={() => {
-                        quorumPercent = preset;
-                      }}
-                    >
-                      {preset}%
-                    </button>
-                  {/each}
-                </div>
-              </div>
-              <div class="suffix-input-wrap">
-                <input
-                  id="proposal-quorum"
-                  type="number"
-                  min="10"
-                  max="100"
-                  class="native-input quorum-input"
-                  bind:value={quorumPercent}
-                  required
-                />
-                <span class="input-suffix" aria-hidden="true">%</span>
-              </div>
-            </div>
-          </div>
+      <div class="native-field">
+        <label class="field-label" for="proposal-deadline-time">
+          Hora limite <span aria-hidden="true">*</span>
+        </label>
+        <input
+          id="proposal-deadline-time"
+          type="time"
+          class="native-input"
+          bind:value={deadlineTime}
+          required
+        >
+      </div>
+    </div>
 
-          <div class="two-cols">
-            <div class="native-field">
-              <label class="field-label" for="proposal-deadline">
-                Prazo da votação (data) <span aria-hidden="true">*</span>
-              </label>
-              <input
-                id="proposal-deadline"
-                type="date"
-                class="native-input"
-                bind:value={deadlineDate}
-                required
-              />
-            </div>
-
-            <div class="native-field">
-              <label class="field-label" for="proposal-deadline-time">
-                Hora limite <span aria-hidden="true">*</span>
-              </label>
-              <input
-                id="proposal-deadline-time"
-                type="time"
-                class="native-input"
-                bind:value={deadlineTime}
-                required
-              />
-            </div>
-          </div>
-
-          <div class="native-field">
-            <div class="field-label-row">
-              <label class="field-label" for="proposal-justification">
-                Justificação <span aria-hidden="true">*</span>
-              </label>
-              <span class="char-count">{justification.trim().length} / 240</span>
-            </div>
-            <textarea
-              id="proposal-justification"
-              class="native-textarea"
-              rows="3"
-              maxlength="240"
-              placeholder="Ex.: Reduzir a concentração de avaliações na semana 9."
-              bind:value={justification}
-              required
-            ></textarea>
-          </div>
+    <div class="native-field">
+      <div class="field-label-row">
+        <label class="field-label" for="proposal-justification">
+          Justificação <span aria-hidden="true">*</span>
+        </label>
+        <span class="char-count">{justification.trim().length} / 240</span>
+      </div>
+      <textarea
+        id="proposal-justification"
+        class="native-textarea"
+        rows="3"
+        maxlength="240"
+        placeholder="Ex.: Reduzir a concentração de avaliações na semana 9."
+        bind:value={justification}
+        required
+      ></textarea>
+    </div>
   {/snippet}
 
   {#snippet preview()}
     <span class="pane-kicker">PRÉ-VISUALIZAÇÃO DA PROPOSTA</span>
 
-          <div class="live-card">
-            <div class="live-card-top">
-              <div class="live-date-box">
-                <span class="live-day">{proposedDateParts.day}</span>
-                <span class="live-month">{proposedDateParts.month}</span>
-              </div>
+    <div class="live-card">
+      <div class="live-card-top">
+        <div class="live-date-box">
+          <span class="live-day">{proposedDateParts.day}</span>
+          <span class="live-month">{proposedDateParts.month}</span>
+        </div>
 
-              <div class="live-info">
-                <strong class="live-title">
-                  {#if selectedCandidate}
-                    Mover {selectedCandidate.type.toLowerCase()} de {selectedCandidate.unitAcronym}
-                  {:else}
-                    Nova proposta de data
-                  {/if}
-                </strong>
-                <span class="live-meta">
-                  {selectedCandidate?.classScope ?? "Turma A"} · Por {authorName || "Delegada"}
-                </span>
-              </div>
-            </div>
+        <div class="live-info">
+          <strong class="live-title">
+            {#if selectedCandidate}
+              Mover {selectedCandidate.type.toLowerCase()} de {selectedCandidate.unitAcronym}
+            {:else}
+              Nova proposta de data
+            {/if}
+          </strong>
+          <span class="live-meta">
+            {selectedCandidate?.classScope ?? "Turma A"} · Por {authorName || "Delegada"}
+          </span>
+        </div>
+      </div>
 
-            <div class="move-strip">
-              <div class="move-step">
-                <span class="move-kicker">ATUAL · SEM. {currentWeek}</span>
-                <strong class="move-date">{currentShortDate}</strong>
-              </div>
-              <span class="move-arrow" aria-hidden="true">→</span>
-              <div class="move-step is-target">
-                <span class="move-kicker">PROPOSTA · SEM. {proposedWeek}</span>
-                <strong class="move-date">{proposedShortDate}</strong>
-              </div>
-            </div>
+      <div class="move-strip">
+        <div class="move-step">
+          <span class="move-kicker">ATUAL · SEM. {currentWeek}</span>
+          <strong class="move-date">{currentShortDate}</strong>
+        </div>
+        <span class="move-arrow" aria-hidden="true">→</span>
+        <div class="move-step is-target">
+          <span class="move-kicker">PROPOSTA · SEM. {proposedWeek}</span>
+          <strong class="move-date">{proposedShortDate}</strong>
+        </div>
+      </div>
 
-            <div class="live-card-status">
-              <span class="open-pill">Votação aberta</span>
-              <span class="status-text">
-                Quórum {quorumPercent || "50"}% · até {deadlineShortDate}, {deadlineTime || "18:00"}
-              </span>
-            </div>
-          </div>
+      <div class="live-card-status">
+        <span class="open-pill">Votação aberta</span>
+        <span class="status-text">
+          Quórum {quorumPercent || "50"}% · até {deadlineShortDate}, {deadlineTime || "18:00"}
+        </span>
+      </div>
+    </div>
 
-          <div class="notice-card">
-            <svg class="notice-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6" />
-              <path
-                d="M10 9.2V13.5"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-              />
-              <circle cx="10" cy="6.6" r="0.95" fill="currentColor" />
-            </svg>
-            <div class="notice-copy">
-              <strong>A alteração da data depende do docente.</strong>
-              <p>Após atingir quórum e aprovação, a proposta é submetida para validação.</p>
-            </div>
-          </div>
+    <div class="notice-card">
+      <svg class="notice-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6" />
+        <path d="M10 9.2V13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        <circle cx="10" cy="6.6" r="0.95" fill="currentColor" />
+      </svg>
+      <div class="notice-copy">
+        <strong>A alteração da data depende do docente.</strong>
+        <p>Após atingir quórum e aprovação, a proposta é submetida para validação.</p>
+      </div>
+    </div>
 
-          {#if errorMessage}
-            <p class="form-error" role="alert">{errorMessage}</p>
-          {/if}
+    {#if errorMessage}
+      <p class="form-error" role="alert">{errorMessage}</p>
+    {/if}
 
-          <div class="modal-actions">
-            <Button variant="ghost" onclick={handleClose}>Cancelar</Button>
-            <Button type="submit">Abrir votação</Button>
-          </div>
+    <div class="modal-actions">
+      <Button variant="ghost" onclick={handleClose}>Cancelar</Button>
+      <Button type="submit">Abrir votação</Button>
+    </div>
   {/snippet}
 </SplitModal>
 

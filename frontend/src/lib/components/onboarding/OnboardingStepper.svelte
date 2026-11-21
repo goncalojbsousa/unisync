@@ -1,28 +1,28 @@
 <script lang="ts">
-interface Props {
-  currentStep: 1 | 2 | 3;
-  orientation?: "vertical" | "horizontal";
-}
+  interface Props {
+    currentStep: 1 | 2 | 3;
+    orientation?: "vertical" | "horizontal";
+  }
 
-let { currentStep, orientation = "vertical" }: Props = $props();
+  let { currentStep, orientation = "vertical" }: Props = $props();
 
-const steps = [
-  {
-    id: 1,
-    label: "Curso e ano",
-    description: "Confirmar curso e ano curricular",
-  },
-  {
-    id: 2,
-    label: "UCs e turmas",
-    description: "Escolher cadeiras e turmas",
-  },
-  {
-    id: 3,
-    label: "Resumo",
-    description: "Rever antes de entrar",
-  },
-] as const;
+  const steps = [
+    {
+      id: 1,
+      label: "Curso e ano",
+      description: "Confirmar curso e ano curricular",
+    },
+    {
+      id: 2,
+      label: "UCs e turmas",
+      description: "Escolher cadeiras e turmas",
+    },
+    {
+      id: 3,
+      label: "Resumo",
+      description: "Rever antes de entrar",
+    },
+  ] as const;
 </script>
 
 <nav

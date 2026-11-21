@@ -1,53 +1,56 @@
 <script lang="ts">
-import Button from "$lib/components/ui/Button.svelte";
-import { getAcronymTint, getTrackColorVar } from "$lib/dashboard/timeline";
-import { getClassesForUnit as getCatalogClasses, type SelectedUnit } from "$lib/onboarding/catalog";
-import { normalizeSearchText } from "$lib/utils/text";
+  import Button from "$lib/components/ui/Button.svelte";
+  import { getAcronymTint, getTrackColorVar } from "$lib/dashboard/timeline";
+  import {
+    getClassesForUnit as getCatalogClasses,
+    type SelectedUnit,
+  } from "$lib/onboarding/catalog";
+  import { normalizeSearchText } from "$lib/utils/text";
 
-interface Props {
-  courseId: string;
-  units: SelectedUnit[];
-  onChangeClass: (unitId: string, className: string) => void;
-  onRemoveUnit: (unitId: string) => void;
-  onOpenAddUnit: () => void;
-}
-
-let { courseId, units, onChangeClass, onRemoveUnit, onOpenAddUnit }: Props = $props();
-
-let searchQuery = $state("");
-let selectedYear = $state<number | "all">("all");
-
-const availableYears = $derived(
-  Array.from(new Set(units.map((unit) => unit.curricularYear))).sort((a, b) => a - b)
-);
-
-const showFilters = $derived(units.length > 5 || availableYears.length > 1);
-
-const filteredUnits = $derived.by(() => {
-  const query = normalizeSearchText(searchQuery.trim());
-  return units.filter((unit) => {
-    if (selectedYear !== "all" && unit.curricularYear !== selectedYear) {
-      return false;
-    }
-    if (!query) return true;
-    return (
-      normalizeSearchText(unit.name).includes(query) ||
-      normalizeSearchText(unit.acronym).includes(query) ||
-      normalizeSearchText(unit.className).includes(query)
-    );
-  });
-});
-
-$effect(() => {
-  if (selectedYear !== "all" && !availableYears.includes(selectedYear)) {
-    selectedYear = "all";
+  interface Props {
+    courseId: string;
+    units: SelectedUnit[];
+    onChangeClass: (unitId: string, className: string) => void;
+    onRemoveUnit: (unitId: string) => void;
+    onOpenAddUnit: () => void;
   }
-});
 
-function getClassesForUnit(unit: SelectedUnit): string[] {
-  const fromCatalog = getCatalogClasses(unit.unitId);
-  return fromCatalog.includes(unit.className) ? fromCatalog : [unit.className, ...fromCatalog];
-}
+  let { courseId, units, onChangeClass, onRemoveUnit, onOpenAddUnit }: Props = $props();
+
+  let searchQuery = $state("");
+  let selectedYear = $state<number | "all">("all");
+
+  const availableYears = $derived(
+    Array.from(new Set(units.map((unit) => unit.curricularYear))).sort((a, b) => a - b)
+  );
+
+  const showFilters = $derived(units.length > 5 || availableYears.length > 1);
+
+  const filteredUnits = $derived.by(() => {
+    const query = normalizeSearchText(searchQuery.trim());
+    return units.filter((unit) => {
+      if (selectedYear !== "all" && unit.curricularYear !== selectedYear) {
+        return false;
+      }
+      if (!query) return true;
+      return (
+        normalizeSearchText(unit.name).includes(query) ||
+        normalizeSearchText(unit.acronym).includes(query) ||
+        normalizeSearchText(unit.className).includes(query)
+      );
+    });
+  });
+
+  $effect(() => {
+    if (selectedYear !== "all" && !availableYears.includes(selectedYear)) {
+      selectedYear = "all";
+    }
+  });
+
+  function getClassesForUnit(unit: SelectedUnit): string[] {
+    const fromCatalog = getCatalogClasses(unit.unitId);
+    return fromCatalog.includes(unit.className) ? fromCatalog : [unit.className, ...fromCatalog];
+  }
 </script>
 
 <section class="units-card" aria-label="As minhas unidades curriculares">
@@ -137,16 +140,14 @@ function getClassesForUnit(unit: SelectedUnit): string[] {
               placeholder="Pesquisar UC ou sigla..."
               aria-label="Pesquisar unidade curricular"
               bind:value={searchQuery}
-            />
+            >
           </div>
         {/if}
       </div>
     {/if}
 
     {#if filteredUnits.length === 0}
-      <div class="no-match">
-        Nenhuma UC encontrada para "{searchQuery.trim()}".
-      </div>
+      <div class="no-match">Nenhuma UC encontrada para "{searchQuery.trim()}".</div>
     {:else}
       <ul class="units-list">
         {#each filteredUnits as unit, index (unit.unitId)}

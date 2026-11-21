@@ -1,18 +1,23 @@
 <script lang="ts">
-import type { PreviewWeek } from "$lib/auth/constants";
-import type { SemesterWeekMeta } from "$lib/dashboard/timeline";
-import type { ProposalItem } from "$lib/proposals/data";
+  import type { PreviewWeek } from "$lib/auth/constants";
+  import type { SemesterWeekMeta } from "$lib/dashboard/timeline";
+  import type { ProposalItem } from "$lib/proposals/data";
 
-interface Props {
-  criticalWeek: PreviewWeek | null;
-  criticalWeekMeta: SemesterWeekMeta | null;
-  openProposal: ProposalItem | null;
-  simulateProposal: boolean;
-  onToggleSimulation: () => void;
-}
+  interface Props {
+    criticalWeek: PreviewWeek | null;
+    criticalWeekMeta: SemesterWeekMeta | null;
+    openProposal: ProposalItem | null;
+    simulateProposal: boolean;
+    onToggleSimulation: () => void;
+  }
 
-let { criticalWeek, criticalWeekMeta, openProposal, simulateProposal, onToggleSimulation }: Props =
-  $props();
+  let {
+    criticalWeek,
+    criticalWeekMeta,
+    openProposal,
+    simulateProposal,
+    onToggleSimulation,
+  }: Props = $props();
 </script>
 
 {#if criticalWeek || simulateProposal}
@@ -30,9 +35,7 @@ let { criticalWeek, criticalWeekMeta, openProposal, simulateProposal, onToggleSi
           </span>
           <span class="alert-stamp">Simulação</span>
         {:else if criticalWeek && criticalWeekMeta}
-          <span>
-            ⚠ Semana {criticalWeek.week} crítica: {criticalWeek.count} avaliações
-          </span>
+          <span> ⚠ Semana {criticalWeek.week} crítica: {criticalWeek.count} avaliações </span>
           <span class="alert-stamp alert-stamp-danger">{criticalWeekMeta.range}</span>
         {/if}
       </div>

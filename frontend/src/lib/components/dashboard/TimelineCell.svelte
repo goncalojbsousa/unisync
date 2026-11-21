@@ -1,48 +1,48 @@
 <script lang="ts">
-import type { DashboardAssessment } from "$lib/dashboard/data";
-import {
-  getSemesterWeekStartDate,
-  isProposalTargetAssessment,
-  type SemesterWeekMeta,
-  type TimelineTrack,
-} from "$lib/dashboard/timeline";
-import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
+  import type { DashboardAssessment } from "$lib/dashboard/data";
+  import {
+    getSemesterWeekStartDate,
+    isProposalTargetAssessment,
+    type SemesterWeekMeta,
+    type TimelineTrack,
+  } from "$lib/dashboard/timeline";
+  import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
 
-interface Props {
-  track: TimelineTrack;
-  weekMeta: SemesterWeekMeta;
-  items: DashboardAssessment[];
-  isSelected: boolean;
-  isCritical: boolean;
-  isDense: boolean;
-  isProposalOrigin: boolean;
-  weekDelta: number;
-  isProposedArrival: boolean;
-  activeProposal: ProposalItem | null;
-  proposalSubject: DashboardAssessment | null;
-  simulateProposal: boolean;
-  onSelectAssessment: (assessment: DashboardAssessment) => void;
-  onQuickAdd?: (context: { unitId: string; week: number; date: string }) => void;
-}
+  interface Props {
+    track: TimelineTrack;
+    weekMeta: SemesterWeekMeta;
+    items: DashboardAssessment[];
+    isSelected: boolean;
+    isCritical: boolean;
+    isDense: boolean;
+    isProposalOrigin: boolean;
+    weekDelta: number;
+    isProposedArrival: boolean;
+    activeProposal: ProposalItem | null;
+    proposalSubject: DashboardAssessment | null;
+    simulateProposal: boolean;
+    onSelectAssessment: (assessment: DashboardAssessment) => void;
+    onQuickAdd?: (context: { unitId: string; week: number; date: string }) => void;
+  }
 
-let {
-  track,
-  weekMeta,
-  items,
-  isSelected,
-  isCritical,
-  isDense,
-  isProposalOrigin,
-  weekDelta,
-  isProposedArrival,
-  activeProposal,
-  proposalSubject,
-  simulateProposal,
-  onSelectAssessment,
-  onQuickAdd,
-}: Props = $props();
+  let {
+    track,
+    weekMeta,
+    items,
+    isSelected,
+    isCritical,
+    isDense,
+    isProposalOrigin,
+    weekDelta,
+    isProposedArrival,
+    activeProposal,
+    proposalSubject,
+    simulateProposal,
+    onSelectAssessment,
+    onQuickAdd,
+  }: Props = $props();
 
-const isEmptyCell = $derived(items.length === 0 && !(isProposedArrival && proposalSubject));
+  const isEmptyCell = $derived(items.length === 0 && !(isProposedArrival && proposalSubject));
 </script>
 
 <div
@@ -107,7 +107,7 @@ const isEmptyCell = $derived(items.length === 0 && !(isProposedArrival && propos
           <strong>{ev.day} {ev.month.toLowerCase()}</strong> · {ev.weight}%
         </span>
         <span
-          class="ev-dot-badge st-{isGhost ? 'proposta' : ev.status}"
+          class="ev-dot-badge st-{isGhost ? "proposta" : ev.status}"
           title={isGhost ? "Proposta: mover semana" : ev.statusLabel}
         >
           <span class="dot" aria-hidden="true"></span>
@@ -126,7 +126,8 @@ const isEmptyCell = $derived(items.length === 0 && !(isProposedArrival && propos
       <span class="ev-title">{proposalSubject.title}</span>
       <span class="ev-meta-row">
         <span class="ev-date-weight">
-          <strong>{formatShortProposalDate(activeProposal.proposedDate)}</strong> · {proposalSubject.weight}%
+          <strong>{formatShortProposalDate(activeProposal.proposedDate)}</strong> ·
+          {proposalSubject.weight}%
         </span>
         <span class="ev-dot-badge st-proposta" title="Proposta">
           <span class="dot" aria-hidden="true"></span>

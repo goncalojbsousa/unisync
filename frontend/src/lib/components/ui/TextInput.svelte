@@ -1,33 +1,33 @@
 <script lang="ts">
-interface Props {
-  id: string;
-  label: string;
-  type?: "text" | "email" | "password";
-  value: string;
-  placeholder?: string;
-  helper?: string;
-  success?: string | null;
-  error?: string | null;
-  required?: boolean;
-  autocomplete?: string;
-  onblur?: () => void;
-}
+  interface Props {
+    id: string;
+    label: string;
+    type?: "text" | "email" | "password";
+    value: string;
+    placeholder?: string;
+    helper?: string;
+    success?: string | null;
+    error?: string | null;
+    required?: boolean;
+    autocomplete?: string;
+    onblur?: () => void;
+  }
 
-let {
-  id,
-  label,
-  type = "text",
-  value = $bindable(""),
-  placeholder = "",
-  helper,
-  success = null,
-  error = null,
-  required = false,
-  autocomplete,
-  onblur,
-}: Props = $props();
+  let {
+    id,
+    label,
+    type = "text",
+    value = $bindable(""),
+    placeholder = "",
+    helper,
+    success = null,
+    error = null,
+    required = false,
+    autocomplete,
+    onblur,
+  }: Props = $props();
 
-const hintId = $derived(`${id}-hint`);
+  const hintId = $derived(`${id}-hint`);
 </script>
 
 <div class="field">
@@ -50,7 +50,7 @@ const hintId = $derived(`${id}-hint`);
     aria-describedby={error || success || helper ? hintId : undefined}
     bind:value
     {onblur}
-  />
+  >
 
   {#if error}
     <p id={hintId} class="message error" role="alert">{error}</p>

@@ -1,63 +1,63 @@
 <script lang="ts">
-import Button from "$lib/components/ui/Button.svelte";
-import {
-  type DashboardAssessment,
-  formatAssessmentDateParts,
-  getLoadLevel,
-  getLoadLevelLabel,
-} from "$lib/dashboard/data";
-import { getSemesterWeekMeta } from "$lib/dashboard/timeline";
+  import Button from "$lib/components/ui/Button.svelte";
+  import {
+    type DashboardAssessment,
+    formatAssessmentDateParts,
+    getLoadLevel,
+    getLoadLevelLabel,
+  } from "$lib/dashboard/data";
+  import { getSemesterWeekMeta } from "$lib/dashboard/timeline";
 
-interface Props {
-  assessment: DashboardAssessment | null;
-  weekCount?: number;
-  onClose: () => void;
-  onConfirm: (id: string) => void;
-  onContest: (id: string) => void;
-}
-
-let { assessment, weekCount = 1, onClose, onConfirm, onContest }: Props = $props();
-
-function handleKeydown(event: KeyboardEvent) {
-  if (assessment && event.key === "Escape") {
-    onClose();
+  interface Props {
+    assessment: DashboardAssessment | null;
+    weekCount?: number;
+    onClose: () => void;
+    onConfirm: (id: string) => void;
+    onContest: (id: string) => void;
   }
-}
 
-const weekMeta = $derived(assessment ? getSemesterWeekMeta(assessment.week) : null);
-const dateParts = $derived(assessment ? formatAssessmentDateParts(assessment.date) : null);
-const loadLevel = $derived(getLoadLevel(weekCount));
-const loadLabel = $derived(getLoadLevelLabel(loadLevel));
+  let { assessment, weekCount = 1, onClose, onConfirm, onContest }: Props = $props();
 
-const sourceLabel = $derived.by(() => {
-  if (!assessment) return "";
-  if (assessment.status === "official") return "Oficial (docente)";
-  if (assessment.sourceKind === "moodle") return "Link Moodle";
-  if (assessment.sourceKind === "photo") return "Foto do slide";
-  return "Dito na aula";
-});
-
-const statusDescription = $derived.by(() => {
-  if (!assessment) return "";
-  if (assessment.status === "official") {
-    return "Data confirmada oficialmente pelo docente da unidade curricular.";
+  function handleKeydown(event: KeyboardEvent) {
+    if (assessment && event.key === "Escape") {
+      onClose();
+    }
   }
-  if (assessment.status === "confirmed") {
-    return "Data confirmada por colegas da turma. Podes reforçar a confirmação ou contestar caso exista alteração.";
-  }
-  if (assessment.status === "contested") {
-    return "Esta data foi contestada por colegas. Verifica a fonte ou confirma se já foi atualizada.";
-  }
-  return "Data submetida por um colega e ainda por confirmar. Confirma para aumentar a confiança da turma.";
-});
 
-const isSourceUrl = $derived(
-  Boolean(
-    assessment &&
-      assessment.sourceKind === "moodle" &&
-      /^https?:\/\//i.test(assessment.sourceValue.trim())
-  )
-);
+  const weekMeta = $derived(assessment ? getSemesterWeekMeta(assessment.week) : null);
+  const dateParts = $derived(assessment ? formatAssessmentDateParts(assessment.date) : null);
+  const loadLevel = $derived(getLoadLevel(weekCount));
+  const loadLabel = $derived(getLoadLevelLabel(loadLevel));
+
+  const sourceLabel = $derived.by(() => {
+    if (!assessment) return "";
+    if (assessment.status === "official") return "Oficial (docente)";
+    if (assessment.sourceKind === "moodle") return "Link Moodle";
+    if (assessment.sourceKind === "photo") return "Foto do slide";
+    return "Dito na aula";
+  });
+
+  const statusDescription = $derived.by(() => {
+    if (!assessment) return "";
+    if (assessment.status === "official") {
+      return "Data confirmada oficialmente pelo docente da unidade curricular.";
+    }
+    if (assessment.status === "confirmed") {
+      return "Data confirmada por colegas da turma. Podes reforçar a confirmação ou contestar caso exista alteração.";
+    }
+    if (assessment.status === "contested") {
+      return "Esta data foi contestada por colegas. Verifica a fonte ou confirma se já foi atualizada.";
+    }
+    return "Data submetida por um colega e ainda por confirmar. Confirma para aumentar a confiança da turma.";
+  });
+
+  const isSourceUrl = $derived(
+    Boolean(
+      assessment &&
+        assessment.sourceKind === "moodle" &&
+        /^https?:\/\//i.test(assessment.sourceValue.trim())
+    )
+  );
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -70,17 +70,17 @@ const isSourceUrl = $derived(
     onclick={onClose}
   ></button>
 
-  <div class="drawer" role="dialog" aria-modal="true" aria-label={`Detalhes de ${assessment.title}`}>
+  <div
+    class="drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-label={`Detalhes de ${assessment.title}`}
+  >
     <header class="drawer-header">
       <div class="header-top">
         <span class="header-kicker">DETALHES DA AVALIAÇÃO</span>
 
-        <button
-          type="button"
-          class="close-btn"
-          aria-label="Fechar"
-          onclick={onClose}
-        >
+        <button type="button" class="close-btn" aria-label="Fechar" onclick={onClose}>
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path
               d="M4 4L12 12M12 4L4 12"
@@ -142,7 +142,8 @@ const isSourceUrl = $derived(
             <div class="detail-copy">
               <dt class="detail-label">DATA E PERÍODO</dt>
               <dd class="detail-value strong">
-                {dateParts ? `${dateParts.weekday}, ` : ""}{assessment.day} {assessment.month.toLowerCase()}{assessment.time ? ` · ${assessment.time}` : ""}
+                {dateParts ? `${dateParts.weekday}, ` : ""}{assessment.day}
+                {assessment.month.toLowerCase()}{assessment.time ? ` · ${assessment.time}` : ""}
               </dd>
               {#if weekMeta}
                 <dd class="detail-sub">Semana {weekMeta.week} · {weekMeta.label}</dd>

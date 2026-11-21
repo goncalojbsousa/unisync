@@ -1,96 +1,96 @@
 <script lang="ts">
-import { COURSE_OPTIONS, CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
-import {
-  getInstitutionalEmailError,
-  getNameError,
-  getStudentNumberError,
-} from "$lib/auth/validation";
-import Button from "$lib/components/ui/Button.svelte";
-import Checkbox from "$lib/components/ui/Checkbox.svelte";
-import SelectInput from "$lib/components/ui/SelectInput.svelte";
-import TextInput from "$lib/components/ui/TextInput.svelte";
-import { getCourseLabel, getUserInitials } from "$lib/onboarding/catalog";
+  import { COURSE_OPTIONS, CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
+  import {
+    getInstitutionalEmailError,
+    getNameError,
+    getStudentNumberError,
+  } from "$lib/auth/validation";
+  import Button from "$lib/components/ui/Button.svelte";
+  import Checkbox from "$lib/components/ui/Checkbox.svelte";
+  import SelectInput from "$lib/components/ui/SelectInput.svelte";
+  import TextInput from "$lib/components/ui/TextInput.svelte";
+  import { getCourseLabel, getUserInitials } from "$lib/onboarding/catalog";
 
-interface Props {
-  userName: string;
-  studentNumber: string;
-  email: string;
-  courseId: string;
-  curricularYear: number;
-  isWorkingStudent: boolean;
-  isLoggingOut?: boolean;
-  onSavePersonalInfo: (data: {
+  interface Props {
     userName: string;
     studentNumber: string;
     email: string;
     courseId: string;
     curricularYear: number;
-  }) => void;
-  onToggleWorkingStudent: (checked: boolean) => void;
-  onLogout: () => void;
-}
-
-let {
-  userName,
-  studentNumber,
-  email,
-  courseId,
-  curricularYear,
-  isWorkingStudent,
-  isLoggingOut = false,
-  onSavePersonalInfo,
-  onToggleWorkingStudent,
-  onLogout,
-}: Props = $props();
-
-let isEditing = $state(false);
-let draftName = $state("");
-let draftStudentNumber = $state("");
-let draftEmail = $state("");
-let draftCourseId = $state("");
-let draftYear = $state("3");
-let formError = $state<string | null>(null);
-
-const initials = $derived(getUserInitials(userName));
-const courseLabel = $derived(getCourseLabel(courseId));
-
-function startEditing() {
-  draftName = userName;
-  draftStudentNumber = studentNumber;
-  draftEmail = email;
-  draftCourseId = courseId;
-  draftYear = String(curricularYear);
-  formError = null;
-  isEditing = true;
-}
-
-function cancelEditing() {
-  formError = null;
-  isEditing = false;
-}
-
-function handleSave(event: SubmitEvent) {
-  event.preventDefault();
-  const validationError =
-    getNameError(draftName) ??
-    getStudentNumberError(draftStudentNumber) ??
-    getInstitutionalEmailError(draftEmail);
-
-  if (validationError) {
-    formError = validationError;
-    return;
+    isWorkingStudent: boolean;
+    isLoggingOut?: boolean;
+    onSavePersonalInfo: (data: {
+      userName: string;
+      studentNumber: string;
+      email: string;
+      courseId: string;
+      curricularYear: number;
+    }) => void;
+    onToggleWorkingStudent: (checked: boolean) => void;
+    onLogout: () => void;
   }
 
-  onSavePersonalInfo({
-    userName: draftName.trim(),
-    studentNumber: draftStudentNumber.trim(),
-    email: draftEmail.trim(),
-    courseId: draftCourseId,
-    curricularYear: Number(draftYear) || 1,
-  });
-  formError = null;
-  isEditing = false;
-}
+  let {
+    userName,
+    studentNumber,
+    email,
+    courseId,
+    curricularYear,
+    isWorkingStudent,
+    isLoggingOut = false,
+    onSavePersonalInfo,
+    onToggleWorkingStudent,
+    onLogout,
+  }: Props = $props();
+
+  let isEditing = $state(false);
+  let draftName = $state("");
+  let draftStudentNumber = $state("");
+  let draftEmail = $state("");
+  let draftCourseId = $state("");
+  let draftYear = $state("3");
+  let formError = $state<string | null>(null);
+
+  const initials = $derived(getUserInitials(userName));
+  const courseLabel = $derived(getCourseLabel(courseId));
+
+  function startEditing() {
+    draftName = userName;
+    draftStudentNumber = studentNumber;
+    draftEmail = email;
+    draftCourseId = courseId;
+    draftYear = String(curricularYear);
+    formError = null;
+    isEditing = true;
+  }
+
+  function cancelEditing() {
+    formError = null;
+    isEditing = false;
+  }
+
+  function handleSave(event: SubmitEvent) {
+    event.preventDefault();
+    const validationError =
+      getNameError(draftName) ??
+      getStudentNumberError(draftStudentNumber) ??
+      getInstitutionalEmailError(draftEmail);
+
+    if (validationError) {
+      formError = validationError;
+      return;
+    }
+
+    onSavePersonalInfo({
+      userName: draftName.trim(),
+      studentNumber: draftStudentNumber.trim(),
+      email: draftEmail.trim(),
+      courseId: draftCourseId,
+      curricularYear: Number(draftYear) || 1,
+    });
+    formError = null;
+    isEditing = false;
+  }
 </script>
 
 <section class="personal-card" aria-label="Dados pessoais">
@@ -129,12 +129,7 @@ function handleSave(event: SubmitEvent) {
     {#if isEditing}
       <form class="edit-form" onsubmit={handleSave}>
         <div class="edit-row identity-cols">
-          <TextInput
-            id="profile-name"
-            label="Nome completo"
-            bind:value={draftName}
-            required
-          />
+          <TextInput id="profile-name" label="Nome completo" bind:value={draftName} required />
           <TextInput
             id="profile-student-number"
             label="N.º de aluno"

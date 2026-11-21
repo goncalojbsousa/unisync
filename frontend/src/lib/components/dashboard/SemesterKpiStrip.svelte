@@ -1,14 +1,14 @@
 <script lang="ts">
-import type { PreviewWeek } from "$lib/auth/constants";
+  import type { PreviewWeek } from "$lib/auth/constants";
 
-interface Props {
-  assessmentsCount: number;
-  peakWeek: PreviewWeek;
-  openProposalVotes: number;
-  openProposalEligible: number | null;
-}
+  interface Props {
+    assessmentsCount: number;
+    peakWeek: PreviewWeek;
+    openProposalVotes: number;
+    openProposalEligible: number | null;
+  }
 
-let { assessmentsCount, peakWeek, openProposalVotes, openProposalEligible }: Props = $props();
+  let { assessmentsCount, peakWeek, openProposalVotes, openProposalEligible }: Props = $props();
 </script>
 
 <div class="kpi-strip" aria-label="Resumo do semestre">

@@ -1,37 +1,37 @@
 <script lang="ts">
-interface Props {
-  total: number;
-  currentIndex: number;
-  countLabel: string;
-  ariaLabel: string;
-  tablistLabel: string;
-  prevLabel: string;
-  nextLabel: string;
-  itemLabelPrefix: string;
-  prevDisabled?: boolean;
-  nextDisabled?: boolean;
-  highlightedIndices?: Set<number>;
-  onPrev: () => void;
-  onNext: () => void;
-  onSelect: (index: number) => void;
-}
+  interface Props {
+    total: number;
+    currentIndex: number;
+    countLabel: string;
+    ariaLabel: string;
+    tablistLabel: string;
+    prevLabel: string;
+    nextLabel: string;
+    itemLabelPrefix: string;
+    prevDisabled?: boolean;
+    nextDisabled?: boolean;
+    highlightedIndices?: Set<number>;
+    onPrev: () => void;
+    onNext: () => void;
+    onSelect: (index: number) => void;
+  }
 
-let {
-  total,
-  currentIndex,
-  countLabel,
-  ariaLabel,
-  tablistLabel,
-  prevLabel,
-  nextLabel,
-  itemLabelPrefix,
-  prevDisabled = false,
-  nextDisabled = false,
-  highlightedIndices,
-  onPrev,
-  onNext,
-  onSelect,
-}: Props = $props();
+  let {
+    total,
+    currentIndex,
+    countLabel,
+    ariaLabel,
+    tablistLabel,
+    prevLabel,
+    nextLabel,
+    itemLabelPrefix,
+    prevDisabled = false,
+    nextDisabled = false,
+    highlightedIndices,
+    onPrev,
+    onNext,
+    onSelect,
+  }: Props = $props();
 </script>
 
 <div class="slider-bar" aria-label={ariaLabel}>

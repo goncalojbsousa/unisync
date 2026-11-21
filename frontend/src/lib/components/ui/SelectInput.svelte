@@ -1,194 +1,194 @@
 <script lang="ts">
-import { tick } from "svelte";
-import { normalizeSearchText } from "$lib/utils/text";
+  import { tick } from "svelte";
+  import { normalizeSearchText } from "$lib/utils/text";
 
-export interface SelectOption {
-  value: string;
-  label: string;
-  group?: string;
-}
+  export interface SelectOption {
+    value: string;
+    label: string;
+    group?: string;
+  }
 
-interface Props {
-  id: string;
-  label: string;
-  value: string;
-  options: SelectOption[];
-  helper?: string;
-  error?: string | null;
-  required?: boolean;
-  searchable?: boolean;
-  searchPlaceholder?: string;
-}
+  interface Props {
+    id: string;
+    label: string;
+    value: string;
+    options: SelectOption[];
+    helper?: string;
+    error?: string | null;
+    required?: boolean;
+    searchable?: boolean;
+    searchPlaceholder?: string;
+  }
 
-let {
-  id,
-  label,
-  value = $bindable(""),
-  options,
-  helper,
-  error = null,
-  required = false,
-  searchable = false,
-  searchPlaceholder = "Pesquisar...",
-}: Props = $props();
+  let {
+    id,
+    label,
+    value = $bindable(""),
+    options,
+    helper,
+    error = null,
+    required = false,
+    searchable = false,
+    searchPlaceholder = "Pesquisar...",
+  }: Props = $props();
 
-let isOpen = $state(false);
-let searchQuery = $state("");
-let highlightedIndex = $state(0);
-let menuStyle = $state("");
+  let isOpen = $state(false);
+  let searchQuery = $state("");
+  let highlightedIndex = $state(0);
+  let menuStyle = $state("");
 
-let wrapperEl = $state<HTMLDivElement | null>(null);
-let triggerEl = $state<HTMLButtonElement | null>(null);
-let menuEl = $state<HTMLDivElement | null>(null);
-let searchEl = $state<HTMLInputElement | null>(null);
-let listEl = $state<HTMLDivElement | null>(null);
+  let wrapperEl = $state<HTMLDivElement | null>(null);
+  let triggerEl = $state<HTMLButtonElement | null>(null);
+  let menuEl = $state<HTMLDivElement | null>(null);
+  let searchEl = $state<HTMLInputElement | null>(null);
+  let listEl = $state<HTMLDivElement | null>(null);
 
-const hintId = $derived(`${id}-hint`);
-const listboxId = $derived(`${id}-listbox`);
-const showSearch = $derived(searchable || options.length > 8);
+  const hintId = $derived(`${id}-hint`);
+  const listboxId = $derived(`${id}-listbox`);
+  const showSearch = $derived(searchable || options.length > 8);
 
-const selectedOption = $derived(
-  options.find((option) => option.value === value) ?? options[0] ?? null
-);
-
-const filteredOptions = $derived.by(() => {
-  const query = normalizeSearchText(searchQuery.trim());
-  if (!query) return options;
-  return options.filter(
-    (option) =>
-      normalizeSearchText(option.label).includes(query) ||
-      (option.group ? normalizeSearchText(option.group).includes(query) : false)
+  const selectedOption = $derived(
+    options.find((option) => option.value === value) ?? options[0] ?? null
   );
-});
 
-function updateMenuPosition() {
-  if (!triggerEl) return;
-  const rect = triggerEl.getBoundingClientRect();
-  const estimatedHeight = showSearch ? 268 : 224;
-  const spaceBelow = window.innerHeight - rect.bottom - 12;
-  const openUpward = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+  const filteredOptions = $derived.by(() => {
+    const query = normalizeSearchText(searchQuery.trim());
+    if (!query) return options;
+    return options.filter(
+      (option) =>
+        normalizeSearchText(option.label).includes(query) ||
+        (option.group ? normalizeSearchText(option.group).includes(query) : false)
+    );
+  });
 
-  if (openUpward) {
-    const bottom = window.innerHeight - rect.top + 6;
-    menuStyle = `left: ${rect.left}px; width: ${rect.width}px; bottom: ${bottom}px;`;
-  } else {
-    const top = rect.bottom + 6;
-    menuStyle = `left: ${rect.left}px; width: ${rect.width}px; top: ${top}px;`;
-  }
-}
+  function updateMenuPosition() {
+    if (!triggerEl) return;
+    const rect = triggerEl.getBoundingClientRect();
+    const estimatedHeight = showSearch ? 268 : 224;
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const openUpward = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
 
-async function openMenu() {
-  if (isOpen) return;
-  searchQuery = "";
-  const currentIdx = options.findIndex((option) => option.value === value);
-  highlightedIndex = Math.max(currentIdx, 0);
-  updateMenuPosition();
-  isOpen = true;
-  await tick();
-  updateMenuPosition();
-  if (showSearch) {
-    searchEl?.focus();
-  }
-  scrollHighlightedIntoView();
-}
-
-function closeMenu(restoreFocus = false) {
-  if (!isOpen) return;
-  isOpen = false;
-  searchQuery = "";
-  if (restoreFocus) {
-    triggerEl?.focus();
-  }
-}
-
-function toggleMenu() {
-  if (isOpen) {
-    closeMenu();
-  } else {
-    void openMenu();
-  }
-}
-
-function selectOption(option: SelectOption) {
-  value = option.value;
-  closeMenu(true);
-}
-
-function scrollHighlightedIntoView() {
-  if (!listEl) return;
-  const item = listEl.querySelector<HTMLElement>(`[data-option-index="${highlightedIndex}"]`);
-  item?.scrollIntoView({ block: "nearest" });
-}
-
-function handleTriggerKeydown(event: KeyboardEvent) {
-  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-    event.preventDefault();
-    if (!isOpen) {
-      void openMenu();
+    if (openUpward) {
+      const bottom = window.innerHeight - rect.top + 6;
+      menuStyle = `left: ${rect.left}px; width: ${rect.width}px; bottom: ${bottom}px;`;
     } else {
-      moveHighlight(event.key === "ArrowDown" ? 1 : -1);
+      const top = rect.bottom + 6;
+      menuStyle = `left: ${rect.left}px; width: ${rect.width}px; top: ${top}px;`;
     }
-  } else if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault();
-    if (isOpen && filteredOptions[highlightedIndex]) {
-      selectOption(filteredOptions[highlightedIndex]);
+  }
+
+  async function openMenu() {
+    if (isOpen) return;
+    searchQuery = "";
+    const currentIdx = options.findIndex((option) => option.value === value);
+    highlightedIndex = Math.max(currentIdx, 0);
+    updateMenuPosition();
+    isOpen = true;
+    await tick();
+    updateMenuPosition();
+    if (showSearch) {
+      searchEl?.focus();
+    }
+    scrollHighlightedIntoView();
+  }
+
+  function closeMenu(restoreFocus = false) {
+    if (!isOpen) return;
+    isOpen = false;
+    searchQuery = "";
+    if (restoreFocus) {
+      triggerEl?.focus();
+    }
+  }
+
+  function toggleMenu() {
+    if (isOpen) {
+      closeMenu();
     } else {
       void openMenu();
     }
-  } else if (event.key === "Escape" && isOpen) {
-    event.preventDefault();
-    event.stopPropagation();
+  }
+
+  function selectOption(option: SelectOption) {
+    value = option.value;
     closeMenu(true);
   }
-}
 
-function handleMenuKeydown(event: KeyboardEvent) {
-  if (event.key === "ArrowDown") {
-    event.preventDefault();
-    moveHighlight(1);
-  } else if (event.key === "ArrowUp") {
-    event.preventDefault();
-    moveHighlight(-1);
-  } else if (event.key === "Enter") {
-    event.preventDefault();
-    if (filteredOptions[highlightedIndex]) {
-      selectOption(filteredOptions[highlightedIndex]);
+  function scrollHighlightedIntoView() {
+    if (!listEl) return;
+    const item = listEl.querySelector<HTMLElement>(`[data-option-index="${highlightedIndex}"]`);
+    item?.scrollIntoView({ block: "nearest" });
+  }
+
+  function handleTriggerKeydown(event: KeyboardEvent) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!isOpen) {
+        void openMenu();
+      } else {
+        moveHighlight(event.key === "ArrowDown" ? 1 : -1);
+      }
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (isOpen && filteredOptions[highlightedIndex]) {
+        selectOption(filteredOptions[highlightedIndex]);
+      } else {
+        void openMenu();
+      }
+    } else if (event.key === "Escape" && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu(true);
     }
-  } else if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopPropagation();
-    closeMenu(true);
-  } else if (event.key === "Tab") {
+  }
+
+  function handleMenuKeydown(event: KeyboardEvent) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveHighlight(1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveHighlight(-1);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (filteredOptions[highlightedIndex]) {
+        selectOption(filteredOptions[highlightedIndex]);
+      }
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu(true);
+    } else if (event.key === "Tab") {
+      closeMenu();
+    }
+  }
+
+  function moveHighlight(delta: number) {
+    const count = filteredOptions.length;
+    if (count === 0) return;
+    highlightedIndex = (highlightedIndex + delta + count) % count;
+    void tick().then(scrollHighlightedIntoView);
+  }
+
+  function handleWindowPointerDown(event: PointerEvent) {
+    if (!isOpen) return;
+    const target = event.target as Node | null;
+    if (wrapperEl?.contains(target) || menuEl?.contains(target)) return;
     closeMenu();
   }
-}
 
-function moveHighlight(delta: number) {
-  const count = filteredOptions.length;
-  if (count === 0) return;
-  highlightedIndex = (highlightedIndex + delta + count) % count;
-  void tick().then(scrollHighlightedIntoView);
-}
-
-function handleWindowPointerDown(event: PointerEvent) {
-  if (!isOpen) return;
-  const target = event.target as Node | null;
-  if (wrapperEl?.contains(target) || menuEl?.contains(target)) return;
-  closeMenu();
-}
-
-function handleWindowScroll(event: Event) {
-  if (!isOpen) return;
-  const target = event.target as Node | null;
-  if (menuEl && target && menuEl.contains(target)) return;
-  updateMenuPosition();
-}
-
-$effect(() => {
-  if (highlightedIndex >= filteredOptions.length) {
-    highlightedIndex = Math.max(0, filteredOptions.length - 1);
+  function handleWindowScroll(event: Event) {
+    if (!isOpen) return;
+    const target = event.target as Node | null;
+    if (menuEl && target && menuEl.contains(target)) return;
+    updateMenuPosition();
   }
-});
+
+  $effect(() => {
+    if (highlightedIndex >= filteredOptions.length) {
+      highlightedIndex = Math.max(0, filteredOptions.length - 1);
+    }
+  });
 </script>
 
 <svelte:window
@@ -275,7 +275,7 @@ $effect(() => {
             oninput={() => {
               highlightedIndex = 0;
             }}
-          />
+          >
         </div>
       {/if}
 

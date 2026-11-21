@@ -1,52 +1,52 @@
 <script lang="ts">
-import Button from "$lib/components/ui/Button.svelte";
-import SliderBar from "$lib/components/ui/SliderBar.svelte";
-import {
-  formatShortProposalDate,
-  getProposalMinQuorumVotes,
-  getProposalTotalVotes,
-  getVoteChoiceLabel,
-  type ProposalItem,
-  type ProposalVoteChoice,
-} from "$lib/proposals/data";
+  import Button from "$lib/components/ui/Button.svelte";
+  import SliderBar from "$lib/components/ui/SliderBar.svelte";
+  import {
+    formatShortProposalDate,
+    getProposalMinQuorumVotes,
+    getProposalTotalVotes,
+    getVoteChoiceLabel,
+    type ProposalItem,
+    type ProposalVoteChoice,
+  } from "$lib/proposals/data";
 
-interface Props {
-  proposal: ProposalItem | null;
-  currentIndex?: number;
-  totalCount?: number;
-  onPrev?: () => void;
-  onNext?: () => void;
-  onSelectIndex?: (index: number) => void;
-  onVote?: (choice: ProposalVoteChoice) => void;
-  onOpenProposal?: () => void;
-  onViewConcluded?: () => void;
-}
+  interface Props {
+    proposal: ProposalItem | null;
+    currentIndex?: number;
+    totalCount?: number;
+    onPrev?: () => void;
+    onNext?: () => void;
+    onSelectIndex?: (index: number) => void;
+    onVote?: (choice: ProposalVoteChoice) => void;
+    onOpenProposal?: () => void;
+    onViewConcluded?: () => void;
+  }
 
-let {
-  proposal,
-  currentIndex = 0,
-  totalCount = 0,
-  onPrev,
-  onNext,
-  onSelectIndex,
-  onVote,
-  onOpenProposal,
-  onViewConcluded,
-}: Props = $props();
+  let {
+    proposal,
+    currentIndex = 0,
+    totalCount = 0,
+    onPrev,
+    onNext,
+    onSelectIndex,
+    onVote,
+    onOpenProposal,
+    onViewConcluded,
+  }: Props = $props();
 
-const totalVotes = $derived(proposal ? getProposalTotalVotes(proposal) : 0);
-const minQuorum = $derived(proposal ? getProposalMinQuorumVotes(proposal) : 0);
-const quorumReached = $derived(proposal !== null && totalVotes >= minQuorum);
+  const totalVotes = $derived(proposal ? getProposalTotalVotes(proposal) : 0);
+  const minQuorum = $derived(proposal ? getProposalMinQuorumVotes(proposal) : 0);
+  const quorumReached = $derived(proposal !== null && totalVotes >= minQuorum);
 
-const forPercent = $derived(
-  proposal && totalVotes > 0 ? Math.round((proposal.votesFor / totalVotes) * 100) : 0
-);
-const againstPercent = $derived(
-  proposal && totalVotes > 0 ? Math.round((proposal.votesAgainst / totalVotes) * 100) : 0
-);
-const abstainPercent = $derived(
-  proposal && totalVotes > 0 ? Math.max(0, 100 - forPercent - againstPercent) : 0
-);
+  const forPercent = $derived(
+    proposal && totalVotes > 0 ? Math.round((proposal.votesFor / totalVotes) * 100) : 0
+  );
+  const againstPercent = $derived(
+    proposal && totalVotes > 0 ? Math.round((proposal.votesAgainst / totalVotes) * 100) : 0
+  );
+  const abstainPercent = $derived(
+    proposal && totalVotes > 0 ? Math.max(0, 100 - forPercent - againstPercent) : 0
+  );
 </script>
 
 <aside id="proposta" class="proposal-card" aria-label="Proposta em votação">

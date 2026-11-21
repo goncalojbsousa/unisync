@@ -1,186 +1,190 @@
 <script lang="ts">
-import { goto } from "$app/navigation";
-import { COURSE_OPTIONS, CURRICULAR_YEAR_OPTIONS, MIN_PASSWORD_LENGTH } from "$lib/auth/constants";
-import { registerWithEmail } from "$lib/auth/service";
-import {
-  getInstitutionalEmailError,
-  getNameError,
-  getStudentNumberError,
-  isInstitutionalEmail,
-  REGISTER_FIELD_IDS,
-  REGISTER_FIELD_LABELS,
-  type RegisterFormErrors,
-  validateRegisterForm,
-} from "$lib/auth/validation";
-import AuthLayout from "$lib/components/auth/AuthLayout.svelte";
-import ProposalPreviewCard from "$lib/components/auth/ProposalPreviewCard.svelte";
-import Button from "$lib/components/ui/Button.svelte";
-import Checkbox from "$lib/components/ui/Checkbox.svelte";
-import SelectInput from "$lib/components/ui/SelectInput.svelte";
-import TextInput from "$lib/components/ui/TextInput.svelte";
-import { saveOnboardingDraft } from "$lib/onboarding/storage";
+  import { goto } from "$app/navigation";
+  import {
+    COURSE_OPTIONS,
+    CURRICULAR_YEAR_OPTIONS,
+    MIN_PASSWORD_LENGTH,
+  } from "$lib/auth/constants";
+  import { registerWithEmail } from "$lib/auth/service";
+  import {
+    getInstitutionalEmailError,
+    getNameError,
+    getStudentNumberError,
+    isInstitutionalEmail,
+    REGISTER_FIELD_IDS,
+    REGISTER_FIELD_LABELS,
+    type RegisterFormErrors,
+    validateRegisterForm,
+  } from "$lib/auth/validation";
+  import AuthLayout from "$lib/components/auth/AuthLayout.svelte";
+  import ProposalPreviewCard from "$lib/components/auth/ProposalPreviewCard.svelte";
+  import Button from "$lib/components/ui/Button.svelte";
+  import Checkbox from "$lib/components/ui/Checkbox.svelte";
+  import SelectInput from "$lib/components/ui/SelectInput.svelte";
+  import TextInput from "$lib/components/ui/TextInput.svelte";
+  import { saveOnboardingDraft } from "$lib/onboarding/storage";
 
-let name = $state("");
-let studentNumber = $state("");
-let email = $state("");
-let password = $state("");
-let confirmPassword = $state("");
-let courseId = $state(COURSE_OPTIONS[0].value);
-let curricularYear = $state("3");
-let isWorkingStudent = $state(false);
-let acceptedTerms = $state(false);
+  let name = $state("");
+  let studentNumber = $state("");
+  let email = $state("");
+  let password = $state("");
+  let confirmPassword = $state("");
+  let courseId = $state(COURSE_OPTIONS[0].value);
+  let curricularYear = $state("3");
+  let isWorkingStudent = $state(false);
+  let acceptedTerms = $state(false);
 
-let nameTouched = $state(false);
-let studentNumberTouched = $state(false);
-let emailTouched = $state(false);
-let passwordTouched = $state(false);
-let confirmTouched = $state(false);
-let errors = $state<RegisterFormErrors>({});
-let submitError = $state<string | null>(null);
-let isSubmitting = $state(false);
+  let nameTouched = $state(false);
+  let studentNumberTouched = $state(false);
+  let emailTouched = $state(false);
+  let passwordTouched = $state(false);
+  let confirmTouched = $state(false);
+  let errors = $state<RegisterFormErrors>({});
+  let submitError = $state<string | null>(null);
+  let isSubmitting = $state(false);
 
-const nameError = $derived(errors.name ?? (nameTouched ? getNameError(name) : null));
-const studentNumberError = $derived(
-  errors.studentNumber ?? (studentNumberTouched ? getStudentNumberError(studentNumber) : null)
-);
+  const nameError = $derived(errors.name ?? (nameTouched ? getNameError(name) : null));
+  const studentNumberError = $derived(
+    errors.studentNumber ?? (studentNumberTouched ? getStudentNumberError(studentNumber) : null)
+  );
 
-const hasInvalidEmail = $derived(
-  emailTouched && email.trim().length > 0 && !isInstitutionalEmail(email)
-);
+  const hasInvalidEmail = $derived(
+    emailTouched && email.trim().length > 0 && !isInstitutionalEmail(email)
+  );
 
-const emailError = $derived(
-  errors.email ?? (hasInvalidEmail ? getInstitutionalEmailError(email) : null)
-);
+  const emailError = $derived(
+    errors.email ?? (hasInvalidEmail ? getInstitutionalEmailError(email) : null)
+  );
 
-const emailSuccess = $derived(
-  !emailError && email.trim().length > 0 && isInstitutionalEmail(email)
-    ? "✓ Email institucional válido."
-    : null
-);
+  const emailSuccess = $derived(
+    !emailError && email.trim().length > 0 && isInstitutionalEmail(email)
+      ? "✓ Email institucional válido."
+      : null
+  );
 
-const passwordMissingChars = $derived(Math.max(0, MIN_PASSWORD_LENGTH - password.length));
+  const passwordMissingChars = $derived(Math.max(0, MIN_PASSWORD_LENGTH - password.length));
 
-const passwordError = $derived.by(() => {
-  if (errors.password) return errors.password;
-  if (passwordTouched && password.length > 0 && password.length < MIN_PASSWORD_LENGTH) {
-    return `Faltam ${passwordMissingChars} ${passwordMissingChars === 1 ? "caractere" : "caracteres"} (mínimo ${MIN_PASSWORD_LENGTH}).`;
+  const passwordError = $derived.by(() => {
+    if (errors.password) return errors.password;
+    if (passwordTouched && password.length > 0 && password.length < MIN_PASSWORD_LENGTH) {
+      return `Faltam ${passwordMissingChars} ${passwordMissingChars === 1 ? "caractere" : "caracteres"} (mínimo ${MIN_PASSWORD_LENGTH}).`;
+    }
+    return null;
+  });
+
+  const passwordSuccess = $derived(
+    !passwordError && password.length >= MIN_PASSWORD_LENGTH
+      ? `✓ Comprimento válido (${password.length} caracteres).`
+      : null
+  );
+
+  const passwordHelper = $derived(
+    password.length > 0 && password.length < MIN_PASSWORD_LENGTH
+      ? `Faltam ${passwordMissingChars} ${passwordMissingChars === 1 ? "caractere" : "caracteres"} (mínimo ${MIN_PASSWORD_LENGTH}).`
+      : `Pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`
+  );
+
+  const confirmPasswordError = $derived.by(() => {
+    if (errors.confirmPassword) return errors.confirmPassword;
+    if ((confirmTouched || confirmPassword.length > 0) && confirmPassword !== password) {
+      return "As palavras-passe não coincidem.";
+    }
+    return null;
+  });
+
+  const confirmPasswordSuccess = $derived(
+    !confirmPasswordError &&
+      confirmPassword.length >= MIN_PASSWORD_LENGTH &&
+      confirmPassword === password
+      ? "✓ As palavras-passe coincidem."
+      : null
+  );
+
+  const validationSummary = $derived(
+    (Object.keys(REGISTER_FIELD_LABELS) as Array<keyof RegisterFormErrors>)
+      .filter((key) => Boolean(errors[key]))
+      .map((key) => REGISTER_FIELD_LABELS[key])
+  );
+
+  function clearFieldError(field: keyof RegisterFormErrors) {
+    if (errors[field]) {
+      errors = { ...errors, [field]: undefined };
+    }
+    if (submitError) {
+      submitError = null;
+    }
   }
-  return null;
-});
 
-const passwordSuccess = $derived(
-  !passwordError && password.length >= MIN_PASSWORD_LENGTH
-    ? `✓ Comprimento válido (${password.length} caracteres).`
-    : null
-);
+  $effect(() => {
+    if (!getNameError(name) && errors.name) clearFieldError("name");
+    if (!getStudentNumberError(studentNumber) && errors.studentNumber) {
+      clearFieldError("studentNumber");
+    }
+    if (isInstitutionalEmail(email) && errors.email) clearFieldError("email");
+    if (password.length >= MIN_PASSWORD_LENGTH && errors.password) clearFieldError("password");
+    if (confirmPassword === password && confirmPassword.length > 0 && errors.confirmPassword) {
+      clearFieldError("confirmPassword");
+    }
+    if (acceptedTerms && errors.acceptedTerms) clearFieldError("acceptedTerms");
+  });
 
-const passwordHelper = $derived(
-  password.length > 0 && password.length < MIN_PASSWORD_LENGTH
-    ? `Faltam ${passwordMissingChars} ${passwordMissingChars === 1 ? "caractere" : "caracteres"} (mínimo ${MIN_PASSWORD_LENGTH}).`
-    : `Pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`
-);
-
-const confirmPasswordError = $derived.by(() => {
-  if (errors.confirmPassword) return errors.confirmPassword;
-  if ((confirmTouched || confirmPassword.length > 0) && confirmPassword !== password) {
-    return "As palavras-passe não coincidem.";
-  }
-  return null;
-});
-
-const confirmPasswordSuccess = $derived(
-  !confirmPasswordError &&
-    confirmPassword.length >= MIN_PASSWORD_LENGTH &&
-    confirmPassword === password
-    ? "✓ As palavras-passe coincidem."
-    : null
-);
-
-const validationSummary = $derived(
-  (Object.keys(REGISTER_FIELD_LABELS) as Array<keyof RegisterFormErrors>)
-    .filter((key) => Boolean(errors[key]))
-    .map((key) => REGISTER_FIELD_LABELS[key])
-);
-
-function clearFieldError(field: keyof RegisterFormErrors) {
-  if (errors[field]) {
-    errors = { ...errors, [field]: undefined };
-  }
-  if (submitError) {
+  async function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
     submitError = null;
+    nameTouched = true;
+    studentNumberTouched = true;
+    emailTouched = true;
+    passwordTouched = true;
+    confirmTouched = true;
+
+    const validationErrors = validateRegisterForm({
+      name,
+      studentNumber,
+      email,
+      password,
+      confirmPassword,
+      courseId,
+      curricularYear,
+      acceptedTerms,
+    });
+    errors = validationErrors;
+
+    const firstErrorKey = (Object.keys(validationErrors) as Array<keyof RegisterFormErrors>)[0];
+    if (firstErrorKey) {
+      document.getElementById(REGISTER_FIELD_IDS[firstErrorKey])?.focus();
+      return;
+    }
+
+    isSubmitting = true;
+    const result = await registerWithEmail({
+      name,
+      studentNumber,
+      email,
+      password,
+      courseId,
+      curricularYear: Number(curricularYear),
+      isWorkingStudent,
+    });
+    isSubmitting = false;
+
+    if (!result.ok) {
+      submitError = result.error ?? "Não foi possível criar a conta. Tenta novamente.";
+      return;
+    }
+
+    saveOnboardingDraft({
+      completed: false,
+      userName: name.trim(),
+      email: email.trim().toLowerCase(),
+      studentNumber: studentNumber.trim(),
+      courseId,
+      curricularYear: Number(curricularYear),
+      isWorkingStudent,
+      units: [],
+    });
+
+    await goto("/onboarding");
   }
-}
-
-$effect(() => {
-  if (!getNameError(name) && errors.name) clearFieldError("name");
-  if (!getStudentNumberError(studentNumber) && errors.studentNumber) {
-    clearFieldError("studentNumber");
-  }
-  if (isInstitutionalEmail(email) && errors.email) clearFieldError("email");
-  if (password.length >= MIN_PASSWORD_LENGTH && errors.password) clearFieldError("password");
-  if (confirmPassword === password && confirmPassword.length > 0 && errors.confirmPassword) {
-    clearFieldError("confirmPassword");
-  }
-  if (acceptedTerms && errors.acceptedTerms) clearFieldError("acceptedTerms");
-});
-
-async function handleSubmit(event: SubmitEvent) {
-  event.preventDefault();
-  submitError = null;
-  nameTouched = true;
-  studentNumberTouched = true;
-  emailTouched = true;
-  passwordTouched = true;
-  confirmTouched = true;
-
-  const validationErrors = validateRegisterForm({
-    name,
-    studentNumber,
-    email,
-    password,
-    confirmPassword,
-    courseId,
-    curricularYear,
-    acceptedTerms,
-  });
-  errors = validationErrors;
-
-  const firstErrorKey = (Object.keys(validationErrors) as Array<keyof RegisterFormErrors>)[0];
-  if (firstErrorKey) {
-    document.getElementById(REGISTER_FIELD_IDS[firstErrorKey])?.focus();
-    return;
-  }
-
-  isSubmitting = true;
-  const result = await registerWithEmail({
-    name,
-    studentNumber,
-    email,
-    password,
-    courseId,
-    curricularYear: Number(curricularYear),
-    isWorkingStudent,
-  });
-  isSubmitting = false;
-
-  if (!result.ok) {
-    submitError = result.error ?? "Não foi possível criar a conta. Tenta novamente.";
-    return;
-  }
-
-  saveOnboardingDraft({
-    completed: false,
-    userName: name.trim(),
-    email: email.trim().toLowerCase(),
-    studentNumber: studentNumber.trim(),
-    courseId,
-    curricularYear: Number(curricularYear),
-    isWorkingStudent,
-    units: [],
-  });
-
-  await goto("/onboarding");
-}
 </script>
 
 <svelte:head>

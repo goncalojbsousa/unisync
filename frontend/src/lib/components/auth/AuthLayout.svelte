@@ -1,31 +1,31 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
-import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
-import SemesterPreviewCard from "./SemesterPreviewCard.svelte";
+  import type { Snippet } from "svelte";
+  import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
+  import SemesterPreviewCard from "./SemesterPreviewCard.svelte";
 
-interface Props {
-  title: string;
-  subtitle: string;
-  compact?: boolean;
-  heroEyebrow?: string;
-  heroHeading?: string;
-  heroSubtitle?: string;
-  heroCard?: Snippet;
-  children: Snippet;
-  footer?: Snippet;
-}
+  interface Props {
+    title: string;
+    subtitle: string;
+    compact?: boolean;
+    heroEyebrow?: string;
+    heroHeading?: string;
+    heroSubtitle?: string;
+    heroCard?: Snippet;
+    children: Snippet;
+    footer?: Snippet;
+  }
 
-let {
-  title,
-  subtitle,
-  compact = false,
-  heroEyebrow = "MENOS SURPRESAS. MAIS EQUILÍBRIO.",
-  heroHeading = "O semestre é de todos.",
-  heroSubtitle = "Planeia as avaliações com a tua turma.",
-  heroCard,
-  children,
-  footer,
-}: Props = $props();
+  let {
+    title,
+    subtitle,
+    compact = false,
+    heroEyebrow = "MENOS SURPRESAS. MAIS EQUILÍBRIO.",
+    heroHeading = "O semestre é de todos.",
+    heroSubtitle = "Planeia as avaliações com a tua turma.",
+    heroCard,
+    children,
+    footer,
+  }: Props = $props();
 </script>
 
 <div class="auth-shell">

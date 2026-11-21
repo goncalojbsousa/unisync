@@ -1,43 +1,45 @@
 <script lang="ts">
-export interface NotificationItem {
-  id: string;
-  title: string;
-  description?: string;
-  time?: string;
-  unread?: boolean;
-}
-
-interface Props {
-  count?: number;
-  items?: NotificationItem[];
-  theme?: "light" | "dark";
-}
-
-let { count = 0, items = [], theme = "light" }: Props = $props();
-
-let isOpen = $state(false);
-let menuEl = $state<HTMLDivElement | null>(null);
-
-const unreadCount = $derived(items.length > 0 ? items.filter((item) => item.unread).length : count);
-
-const ariaLabel = $derived(
-  unreadCount > 0
-    ? `Notificações (${unreadCount} ${unreadCount === 1 ? "nova" : "novas"})`
-    : "Notificações"
-);
-
-function handleWindowClick(event: MouseEvent) {
-  if (!isOpen || !menuEl) return;
-  if (!menuEl.contains(event.target as Node)) {
-    isOpen = false;
+  export interface NotificationItem {
+    id: string;
+    title: string;
+    description?: string;
+    time?: string;
+    unread?: boolean;
   }
-}
 
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (isOpen && event.key === "Escape") {
-    isOpen = false;
+  interface Props {
+    count?: number;
+    items?: NotificationItem[];
+    theme?: "light" | "dark";
   }
-}
+
+  let { count = 0, items = [], theme = "light" }: Props = $props();
+
+  let isOpen = $state(false);
+  let menuEl = $state<HTMLDivElement | null>(null);
+
+  const unreadCount = $derived(
+    items.length > 0 ? items.filter((item) => item.unread).length : count
+  );
+
+  const ariaLabel = $derived(
+    unreadCount > 0
+      ? `Notificações (${unreadCount} ${unreadCount === 1 ? "nova" : "novas"})`
+      : "Notificações"
+  );
+
+  function handleWindowClick(event: MouseEvent) {
+    if (!isOpen || !menuEl) return;
+    if (!menuEl.contains(event.target as Node)) {
+      isOpen = false;
+    }
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (isOpen && event.key === "Escape") {
+      isOpen = false;
+    }
+  }
 </script>
 
 <svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />

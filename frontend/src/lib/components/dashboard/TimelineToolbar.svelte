@@ -1,13 +1,13 @@
 <script lang="ts">
-import { ASSESSMENT_TYPES } from "$lib/dashboard/data";
+  import { ASSESSMENT_TYPES } from "$lib/dashboard/data";
 
-interface Props {
-  scope: "mine" | "class";
-  typeFilter: string;
-  ucFilter: "all" | "week" | "arrears";
-}
+  interface Props {
+    scope: "mine" | "class";
+    typeFilter: string;
+    ucFilter: "all" | "week" | "arrears";
+  }
 
-let { scope = $bindable(), typeFilter = $bindable(), ucFilter = $bindable() }: Props = $props();
+  let { scope = $bindable(), typeFilter = $bindable(), ucFilter = $bindable() }: Props = $props();
 </script>
 
 <div class="timeline-toolbar">

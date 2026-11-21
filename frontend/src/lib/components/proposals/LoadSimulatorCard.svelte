@@ -1,36 +1,36 @@
 <script lang="ts">
-import type { PreviewWeek } from "$lib/auth/constants";
-import LoadLegend from "$lib/components/ui/LoadLegend.svelte";
-import { getLoadLevelLabel } from "$lib/dashboard/data";
-import { simulateProposalWeeks } from "$lib/proposals/data";
+  import type { PreviewWeek } from "$lib/auth/constants";
+  import LoadLegend from "$lib/components/ui/LoadLegend.svelte";
+  import { getLoadLevelLabel } from "$lib/dashboard/data";
+  import { simulateProposalWeeks } from "$lib/proposals/data";
 
-interface Props {
-  beforeWeeks: PreviewWeek[];
-  fromWeek?: number | null;
-  toWeek?: number | null;
-}
+  interface Props {
+    beforeWeeks: PreviewWeek[];
+    fromWeek?: number | null;
+    toWeek?: number | null;
+  }
 
-let { beforeWeeks, fromWeek = null, toWeek = null }: Props = $props();
+  let { beforeWeeks, fromWeek = null, toWeek = null }: Props = $props();
 
-const hasProposal = $derived(fromWeek !== null && toWeek !== null);
-const afterWeeks = $derived(
-  hasProposal && fromWeek !== null && toWeek !== null
-    ? simulateProposalWeeks(beforeWeeks, fromWeek, toWeek)
-    : beforeWeeks
-);
+  const hasProposal = $derived(fromWeek !== null && toWeek !== null);
+  const afterWeeks = $derived(
+    hasProposal && fromWeek !== null && toWeek !== null
+      ? simulateProposalWeeks(beforeWeeks, fromWeek, toWeek)
+      : beforeWeeks
+  );
 
-const fromBefore = $derived(
-  fromWeek !== null ? (beforeWeeks.find((w) => w.week === fromWeek) ?? null) : null
-);
-const fromAfter = $derived(
-  fromWeek !== null ? (afterWeeks.find((w) => w.week === fromWeek) ?? null) : null
-);
-const toBefore = $derived(
-  toWeek !== null ? (beforeWeeks.find((w) => w.week === toWeek) ?? null) : null
-);
-const toAfter = $derived(
-  toWeek !== null ? (afterWeeks.find((w) => w.week === toWeek) ?? null) : null
-);
+  const fromBefore = $derived(
+    fromWeek !== null ? (beforeWeeks.find((w) => w.week === fromWeek) ?? null) : null
+  );
+  const fromAfter = $derived(
+    fromWeek !== null ? (afterWeeks.find((w) => w.week === fromWeek) ?? null) : null
+  );
+  const toBefore = $derived(
+    toWeek !== null ? (beforeWeeks.find((w) => w.week === toWeek) ?? null) : null
+  );
+  const toAfter = $derived(
+    toWeek !== null ? (afterWeeks.find((w) => w.week === toWeek) ?? null) : null
+  );
 </script>
 
 <section class="simulator-card" aria-label="Simulador de carga semanal">

@@ -1,42 +1,42 @@
 <script lang="ts">
-import Button from "$lib/components/ui/Button.svelte";
-import {
-  type CourseUnitOption,
-  getClassesForUnit,
-  type SelectedUnit,
-} from "$lib/onboarding/catalog";
+  import Button from "$lib/components/ui/Button.svelte";
+  import {
+    type CourseUnitOption,
+    getClassesForUnit,
+    type SelectedUnit,
+  } from "$lib/onboarding/catalog";
 
-interface Props {
-  courseLabel: string;
-  curricularYear: string;
-  units: SelectedUnit[];
-  recommendedUnits: CourseUnitOption[];
-  totalEcts: number;
-  onOpenAddModal: () => void;
-  onQuickAddUnit: (unit: CourseUnitOption) => void;
-  onQuickAddAllRecommended: () => void;
-  onUpdateUnitClass: (unitId: string, className: string) => void;
-  onRemoveUnit: (unitId: string) => void;
-  onBack: () => void;
-  onContinue: () => void;
-}
+  interface Props {
+    courseLabel: string;
+    curricularYear: string;
+    units: SelectedUnit[];
+    recommendedUnits: CourseUnitOption[];
+    totalEcts: number;
+    onOpenAddModal: () => void;
+    onQuickAddUnit: (unit: CourseUnitOption) => void;
+    onQuickAddAllRecommended: () => void;
+    onUpdateUnitClass: (unitId: string, className: string) => void;
+    onRemoveUnit: (unitId: string) => void;
+    onBack: () => void;
+    onContinue: () => void;
+  }
 
-let {
-  courseLabel,
-  curricularYear,
-  units,
-  recommendedUnits,
-  totalEcts,
-  onOpenAddModal,
-  onQuickAddUnit,
-  onQuickAddAllRecommended,
-  onUpdateUnitClass,
-  onRemoveUnit,
-  onBack,
-  onContinue,
-}: Props = $props();
+  let {
+    courseLabel,
+    curricularYear,
+    units,
+    recommendedUnits,
+    totalEcts,
+    onOpenAddModal,
+    onQuickAddUnit,
+    onQuickAddAllRecommended,
+    onUpdateUnitClass,
+    onRemoveUnit,
+    onBack,
+    onContinue,
+  }: Props = $props();
 
-const getUnitClasses = getClassesForUnit;
+  const getUnitClasses = getClassesForUnit;
 </script>
 
 <section class="card">
@@ -72,9 +72,7 @@ const getUnitClasses = getClassesForUnit;
       </div>
     </div>
 
-    <button type="button" class="add-pill-btn" onclick={onOpenAddModal}>
-      + Adicionar UC
-    </button>
+    <button type="button" class="add-pill-btn" onclick={onOpenAddModal}>+ Adicionar UC</button>
   </div>
 
   {#if units.length > 0}
@@ -136,9 +134,7 @@ const getUnitClasses = getClassesForUnit;
     <div class="suggestions-panel">
       <div class="suggestions-head">
         <div>
-          <h3 class="suggestions-title">
-            Sugeridas para o {curricularYear}.º ano · 1.º semestre
-          </h3>
+          <h3 class="suggestions-title">Sugeridas para o {curricularYear}.º ano · 1.º semestre</h3>
           <p class="suggestions-sub">
             Clica numa UC para adicionar de imediato ou importa todas de uma vez.
           </p>

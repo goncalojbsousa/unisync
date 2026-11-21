@@ -1,27 +1,27 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
+  import type { Snippet } from "svelte";
 
-interface Props {
-  type?: "button" | "submit" | "reset";
-  variant?: "primary" | "secondary" | "ghost" | "danger";
-  size?: "md" | "sm";
-  disabled?: boolean;
-  loading?: boolean;
-  fullWidth?: boolean;
-  onclick?: () => void;
-  children: Snippet;
-}
+  interface Props {
+    type?: "button" | "submit" | "reset";
+    variant?: "primary" | "secondary" | "ghost" | "danger";
+    size?: "md" | "sm";
+    disabled?: boolean;
+    loading?: boolean;
+    fullWidth?: boolean;
+    onclick?: () => void;
+    children: Snippet;
+  }
 
-let {
-  type = "button",
-  variant = "primary",
-  size = "md",
-  disabled = false,
-  loading = false,
-  fullWidth = false,
-  onclick,
-  children,
-}: Props = $props();
+  let {
+    type = "button",
+    variant = "primary",
+    size = "md",
+    disabled = false,
+    loading = false,
+    fullWidth = false,
+    onclick,
+    children,
+  }: Props = $props();
 </script>
 
 <button

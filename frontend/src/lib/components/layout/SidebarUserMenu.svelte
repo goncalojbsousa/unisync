@@ -1,42 +1,42 @@
 <script lang="ts">
-import { goto } from "$app/navigation";
-import { logoutSession } from "$lib/auth/service";
-import { getUserInitials } from "$lib/onboarding/catalog";
+  import { goto } from "$app/navigation";
+  import { logoutSession } from "$lib/auth/service";
+  import { getUserInitials } from "$lib/onboarding/catalog";
 
-interface Props {
-  userName: string;
-  userRoleLabel: string;
-  profileHref: string;
-}
-
-let { userName, userRoleLabel, profileHref }: Props = $props();
-
-let isOpen = $state(false);
-let isLoggingOut = $state(false);
-let anchorEl = $state<HTMLDivElement | null>(null);
-
-const userInitials = $derived(getUserInitials(userName));
-
-async function handleLogout() {
-  isLoggingOut = true;
-  await logoutSession();
-  isLoggingOut = false;
-  isOpen = false;
-  await goto("/login", { replaceState: true });
-}
-
-function handleWindowClick(event: MouseEvent) {
-  if (!isOpen || !anchorEl) return;
-  if (!anchorEl.contains(event.target as Node)) {
-    isOpen = false;
+  interface Props {
+    userName: string;
+    userRoleLabel: string;
+    profileHref: string;
   }
-}
 
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (isOpen && event.key === "Escape") {
+  let { userName, userRoleLabel, profileHref }: Props = $props();
+
+  let isOpen = $state(false);
+  let isLoggingOut = $state(false);
+  let anchorEl = $state<HTMLDivElement | null>(null);
+
+  const userInitials = $derived(getUserInitials(userName));
+
+  async function handleLogout() {
+    isLoggingOut = true;
+    await logoutSession();
+    isLoggingOut = false;
     isOpen = false;
+    await goto("/login", { replaceState: true });
   }
-}
+
+  function handleWindowClick(event: MouseEvent) {
+    if (!isOpen || !anchorEl) return;
+    if (!anchorEl.contains(event.target as Node)) {
+      isOpen = false;
+    }
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (isOpen && event.key === "Escape") {
+      isOpen = false;
+    }
+  }
 </script>
 
 <svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { SEMESTER_PREVIEW_WEEKS } from "$lib/auth/constants";
+  import { SEMESTER_PREVIEW_WEEKS } from "$lib/auth/constants";
 </script>
 
 <div class="preview-card" aria-label="Exemplo de distribuição de avaliações ao longo de 15 semanas">

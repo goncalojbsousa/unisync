@@ -1,102 +1,102 @@
 <script lang="ts">
-import { CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
-import AddUnitSelectedPane, {
-  type DraftSelectionItem,
-} from "$lib/components/onboarding/AddUnitSelectedPane.svelte";
-import SplitModal from "$lib/components/ui/SplitModal.svelte";
-import {
-  type CourseUnitOption,
-  getCourseLabel,
-  getUnitsByCourse,
-  type SelectedUnit,
-  toSelectedUnit,
-} from "$lib/onboarding/catalog";
+  import { CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
+  import AddUnitSelectedPane, {
+    type DraftSelectionItem,
+  } from "$lib/components/onboarding/AddUnitSelectedPane.svelte";
+  import SplitModal from "$lib/components/ui/SplitModal.svelte";
+  import {
+    type CourseUnitOption,
+    getCourseLabel,
+    getUnitsByCourse,
+    type SelectedUnit,
+    toSelectedUnit,
+  } from "$lib/onboarding/catalog";
 
-interface Props {
-  open: boolean;
-  courseId: string;
-  studentYear: number;
-  existingUnitIds: string[];
-  onClose: () => void;
-  onAdd: (units: SelectedUnit[]) => void;
-}
-
-let { open, courseId, studentYear, existingUnitIds, onClose, onAdd }: Props = $props();
-
-let query = $state("");
-let yearFilter = $state("all");
-let selectedMap = $state<Record<string, DraftSelectionItem>>({});
-
-const yearFilters = [{ value: "all", label: "Todos" }, ...CURRICULAR_YEAR_OPTIONS] as const;
-
-const availableUnits = $derived(
-  getUnitsByCourse(courseId).filter((unit) => !existingUnitIds.includes(unit.id))
-);
-
-const filteredUnits = $derived(
-  availableUnits.filter((unit) => {
-    if (yearFilter !== "all" && String(unit.curricularYear) !== yearFilter) return false;
-
-    const term = query.trim().toLowerCase();
-    if (!term) return true;
-    return unit.name.toLowerCase().includes(term) || unit.acronym.toLowerCase().includes(term);
-  })
-);
-
-const selectedItems = $derived(Object.values(selectedMap));
-const canHaveRetakes = $derived(studentYear > 1);
-const modalSubtitle = $derived(
-  `${getCourseLabel(courseId)} · ${studentYear}.º ano · 2025/26 · Podes selecionar várias de uma vez`
-);
-
-function toggleUnit(unit: CourseUnitOption) {
-  if (selectedMap[unit.id]) {
-    const { [unit.id]: _, ...rest } = selectedMap;
-    selectedMap = rest;
-    return;
+  interface Props {
+    open: boolean;
+    courseId: string;
+    studentYear: number;
+    existingUnitIds: string[];
+    onClose: () => void;
+    onAdd: (units: SelectedUnit[]) => void;
   }
 
-  selectedMap = {
-    ...selectedMap,
-    [unit.id]: {
-      unit,
-      className: unit.classes[0] ?? "Turma A",
-      isRetake: canHaveRetakes && unit.curricularYear < studentYear,
-    },
-  };
-}
+  let { open, courseId, studentYear, existingUnitIds, onClose, onAdd }: Props = $props();
 
-function updateClass(unitId: string, className: string) {
-  const current = selectedMap[unitId];
-  if (!current) return;
-  selectedMap = { ...selectedMap, [unitId]: { ...current, className } };
-}
+  let query = $state("");
+  let yearFilter = $state("all");
+  let selectedMap = $state<Record<string, DraftSelectionItem>>({});
 
-function toggleRetake(unitId: string, isRetake: boolean) {
-  const current = selectedMap[unitId];
-  if (!current) return;
-  selectedMap = { ...selectedMap, [unitId]: { ...current, isRetake } };
-}
+  const yearFilters = [{ value: "all", label: "Todos" }, ...CURRICULAR_YEAR_OPTIONS] as const;
 
-function resetAndClose() {
-  query = "";
-  yearFilter = "all";
-  selectedMap = {};
-  onClose();
-}
-
-function handleConfirm() {
-  if (selectedItems.length === 0) return;
-
-  onAdd(
-    selectedItems.map(({ unit, className, isRetake }) => ({
-      ...toSelectedUnit(unit, studentYear, className),
-      isRetake: canHaveRetakes ? isRetake : false,
-    }))
+  const availableUnits = $derived(
+    getUnitsByCourse(courseId).filter((unit) => !existingUnitIds.includes(unit.id))
   );
 
-  resetAndClose();
-}
+  const filteredUnits = $derived(
+    availableUnits.filter((unit) => {
+      if (yearFilter !== "all" && String(unit.curricularYear) !== yearFilter) return false;
+
+      const term = query.trim().toLowerCase();
+      if (!term) return true;
+      return unit.name.toLowerCase().includes(term) || unit.acronym.toLowerCase().includes(term);
+    })
+  );
+
+  const selectedItems = $derived(Object.values(selectedMap));
+  const canHaveRetakes = $derived(studentYear > 1);
+  const modalSubtitle = $derived(
+    `${getCourseLabel(courseId)} · ${studentYear}.º ano · 2025/26 · Podes selecionar várias de uma vez`
+  );
+
+  function toggleUnit(unit: CourseUnitOption) {
+    if (selectedMap[unit.id]) {
+      const { [unit.id]: _, ...rest } = selectedMap;
+      selectedMap = rest;
+      return;
+    }
+
+    selectedMap = {
+      ...selectedMap,
+      [unit.id]: {
+        unit,
+        className: unit.classes[0] ?? "Turma A",
+        isRetake: canHaveRetakes && unit.curricularYear < studentYear,
+      },
+    };
+  }
+
+  function updateClass(unitId: string, className: string) {
+    const current = selectedMap[unitId];
+    if (!current) return;
+    selectedMap = { ...selectedMap, [unitId]: { ...current, className } };
+  }
+
+  function toggleRetake(unitId: string, isRetake: boolean) {
+    const current = selectedMap[unitId];
+    if (!current) return;
+    selectedMap = { ...selectedMap, [unitId]: { ...current, isRetake } };
+  }
+
+  function resetAndClose() {
+    query = "";
+    yearFilter = "all";
+    selectedMap = {};
+    onClose();
+  }
+
+  function handleConfirm() {
+    if (selectedItems.length === 0) return;
+
+    onAdd(
+      selectedItems.map(({ unit, className, isRetake }) => ({
+        ...toSelectedUnit(unit, studentYear, className),
+        isRetake: canHaveRetakes ? isRetake : false,
+      }))
+    );
+
+    resetAndClose();
+  }
 </script>
 
 <SplitModal
@@ -124,7 +124,7 @@ function handleConfirm() {
         class="search-input"
         placeholder="Pesquisar por nome ou sigla (ex.: SIR, Redes...)"
         bind:value={query}
-      />
+      >
       {#if query}
         <button
           type="button"

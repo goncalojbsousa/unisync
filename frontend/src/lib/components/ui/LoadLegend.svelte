@@ -1,11 +1,11 @@
 <script lang="ts">
-interface Props {
-  footnote?: string;
-}
+  interface Props {
+    footnote?: string;
+  }
 
-let {
-  footnote = "N.º de avaliações por semana, independentemente do peso ou da confirmação.",
-}: Props = $props();
+  let {
+    footnote = "N.º de avaliações por semana, independentemente do peso ou da confirmação.",
+  }: Props = $props();
 </script>
 
 <div class="legend-row">

@@ -1,37 +1,37 @@
 <script lang="ts">
-import Button from "$lib/components/ui/Button.svelte";
-import Checkbox from "$lib/components/ui/Checkbox.svelte";
-import type { CourseUnitOption } from "$lib/onboarding/catalog";
+  import Button from "$lib/components/ui/Button.svelte";
+  import Checkbox from "$lib/components/ui/Checkbox.svelte";
+  import type { CourseUnitOption } from "$lib/onboarding/catalog";
 
-export interface DraftSelectionItem {
-  unit: CourseUnitOption;
-  className: string;
-  isRetake: boolean;
-}
+  export interface DraftSelectionItem {
+    unit: CourseUnitOption;
+    className: string;
+    isRetake: boolean;
+  }
 
-interface Props {
-  selectedItems: DraftSelectionItem[];
-  canHaveRetakes: boolean;
-  onRemove: (unit: CourseUnitOption) => void;
-  onUpdateClass: (unitId: string, className: string) => void;
-  onToggleRetake: (unitId: string, isRetake: boolean) => void;
-  onClearAll: () => void;
-  onCancel: () => void;
-  onConfirm: () => void;
-}
+  interface Props {
+    selectedItems: DraftSelectionItem[];
+    canHaveRetakes: boolean;
+    onRemove: (unit: CourseUnitOption) => void;
+    onUpdateClass: (unitId: string, className: string) => void;
+    onToggleRetake: (unitId: string, isRetake: boolean) => void;
+    onClearAll: () => void;
+    onCancel: () => void;
+    onConfirm: () => void;
+  }
 
-let {
-  selectedItems,
-  canHaveRetakes,
-  onRemove,
-  onUpdateClass,
-  onToggleRetake,
-  onClearAll,
-  onCancel,
-  onConfirm,
-}: Props = $props();
+  let {
+    selectedItems,
+    canHaveRetakes,
+    onRemove,
+    onUpdateClass,
+    onToggleRetake,
+    onClearAll,
+    onCancel,
+    onConfirm,
+  }: Props = $props();
 
-const selectedCount = $derived(selectedItems.length);
+  const selectedCount = $derived(selectedItems.length);
 </script>
 
 <div class="selected-top">
@@ -91,10 +91,7 @@ const selectedCount = $derived(selectedItems.length);
             <Checkbox
               id="uc-retake-{item.unit.id}"
               label="Cadeira em atraso"
-              bind:checked={
-                () => item.isRetake,
-                (value) => onToggleRetake(item.unit.id, value)
-              }
+              bind:checked={() => item.isRetake, (value) => onToggleRetake(item.unit.id, value)}
             />
           </div>
         {/if}

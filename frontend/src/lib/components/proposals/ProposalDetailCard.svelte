@@ -1,27 +1,27 @@
 <script lang="ts">
-import {
-  formatShortProposalDate,
-  getProposalStatusLabel,
-  getShortAssessmentTypeLabel,
-  type ProposalItem,
-} from "$lib/proposals/data";
+  import {
+    formatShortProposalDate,
+    getProposalStatusLabel,
+    getShortAssessmentTypeLabel,
+    type ProposalItem,
+  } from "$lib/proposals/data";
 
-interface Props {
-  proposal: ProposalItem;
-}
+  interface Props {
+    proposal: ProposalItem;
+  }
 
-let { proposal }: Props = $props();
+  let { proposal }: Props = $props();
 
-const statusLabel = $derived(getProposalStatusLabel(proposal.status));
-const currentDateText = $derived(
-  formatShortProposalDate(proposal.currentDate, proposal.currentTime)
-);
-const proposedDateText = $derived(
-  formatShortProposalDate(proposal.proposedDate, proposal.proposedTime)
-);
-const assessmentTag = $derived(
-  `${proposal.unitAcronym} · ${proposal.classScope} · ${getShortAssessmentTypeLabel(proposal.assessmentType)}`
-);
+  const statusLabel = $derived(getProposalStatusLabel(proposal.status));
+  const currentDateText = $derived(
+    formatShortProposalDate(proposal.currentDate, proposal.currentTime)
+  );
+  const proposedDateText = $derived(
+    formatShortProposalDate(proposal.proposedDate, proposal.proposedTime)
+  );
+  const assessmentTag = $derived(
+    `${proposal.unitAcronym} · ${proposal.classScope} · ${getShortAssessmentTypeLabel(proposal.assessmentType)}`
+  );
 </script>
 
 <section class="proposal-card" aria-label="Detalhes da proposta">

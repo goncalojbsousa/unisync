@@ -1,124 +1,125 @@
 <script lang="ts">
-import { onMount } from "svelte";
-import TimelineCell from "$lib/components/dashboard/TimelineCell.svelte";
-import TimelineToolbar from "$lib/components/dashboard/TimelineToolbar.svelte";
-import { type DashboardAssessment, getLoadLevel } from "$lib/dashboard/data";
-import {
-  getEffectiveAssessmentWeek,
-  isProposalTargetAssessment,
-  SEMESTER_WEEK_RANGES,
-  type TimelineTrack,
-} from "$lib/dashboard/timeline";
-import type { ProposalItem } from "$lib/proposals/data";
+  import { onMount } from "svelte";
+  import TimelineCell from "$lib/components/dashboard/TimelineCell.svelte";
+  import TimelineToolbar from "$lib/components/dashboard/TimelineToolbar.svelte";
+  import { type DashboardAssessment, getLoadLevel } from "$lib/dashboard/data";
+  import {
+    getEffectiveAssessmentWeek,
+    isProposalTargetAssessment,
+    SEMESTER_WEEK_RANGES,
+    type TimelineTrack,
+  } from "$lib/dashboard/timeline";
+  import type { ProposalItem } from "$lib/proposals/data";
 
-interface Props {
-  tracks: TimelineTrack[];
-  assessments: DashboardAssessment[];
-  selectedWeek: number;
-  activeProposal: ProposalItem | null;
-  simulateProposal: boolean;
-  onSelectWeek: (week: number) => void;
-  onSelectAssessment: (assessment: DashboardAssessment) => void;
-  onQuickAdd?: (context: { unitId: string; week: number; date: string }) => void;
-}
+  interface Props {
+    tracks: TimelineTrack[];
+    assessments: DashboardAssessment[];
+    selectedWeek: number;
+    activeProposal: ProposalItem | null;
+    simulateProposal: boolean;
+    onSelectWeek: (week: number) => void;
+    onSelectAssessment: (assessment: DashboardAssessment) => void;
+    onQuickAdd?: (context: { unitId: string; week: number; date: string }) => void;
+  }
 
-let {
-  tracks,
-  assessments,
-  selectedWeek,
-  activeProposal,
-  simulateProposal,
-  onSelectWeek,
-  onSelectAssessment,
-  onQuickAdd,
-}: Props = $props();
+  let {
+    tracks,
+    assessments,
+    selectedWeek,
+    activeProposal,
+    simulateProposal,
+    onSelectWeek,
+    onSelectAssessment,
+    onQuickAdd,
+  }: Props = $props();
 
-let scope = $state<"mine" | "class">("mine");
-let typeFilter = $state<string>("all");
-let ucFilter = $state<"all" | "week" | "arrears">("all");
-let viewportEl = $state<HTMLDivElement | null>(null);
+  let scope = $state<"mine" | "class">("mine");
+  let typeFilter = $state<string>("all");
+  let ucFilter = $state<"all" | "week" | "arrears">("all");
+  let viewportEl = $state<HTMLDivElement | null>(null);
 
-const visibleTracks = $derived.by(() => {
-  let list = scope === "class" ? tracks.filter((t) => !t.isRetake) : tracks;
-  if (ucFilter === "arrears") {
-    list = list.filter((t) => t.isRetake);
-  } else if (ucFilter === "week") {
-    const activeAcronyms = new Set(
-      assessments
-        .filter(
-          (item) =>
-            getEffectiveAssessmentWeek(item, activeProposal, simulateProposal) === selectedWeek
-        )
-        .map((item) => item.unitAcronym.toUpperCase())
+  const visibleTracks = $derived.by(() => {
+    let list = scope === "class" ? tracks.filter((t) => !t.isRetake) : tracks;
+    if (ucFilter === "arrears") {
+      list = list.filter((t) => t.isRetake);
+    } else if (ucFilter === "week") {
+      const activeAcronyms = new Set(
+        assessments
+          .filter(
+            (item) =>
+              getEffectiveAssessmentWeek(item, activeProposal, simulateProposal) === selectedWeek
+          )
+          .map((item) => item.unitAcronym.toUpperCase())
+      );
+      list = list.filter((t) => activeAcronyms.has(t.acronym.toUpperCase()));
+    }
+    return list;
+  });
+
+  const visibleAcronymSet = $derived(
+    new Set(visibleTracks.map((track) => track.acronym.toUpperCase()))
+  );
+
+  const filteredAssessments = $derived(
+    assessments.filter((item) => {
+      if (!visibleAcronymSet.has(item.unitAcronym.toUpperCase())) return false;
+      if (typeFilter !== "all" && item.type !== typeFilter) return false;
+      return true;
+    })
+  );
+
+  const isDense = $derived(visibleTracks.length >= 6);
+
+  const weekCounts = $derived.by(() => {
+    const counts = new Map<number, number>();
+    for (const item of filteredAssessments) {
+      const effectiveWeek = getEffectiveAssessmentWeek(item, activeProposal, simulateProposal);
+      counts.set(effectiveWeek, (counts.get(effectiveWeek) ?? 0) + 1);
+    }
+    return counts;
+  });
+
+  const proposalSubject = $derived(
+    activeProposal
+      ? (filteredAssessments.find((item) => isProposalTargetAssessment(item, activeProposal)) ??
+          null)
+      : null
+  );
+
+  function getCellItems(trackAcronym: string, weekNum: number): DashboardAssessment[] {
+    const key = trackAcronym.toUpperCase();
+    return filteredAssessments.filter(
+      (item) => item.unitAcronym.toUpperCase() === key && item.week === weekNum
     );
-    list = list.filter((t) => activeAcronyms.has(t.acronym.toUpperCase()));
   }
-  return list;
-});
 
-const visibleAcronymSet = $derived(
-  new Set(visibleTracks.map((track) => track.acronym.toUpperCase()))
-);
-
-const filteredAssessments = $derived(
-  assessments.filter((item) => {
-    if (!visibleAcronymSet.has(item.unitAcronym.toUpperCase())) return false;
-    if (typeFilter !== "all" && item.type !== typeFilter) return false;
-    return true;
-  })
-);
-
-const isDense = $derived(visibleTracks.length >= 6);
-
-const weekCounts = $derived.by(() => {
-  const counts = new Map<number, number>();
-  for (const item of filteredAssessments) {
-    const effectiveWeek = getEffectiveAssessmentWeek(item, activeProposal, simulateProposal);
-    counts.set(effectiveWeek, (counts.get(effectiveWeek) ?? 0) + 1);
+  function isProposalOriginCell(trackAcronym: string, weekNum: number): boolean {
+    if (!simulateProposal || !activeProposal || !proposalSubject) return false;
+    return (
+      trackAcronym.toUpperCase() === activeProposal.unitAcronym.toUpperCase() &&
+      weekNum === activeProposal.currentWeek &&
+      activeProposal.currentWeek !== activeProposal.proposedWeek
+    );
   }
-  return counts;
-});
 
-const proposalSubject = $derived(
-  activeProposal
-    ? (filteredAssessments.find((item) => isProposalTargetAssessment(item, activeProposal)) ?? null)
-    : null
-);
+  function isProposedArrivalCell(trackAcronym: string, weekNum: number): boolean {
+    if (!simulateProposal || !activeProposal || !proposalSubject) return false;
+    return (
+      trackAcronym.toUpperCase() === activeProposal.unitAcronym.toUpperCase() &&
+      weekNum === activeProposal.proposedWeek
+    );
+  }
 
-function getCellItems(trackAcronym: string, weekNum: number): DashboardAssessment[] {
-  const key = trackAcronym.toUpperCase();
-  return filteredAssessments.filter(
-    (item) => item.unitAcronym.toUpperCase() === key && item.week === weekNum
-  );
-}
+  function scrollToWeek(weekNum: number) {
+    if (!viewportEl) return;
+    const colWidth = 138;
+    const target = Math.max(0, (weekNum - 3) * colWidth);
+    viewportEl.scrollTo({ left: target, behavior: "smooth" });
+  }
 
-function isProposalOriginCell(trackAcronym: string, weekNum: number): boolean {
-  if (!simulateProposal || !activeProposal || !proposalSubject) return false;
-  return (
-    trackAcronym.toUpperCase() === activeProposal.unitAcronym.toUpperCase() &&
-    weekNum === activeProposal.currentWeek &&
-    activeProposal.currentWeek !== activeProposal.proposedWeek
-  );
-}
-
-function isProposedArrivalCell(trackAcronym: string, weekNum: number): boolean {
-  if (!simulateProposal || !activeProposal || !proposalSubject) return false;
-  return (
-    trackAcronym.toUpperCase() === activeProposal.unitAcronym.toUpperCase() &&
-    weekNum === activeProposal.proposedWeek
-  );
-}
-
-function scrollToWeek(weekNum: number) {
-  if (!viewportEl) return;
-  const colWidth = 138;
-  const target = Math.max(0, (weekNum - 3) * colWidth);
-  viewportEl.scrollTo({ left: target, behavior: "smooth" });
-}
-
-onMount(() => {
-  scrollToWeek(selectedWeek);
-});
+  onMount(() => {
+    scrollToWeek(selectedWeek);
+  });
 </script>
 
 <section

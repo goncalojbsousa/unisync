@@ -1,10 +1,10 @@
 <script lang="ts">
-interface Props {
-  subtitle?: string;
-  theme?: "light" | "dark";
-}
+  interface Props {
+    subtitle?: string;
+    theme?: "light" | "dark";
+  }
 
-let { subtitle, theme = "light" }: Props = $props();
+  let { subtitle, theme = "light" }: Props = $props();
 </script>
 
 <div class="brand">
@@ -12,7 +12,7 @@ let { subtitle, theme = "light" }: Props = $props();
     class="logo"
     src={theme === "dark" ? "/logo-unisync-dark.png" : "/logo-unisync.png"}
     alt="UniSync"
-  />
+  >
 
   {#if subtitle}
     <p class="subtitle">{subtitle}</p>

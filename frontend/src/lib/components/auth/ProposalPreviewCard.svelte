@@ -1,25 +1,34 @@
 <script lang="ts">
-const studentAvatars = [
-  { bg: "var(--color-load-low-bg)", fg: "var(--color-load-low-text)" },
-  { bg: "var(--color-load-medium-bg)", fg: "var(--color-load-medium-text)" },
-  { bg: "var(--color-load-high-bg)", fg: "var(--color-load-high-text)" },
-] as const;
+  const studentAvatars = [
+    { bg: "var(--color-load-low-bg)", fg: "var(--color-load-low-text)" },
+    { bg: "var(--color-load-medium-bg)", fg: "var(--color-load-medium-text)" },
+    { bg: "var(--color-load-high-bg)", fg: "var(--color-load-high-text)" },
+  ] as const;
 
-const weekComparison = [
-  { week: "Semana 9", status: "Sobrecarregada", testsLabel: "4 testes", filled: 4, tone: "high" },
-  { week: "Semana 11", status: "Equilibrada", testsLabel: "1 teste", filled: 1, tone: "balanced" },
-] as const;
+  const weekComparison = [
+    { week: "Semana 9", status: "Sobrecarregada", testsLabel: "4 testes", filled: 4, tone: "high" },
+    {
+      week: "Semana 11",
+      status: "Equilibrada",
+      testsLabel: "1 teste",
+      filled: 1,
+      tone: "balanced",
+    },
+  ] as const;
 
-const votes = [
-  { label: "A favor", count: 28, percent: 74, tone: "favor" },
-  { label: "Contra", count: 6, percent: 16, tone: "against" },
-  { label: "Abstenção", count: 4, percent: 10, tone: "abstain" },
-] as const;
+  const votes = [
+    { label: "A favor", count: 28, percent: 74, tone: "favor" },
+    { label: "Contra", count: 6, percent: 16, tone: "against" },
+    { label: "Abstenção", count: 4, percent: 10, tone: "abstain" },
+  ] as const;
 
-const barSlots = [0, 1, 2, 3] as const;
+  const barSlots = [0, 1, 2, 3] as const;
 </script>
 
-<div class="preview-card" aria-label="Exemplo de proposta de alteração de avaliação em votação ao vivo">
+<div
+  class="preview-card"
+  aria-label="Exemplo de proposta de alteração de avaliação em votação ao vivo"
+>
   <div class="preview-header">
     <span class="live-badge">
       <span class="live-dot" aria-hidden="true"></span>
@@ -33,9 +42,19 @@ const barSlots = [0, 1, 2, 3] as const;
       <div class="avatar-stack">
         {#each studentAvatars as student, index (index)}
           <svg class="avatar avatar-student" viewBox="0 0 40 40" fill="none">
-            <circle cx="20" cy="20" r="19" fill={student.bg} stroke="var(--color-hero-card)" stroke-width="2" />
+            <circle
+              cx="20"
+              cy="20"
+              r="19"
+              fill={student.bg}
+              stroke="var(--color-hero-card)"
+              stroke-width="2"
+            />
             <circle cx="20" cy="15.5" r="5.5" fill={student.fg} />
-            <path d="M10.5 31.5C11.8 25.8 15.5 23 20 23C24.5 23 28.2 25.8 29.5 31.5" fill={student.fg} />
+            <path
+              d="M10.5 31.5C11.8 25.8 15.5 23 20 23C24.5 23 28.2 25.8 29.5 31.5"
+              fill={student.fg}
+            />
           </svg>
         {/each}
       </div>
@@ -61,7 +80,14 @@ const barSlots = [0, 1, 2, 3] as const;
 
     <div class="group-block align-end">
       <svg class="avatar avatar-teacher" viewBox="0 0 44 44" fill="none">
-        <circle cx="22" cy="22" r="20.5" fill="var(--color-hero-bg)" stroke="var(--color-primary)" stroke-width="2" />
+        <circle
+          cx="22"
+          cy="22"
+          r="20.5"
+          fill="var(--color-hero-bg)"
+          stroke="var(--color-primary)"
+          stroke-width="2"
+        />
         <path d="M22 9L32 13.5L22 18L12 13.5L22 9Z" fill="var(--color-primary)" />
         <path
           d="M15.5 15.8V19.5C15.5 21.4 18.4 22.8 22 22.8C25.6 22.8 28.5 21.4 28.5 19.5V15.8"
@@ -69,7 +95,10 @@ const barSlots = [0, 1, 2, 3] as const;
           stroke-width="1.6"
           stroke-linecap="round"
         />
-        <path d="M12.5 34.5C13.9 28.8 17.5 26 22 26C26.5 26 30.1 28.8 31.5 34.5" fill="var(--color-hero-text)" />
+        <path
+          d="M12.5 34.5C13.9 28.8 17.5 26 22 26C26.5 26 30.1 28.8 31.5 34.5"
+          fill="var(--color-hero-text)"
+        />
       </svg>
       <span class="group-caption">Docente · Validação</span>
     </div>

@@ -1,41 +1,41 @@
 <script lang="ts">
-import {
-  getProposalMinQuorumVotes,
-  getProposalTotalVotes,
-  getVoteChoiceLabel,
-  type ProposalItem,
-  type ProposalVoteChoice,
-} from "$lib/proposals/data";
+  import {
+    getProposalMinQuorumVotes,
+    getProposalTotalVotes,
+    getVoteChoiceLabel,
+    type ProposalItem,
+    type ProposalVoteChoice,
+  } from "$lib/proposals/data";
 
-interface Props {
-  proposal: ProposalItem;
-  onVote: (choice: ProposalVoteChoice) => void;
-}
+  interface Props {
+    proposal: ProposalItem;
+    onVote: (choice: ProposalVoteChoice) => void;
+  }
 
-let { proposal, onVote }: Props = $props();
+  let { proposal, onVote }: Props = $props();
 
-const totalVotes = $derived(getProposalTotalVotes(proposal));
-const minQuorumVotes = $derived(getProposalMinQuorumVotes(proposal));
-const quorumReached = $derived(totalVotes >= minQuorumVotes);
-const participationPercent = $derived(
-  proposal.eligibleVotersCount > 0
-    ? Math.round((totalVotes / proposal.eligibleVotersCount) * 100)
-    : 0
-);
-const forPercent = $derived(
-  totalVotes > 0 ? Math.round((proposal.votesFor / totalVotes) * 100) : 0
-);
-const forBarWidth = $derived(totalVotes > 0 ? (proposal.votesFor / totalVotes) * 100 : 0);
-const otherBarWidth = $derived(
-  totalVotes > 0 ? ((proposal.votesAgainst + proposal.votesAbstain) / totalVotes) * 100 : 0
-);
-const isOpen = $derived(proposal.status === "open");
+  const totalVotes = $derived(getProposalTotalVotes(proposal));
+  const minQuorumVotes = $derived(getProposalMinQuorumVotes(proposal));
+  const quorumReached = $derived(totalVotes >= minQuorumVotes);
+  const participationPercent = $derived(
+    proposal.eligibleVotersCount > 0
+      ? Math.round((totalVotes / proposal.eligibleVotersCount) * 100)
+      : 0
+  );
+  const forPercent = $derived(
+    totalVotes > 0 ? Math.round((proposal.votesFor / totalVotes) * 100) : 0
+  );
+  const forBarWidth = $derived(totalVotes > 0 ? (proposal.votesFor / totalVotes) * 100 : 0);
+  const otherBarWidth = $derived(
+    totalVotes > 0 ? ((proposal.votesAgainst + proposal.votesAbstain) / totalVotes) * 100 : 0
+  );
+  const isOpen = $derived(proposal.status === "open");
 
-const voteOptions: { choice: ProposalVoteChoice; label: string }[] = [
-  { choice: "for", label: "A favor" },
-  { choice: "against", label: "Contra" },
-  { choice: "abstain", label: "Abstenção" },
-];
+  const voteOptions: { choice: ProposalVoteChoice; label: string }[] = [
+    { choice: "for", label: "A favor" },
+    { choice: "against", label: "Contra" },
+    { choice: "abstain", label: "Abstenção" },
+  ];
 </script>
 
 <section class="voting-card" aria-label="Votação da turma">
@@ -69,9 +69,7 @@ const voteOptions: { choice: ProposalVoteChoice; label: string }[] = [
   </p>
 
   <div class="vote-section">
-    <p class="your-vote">
-      O teu voto: <strong>{getVoteChoiceLabel(proposal.userVote)}</strong>
-    </p>
+    <p class="your-vote">O teu voto: <strong>{getVoteChoiceLabel(proposal.userVote)}</strong></p>
 
     <div class="vote-actions" role="group" aria-label="Escolher voto">
       {#each voteOptions as option (option.choice)}

@@ -1,37 +1,37 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
+  import type { Snippet } from "svelte";
 
-interface Props {
-  open: boolean;
-  titleId: string;
-  title: string;
-  subtitle: string;
-  previewLabel: string;
-  onClose: () => void;
-  onSubmit?: (event: SubmitEvent) => void;
-  icon?: Snippet;
-  details: Snippet;
-  preview: Snippet;
-}
-
-let {
-  open,
-  titleId,
-  title,
-  subtitle,
-  previewLabel,
-  onClose,
-  onSubmit,
-  icon,
-  details,
-  preview,
-}: Props = $props();
-
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (open && event.key === "Escape") {
-    onClose();
+  interface Props {
+    open: boolean;
+    titleId: string;
+    title: string;
+    subtitle: string;
+    previewLabel: string;
+    onClose: () => void;
+    onSubmit?: (event: SubmitEvent) => void;
+    icon?: Snippet;
+    details: Snippet;
+    preview: Snippet;
   }
-}
+
+  let {
+    open,
+    titleId,
+    title,
+    subtitle,
+    previewLabel,
+    onClose,
+    onSubmit,
+    icon,
+    details,
+    preview,
+  }: Props = $props();
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (open && event.key === "Escape") {
+      onClose();
+    }
+  }
 </script>
 
 <svelte:window onkeydown={handleWindowKeydown} />
@@ -51,9 +51,7 @@ function handleWindowKeydown(event: KeyboardEvent) {
       <header class="modal-header">
         <div class="header-left">
           {#if icon}
-            <span class="header-icon" aria-hidden="true">
-              {@render icon()}
-            </span>
+            <span class="header-icon" aria-hidden="true"> {@render icon()} </span>
           {/if}
           <div>
             <h2 id={titleId} class="modal-title">{title}</h2>

@@ -1,177 +1,177 @@
 <script lang="ts">
-import type { PreviewWeek } from "$lib/auth/constants";
-import Button from "$lib/components/ui/Button.svelte";
-import SelectInput from "$lib/components/ui/SelectInput.svelte";
-import SplitModal from "$lib/components/ui/SplitModal.svelte";
-import { validateAndBuildAssessment } from "$lib/dashboard/assessment-form";
-import {
-  ASSESSMENT_TYPES,
-  type AssessmentSourceKind,
-  type AssessmentType,
-  type DashboardAssessment,
-  formatAssessmentDateParts,
-  getLoadLevel,
-  getLoadLevelLabel,
-  getSemesterWeekFromDate,
-} from "$lib/dashboard/data";
-import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
-import { getUnitsByCourse, type SelectedUnit, toSelectedUnit } from "$lib/onboarding/catalog";
+  import type { PreviewWeek } from "$lib/auth/constants";
+  import Button from "$lib/components/ui/Button.svelte";
+  import SelectInput from "$lib/components/ui/SelectInput.svelte";
+  import SplitModal from "$lib/components/ui/SplitModal.svelte";
+  import { validateAndBuildAssessment } from "$lib/dashboard/assessment-form";
+  import {
+    ASSESSMENT_TYPES,
+    type AssessmentSourceKind,
+    type AssessmentType,
+    type DashboardAssessment,
+    formatAssessmentDateParts,
+    getLoadLevel,
+    getLoadLevelLabel,
+    getSemesterWeekFromDate,
+  } from "$lib/dashboard/data";
+  import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
+  import { getUnitsByCourse, type SelectedUnit, toSelectedUnit } from "$lib/onboarding/catalog";
 
-interface Props {
-  open: boolean;
-  courseId: string;
-  units: SelectedUnit[];
-  personalWeeks: PreviewWeek[];
-  initialUnitId?: string | null;
-  initialDate?: string | null;
-  onClose: () => void;
-  onAdd: (assessment: DashboardAssessment) => void;
-}
-
-let {
-  open,
-  courseId,
-  units,
-  personalWeeks,
-  initialUnitId = null,
-  initialDate = null,
-  onClose,
-  onAdd,
-}: Props = $props();
-
-const availableUnits = $derived(
-  units.length > 0 ? units : getUnitsByCourse(courseId).map((u) => toSelectedUnit(u, 1))
-);
-
-const hasMultipleYears = $derived(
-  new Set(availableUnits.map((unit) => unit.curricularYear)).size > 1
-);
-
-const unitOptions = $derived(
-  availableUnits.map((unit) => ({
-    value: unit.unitId,
-    label: `${unit.name} (${unit.acronym})`,
-    group: hasMultipleYears ? `${unit.curricularYear}.º ano` : undefined,
-  }))
-);
-
-const classScopeChoices = [
-  { value: "Todas as turmas", short: "Todas" },
-  { value: "Turma A", short: "A" },
-  { value: "Turma B", short: "B" },
-  { value: "Turma C", short: "C" },
-] as const;
-
-const typeOptions = ASSESSMENT_TYPES.map((type) => ({ value: type, label: type }));
-
-let unitId = $state("");
-let classScope = $state("Todas as turmas");
-let type = $state<AssessmentType>("Entrega de projeto");
-let date = $state("2025-11-28");
-let time = $state("23:59");
-let weight = $state("30");
-let sourceKind = $state<AssessmentSourceKind>("moodle");
-let sourceValue = $state("");
-let photoFileName = $state("");
-let errorMessage = $state<string | null>(null);
-
-$effect(() => {
-  if (!open) return;
-
-  if (initialUnitId && availableUnits.some((u) => u.unitId === initialUnitId)) {
-    unitId = initialUnitId;
-  } else if (!unitId || !availableUnits.some((u) => u.unitId === unitId)) {
-    unitId = availableUnits[0]?.unitId ?? "";
+  interface Props {
+    open: boolean;
+    courseId: string;
+    units: SelectedUnit[];
+    personalWeeks: PreviewWeek[];
+    initialUnitId?: string | null;
+    initialDate?: string | null;
+    onClose: () => void;
+    onAdd: (assessment: DashboardAssessment) => void;
   }
 
-  if (initialDate) {
-    date = initialDate;
-  }
-});
+  let {
+    open,
+    courseId,
+    units,
+    personalWeeks,
+    initialUnitId = null,
+    initialDate = null,
+    onClose,
+    onAdd,
+  }: Props = $props();
 
-const selectedUnit = $derived(
-  availableUnits.find((item) => item.unitId === unitId) ?? availableUnits[0] ?? null
-);
-const datePreview = $derived(formatAssessmentDateParts(date || "2025-11-28"));
-const selectedWeek = $derived(getSemesterWeekFromDate(date));
-const currentWeekCount = $derived(
-  personalWeeks.find((item) => item.week === selectedWeek)?.count ?? 0
-);
-const nextWeekCount = $derived(currentWeekCount + 1);
-const nextWeekLevel = $derived(getLoadLevel(nextWeekCount));
-const nextWeekLabel = $derived(getLoadLevelLabel(nextWeekLevel));
+  const availableUnits = $derived(
+    units.length > 0 ? units : getUnitsByCourse(courseId).map((u) => toSelectedUnit(u, 1))
+  );
 
-const previewMeta = $derived(
-  [
-    datePreview.weekday,
-    time.trim() || null,
-    classScope,
-    weight ? `${weight}%` : null,
-    `Semana ${selectedWeek}`,
-  ]
-    .filter(Boolean)
-    .join(" · ")
-);
+  const hasMultipleYears = $derived(
+    new Set(availableUnits.map((unit) => unit.curricularYear)).size > 1
+  );
 
-function resetForm() {
-  classScope = "Todas as turmas";
-  type = "Entrega de projeto";
-  date = "2025-11-28";
-  time = "23:59";
-  weight = "30";
-  sourceKind = "moodle";
-  sourceValue = "";
-  photoFileName = "";
-  errorMessage = null;
-}
+  const unitOptions = $derived(
+    availableUnits.map((unit) => ({
+      value: unit.unitId,
+      label: `${unit.name} (${unit.acronym})`,
+      group: hasMultipleYears ? `${unit.curricularYear}.º ano` : undefined,
+    }))
+  );
 
-function handleClose() {
-  errorMessage = null;
-  onClose();
-}
+  const classScopeChoices = [
+    { value: "Todas as turmas", short: "Todas" },
+    { value: "Turma A", short: "A" },
+    { value: "Turma B", short: "B" },
+    { value: "Turma C", short: "C" },
+  ] as const;
 
-function handlePhotoChange(event: Event) {
-  const input = event.currentTarget as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) {
-    photoFileName = "";
-    return;
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    errorMessage = "A imagem deve ter no máximo 10 MB.";
-    photoFileName = "";
-    input.value = "";
-    return;
-  }
-  errorMessage = null;
-  photoFileName = file.name;
-}
+  const typeOptions = ASSESSMENT_TYPES.map((type) => ({ value: type, label: type }));
 
-function handleSubmit(event: SubmitEvent) {
-  event.preventDefault();
-  errorMessage = null;
+  let unitId = $state("");
+  let classScope = $state("Todas as turmas");
+  let type = $state<AssessmentType>("Entrega de projeto");
+  let date = $state("2025-11-28");
+  let time = $state("23:59");
+  let weight = $state("30");
+  let sourceKind = $state<AssessmentSourceKind>("moodle");
+  let sourceValue = $state("");
+  let photoFileName = $state("");
+  let errorMessage = $state<string | null>(null);
 
-  const result = validateAndBuildAssessment({
-    selectedUnit,
-    classScope,
-    type,
-    date,
-    time,
-    weight,
-    sourceKind,
-    sourceValue,
-    photoFileName,
+  $effect(() => {
+    if (!open) return;
+
+    if (initialUnitId && availableUnits.some((u) => u.unitId === initialUnitId)) {
+      unitId = initialUnitId;
+    } else if (!unitId || !availableUnits.some((u) => u.unitId === unitId)) {
+      unitId = availableUnits[0]?.unitId ?? "";
+    }
+
+    if (initialDate) {
+      date = initialDate;
+    }
   });
 
-  if (!result.ok) {
-    errorMessage = result.error;
-    return;
+  const selectedUnit = $derived(
+    availableUnits.find((item) => item.unitId === unitId) ?? availableUnits[0] ?? null
+  );
+  const datePreview = $derived(formatAssessmentDateParts(date || "2025-11-28"));
+  const selectedWeek = $derived(getSemesterWeekFromDate(date));
+  const currentWeekCount = $derived(
+    personalWeeks.find((item) => item.week === selectedWeek)?.count ?? 0
+  );
+  const nextWeekCount = $derived(currentWeekCount + 1);
+  const nextWeekLevel = $derived(getLoadLevel(nextWeekCount));
+  const nextWeekLabel = $derived(getLoadLevelLabel(nextWeekLevel));
+
+  const previewMeta = $derived(
+    [
+      datePreview.weekday,
+      time.trim() || null,
+      classScope,
+      weight ? `${weight}%` : null,
+      `Semana ${selectedWeek}`,
+    ]
+      .filter(Boolean)
+      .join(" · ")
+  );
+
+  function resetForm() {
+    classScope = "Todas as turmas";
+    type = "Entrega de projeto";
+    date = "2025-11-28";
+    time = "23:59";
+    weight = "30";
+    sourceKind = "moodle";
+    sourceValue = "";
+    photoFileName = "";
+    errorMessage = null;
   }
 
-  onAdd(result.assessment);
-  resetForm();
-  onClose();
-}
+  function handleClose() {
+    errorMessage = null;
+    onClose();
+  }
+
+  function handlePhotoChange(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+      photoFileName = "";
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      errorMessage = "A imagem deve ter no máximo 10 MB.";
+      photoFileName = "";
+      input.value = "";
+      return;
+    }
+    errorMessage = null;
+    photoFileName = file.name;
+  }
+
+  function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    errorMessage = null;
+
+    const result = validateAndBuildAssessment({
+      selectedUnit,
+      classScope,
+      type,
+      date,
+      time,
+      weight,
+      sourceKind,
+      sourceValue,
+      photoFileName,
+    });
+
+    if (!result.ok) {
+      errorMessage = result.error;
+      return;
+    }
+
+    onAdd(result.assessment);
+    resetForm();
+    onClose();
+  }
 </script>
 
 <SplitModal
@@ -213,214 +213,210 @@ function handleSubmit(event: SubmitEvent) {
   {#snippet details()}
     <span class="pane-kicker">DETALHES DA AVALIAÇÃO</span>
 
-          <SelectInput
-            id="assessment-unit"
-            label="Unidade curricular"
+    <SelectInput
+      id="assessment-unit"
+      label="Unidade curricular"
+      required
+      searchable={unitOptions.length > 6}
+      searchPlaceholder="Pesquisar disciplina ou sigla..."
+      options={unitOptions}
+      bind:value={unitId}
+    />
+
+    <div class="two-cols">
+      <SelectInput
+        id="assessment-type"
+        label="Tipo de avaliação"
+        required
+        options={typeOptions}
+        bind:value={type}
+      />
+
+      <div class="native-field">
+        <span class="field-label"> Turma <span aria-hidden="true">*</span> </span>
+        <div class="class-segmented" role="group" aria-label="Turma abrangida">
+          {#each classScopeChoices as option (option.value)}
+            <button
+              type="button"
+              class="class-seg-btn"
+              class:active={classScope === option.value}
+              onclick={() => {
+                classScope = option.value;
+              }}
+            >
+              {option.short}
+            </button>
+          {/each}
+        </div>
+      </div>
+    </div>
+
+    <div class="three-cols">
+      <div class="native-field">
+        <label class="field-label" for="assessment-date">
+          Data <span aria-hidden="true">*</span>
+        </label>
+        <input
+          id="assessment-date"
+          type="date"
+          class="native-input"
+          min={SEMESTER_MIN_DATE}
+          max={SEMESTER_MAX_DATE}
+          required
+          bind:value={date}
+        >
+      </div>
+
+      <div class="native-field">
+        <label class="field-label" for="assessment-time">Hora (opcional)</label>
+        <input id="assessment-time" type="time" class="native-input" bind:value={time}>
+      </div>
+
+      <div class="native-field">
+        <label class="field-label" for="assessment-weight">
+          Peso <span aria-hidden="true">*</span>
+        </label>
+        <div class="suffix-input-wrap">
+          <input
+            id="assessment-weight"
+            type="number"
+            class="native-input weight-input"
+            min="1"
+            max="100"
             required
-            searchable={unitOptions.length > 6}
-            searchPlaceholder="Pesquisar disciplina ou sigla..."
-            options={unitOptions}
-            bind:value={unitId}
-          />
+            bind:value={weight}
+          >
+          <span class="input-suffix" aria-hidden="true">%</span>
+        </div>
+      </div>
+    </div>
 
-          <div class="two-cols">
-            <SelectInput
-              id="assessment-type"
-              label="Tipo de avaliação"
-              required
-              options={typeOptions}
-              bind:value={type}
-            />
+    <div class="field-group">
+      <span class="field-label"> Fonte da informação <span aria-hidden="true">*</span> </span>
 
-            <div class="native-field">
-              <span class="field-label">
-                Turma <span aria-hidden="true">*</span>
-              </span>
-              <div class="class-segmented" role="group" aria-label="Turma abrangida">
-                {#each classScopeChoices as option (option.value)}
-                  <button
-                    type="button"
-                    class="class-seg-btn"
-                    class:active={classScope === option.value}
-                    onclick={() => {
-                      classScope = option.value;
-                    }}
-                  >
-                    {option.short}
-                  </button>
-                {/each}
-              </div>
-            </div>
-          </div>
+      <div class="source-row">
+        <div class="source-segmented" role="tablist" aria-label="Fonte da informação">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sourceKind === "moodle"}
+            class="source-tab"
+            class:active={sourceKind === "moodle"}
+            onclick={() => {
+              sourceKind = "moodle";
+              errorMessage = null;
+            }}
+          >
+            Link Moodle
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sourceKind === "photo"}
+            class="source-tab"
+            class:active={sourceKind === "photo"}
+            onclick={() => {
+              sourceKind = "photo";
+              errorMessage = null;
+            }}
+          >
+            Foto do slide
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sourceKind === "class"}
+            class="source-tab"
+            class:active={sourceKind === "class"}
+            onclick={() => {
+              sourceKind = "class";
+              errorMessage = null;
+            }}
+          >
+            Dito na aula
+          </button>
+        </div>
 
-          <div class="three-cols">
-            <div class="native-field">
-              <label class="field-label" for="assessment-date">
-                Data <span aria-hidden="true">*</span>
-              </label>
-              <input
-                id="assessment-date"
-                type="date"
-                class="native-input"
-                min={SEMESTER_MIN_DATE}
-                max={SEMESTER_MAX_DATE}
-                required
-                bind:value={date}
-              />
-            </div>
-
-            <div class="native-field">
-              <label class="field-label" for="assessment-time">Hora (opcional)</label>
-              <input id="assessment-time" type="time" class="native-input" bind:value={time} />
-            </div>
-
-            <div class="native-field">
-              <label class="field-label" for="assessment-weight">
-                Peso <span aria-hidden="true">*</span>
-              </label>
-              <div class="suffix-input-wrap">
-                <input
-                  id="assessment-weight"
-                  type="number"
-                  class="native-input weight-input"
-                  min="1"
-                  max="100"
-                  required
-                  bind:value={weight}
-                />
-                <span class="input-suffix" aria-hidden="true">%</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <span class="field-label">
-              Fonte da informação <span aria-hidden="true">*</span>
-            </span>
-
-            <div class="source-row">
-              <div class="source-segmented" role="tablist" aria-label="Fonte da informação">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sourceKind === "moodle"}
-                  class="source-tab"
-                  class:active={sourceKind === "moodle"}
-                  onclick={() => {
-                    sourceKind = "moodle";
-                    errorMessage = null;
-                  }}
-                >
-                  Link Moodle
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sourceKind === "photo"}
-                  class="source-tab"
-                  class:active={sourceKind === "photo"}
-                  onclick={() => {
-                    sourceKind = "photo";
-                    errorMessage = null;
-                  }}
-                >
-                  Foto do slide
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sourceKind === "class"}
-                  class="source-tab"
-                  class:active={sourceKind === "class"}
-                  onclick={() => {
-                    sourceKind = "class";
-                    errorMessage = null;
-                  }}
-                >
-                  Dito na aula
-                </button>
-              </div>
-
-              {#if sourceKind === "moodle"}
-                <input
-                  id="assessment-source-moodle"
-                  type="url"
-                  class="native-input"
-                  aria-label="Link Moodle"
-                  placeholder="https://elearning.ipvc.pt/mod/assign/..."
-                  bind:value={sourceValue}
-                />
-              {:else if sourceKind === "photo"}
-                <label class="file-picker" for="assessment-source-photo">
-                  <input
-                    id="assessment-source-photo"
-                    type="file"
-                    accept="image/jpeg,image/png"
-                    class="file-input"
-                    onchange={handlePhotoChange}
-                  />
-                  <span>{photoFileName || "Escolher imagem JPG ou PNG (até 10 MB)"}</span>
-                </label>
-              {:else}
-                <input
-                  id="assessment-source-class"
-                  type="text"
-                  class="native-input"
-                  aria-label="Aula onde foi anunciada"
-                  placeholder="Ex.: Aula teórica de terça-feira"
-                  bind:value={sourceValue}
-                />
-              {/if}
-            </div>
-          </div>
+        {#if sourceKind === "moodle"}
+          <input
+            id="assessment-source-moodle"
+            type="url"
+            class="native-input"
+            aria-label="Link Moodle"
+            placeholder="https://elearning.ipvc.pt/mod/assign/..."
+            bind:value={sourceValue}
+          >
+        {:else if sourceKind === "photo"}
+          <label class="file-picker" for="assessment-source-photo">
+            <input
+              id="assessment-source-photo"
+              type="file"
+              accept="image/jpeg,image/png"
+              class="file-input"
+              onchange={handlePhotoChange}
+            >
+            <span>{photoFileName || "Escolher imagem JPG ou PNG (até 10 MB)"}</span>
+          </label>
+        {:else}
+          <input
+            id="assessment-source-class"
+            type="text"
+            class="native-input"
+            aria-label="Aula onde foi anunciada"
+            placeholder="Ex.: Aula teórica de terça-feira"
+            bind:value={sourceValue}
+          >
+        {/if}
+      </div>
+    </div>
   {/snippet}
 
   {#snippet preview()}
     <span class="pane-kicker">PRÉ-VISUALIZAÇÃO NO CALENDÁRIO</span>
 
-          <div class="live-card">
-            <div class="live-card-top">
-              <div class="live-date-box">
-                <span class="live-day">{datePreview.day}</span>
-                <span class="live-month">{datePreview.month}</span>
-              </div>
+    <div class="live-card">
+      <div class="live-card-top">
+        <div class="live-date-box">
+          <span class="live-day">{datePreview.day}</span>
+          <span class="live-month">{datePreview.month}</span>
+        </div>
 
-              <div class="live-info">
-                <strong class="live-title">
-                  {selectedUnit ? `${selectedUnit.acronym} · ${type}` : type}
-                </strong>
-                <span class="live-meta">{previewMeta}</span>
-              </div>
-            </div>
+        <div class="live-info">
+          <strong class="live-title">
+            {selectedUnit ? `${selectedUnit.acronym} · ${type}` : type}
+          </strong>
+          <span class="live-meta">{previewMeta}</span>
+        </div>
+      </div>
 
-            <div class="live-card-status">
-              <span class="pending-pill">Por confirmar</span>
-              <span class="status-text">Os colegas poderão confirmar a data.</span>
-            </div>
-          </div>
+      <div class="live-card-status">
+        <span class="pending-pill">Por confirmar</span>
+        <span class="status-text">Os colegas poderão confirmar a data.</span>
+      </div>
+    </div>
 
-          <div class="impact-card load-{nextWeekLevel}">
-            <div class="impact-head">
-              <strong>Semana {selectedWeek} · {nextWeekLabel}</strong>
-              <span class="impact-delta">{currentWeekCount} → {nextWeekCount}</span>
-            </div>
-            <p class="impact-desc">
-              A tua carga pessoal passa para {nextWeekCount}
-              {nextWeekCount === 1 ? "avaliação" : "avaliações"} nesta semana.
-            </p>
-          </div>
+    <div class="impact-card load-{nextWeekLevel}">
+      <div class="impact-head">
+        <strong>Semana {selectedWeek} · {nextWeekLabel}</strong>
+        <span class="impact-delta">{currentWeekCount} → {nextWeekCount}</span>
+      </div>
+      <p class="impact-desc">
+        A tua carga pessoal passa para {nextWeekCount}
+        {nextWeekCount === 1 ? "avaliação" : "avaliações"} nesta semana.
+      </p>
+    </div>
 
-          {#if errorMessage}
-            <p class="form-error" role="alert">{errorMessage}</p>
-          {/if}
+    {#if errorMessage}
+      <p class="form-error" role="alert">{errorMessage}</p>
+    {/if}
 
-          <div class="modal-actions">
-            <Button variant="ghost" onclick={handleClose}>Cancelar</Button>
-            <Button type="submit">
-              <span aria-hidden="true">+</span>
-              <span>Adicionar avaliação</span>
-            </Button>
-          </div>
+    <div class="modal-actions">
+      <Button variant="ghost" onclick={handleClose}>Cancelar</Button>
+      <Button type="submit">
+        <span aria-hidden="true">+</span>
+        <span>Adicionar avaliação</span>
+      </Button>
+    </div>
   {/snippet}
 </SplitModal>
 

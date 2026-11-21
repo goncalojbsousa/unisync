@@ -1,31 +1,31 @@
 <script lang="ts">
-import SliderBar from "$lib/components/ui/SliderBar.svelte";
-import type { DashboardAssessment } from "$lib/dashboard/data";
-import { getSemesterWeekMeta, type TimelineTrack } from "$lib/dashboard/timeline";
+  import SliderBar from "$lib/components/ui/SliderBar.svelte";
+  import type { DashboardAssessment } from "$lib/dashboard/data";
+  import { getSemesterWeekMeta, type TimelineTrack } from "$lib/dashboard/timeline";
 
-interface Props {
-  assessments: DashboardAssessment[];
-  tracks: TimelineTrack[];
-  selectedWeek: number;
-  onSelectWeek: (week: number) => void;
-  onSelectAssessment: (assessment: DashboardAssessment) => void;
-}
+  interface Props {
+    assessments: DashboardAssessment[];
+    tracks: TimelineTrack[];
+    selectedWeek: number;
+    onSelectWeek: (week: number) => void;
+    onSelectAssessment: (assessment: DashboardAssessment) => void;
+  }
 
-let { assessments, tracks, selectedWeek, onSelectWeek, onSelectAssessment }: Props = $props();
+  let { assessments, tracks, selectedWeek, onSelectWeek, onSelectAssessment }: Props = $props();
 
-const trackColors = $derived(
-  new Map(tracks.map((track) => [track.acronym.toUpperCase(), track.colorVar]))
-);
+  const trackColors = $derived(
+    new Map(tracks.map((track) => [track.acronym.toUpperCase(), track.colorVar]))
+  );
 
-const weekMeta = $derived(getSemesterWeekMeta(selectedWeek));
+  const weekMeta = $derived(getSemesterWeekMeta(selectedWeek));
 
-const weekAssessments = $derived(assessments.filter((item) => item.week === selectedWeek));
+  const weekAssessments = $derived(assessments.filter((item) => item.week === selectedWeek));
 
-const weekHasAssessments = $derived(new Set(assessments.map((item) => item.week - 1)));
+  const weekHasAssessments = $derived(new Set(assessments.map((item) => item.week - 1)));
 
-function getTrackColor(acronym: string): string {
-  return trackColors.get(acronym.toUpperCase()) ?? "var(--color-text-muted)";
-}
+  function getTrackColor(acronym: string): string {
+    return trackColors.get(acronym.toUpperCase()) ?? "var(--color-text-muted)";
+  }
 </script>
 
 <section class="card" aria-label={`Avaliações da semana ${selectedWeek}`}>
@@ -109,11 +109,7 @@ function getTrackColor(acronym: string): string {
   {:else}
     <div class="week-list">
       {#each weekAssessments as item (item.id)}
-        <button
-          type="button"
-          class="week-item"
-          onclick={() => onSelectAssessment(item)}
-        >
+        <button type="button" class="week-item" onclick={() => onSelectAssessment(item)}>
           <span class="date-box">
             <span class="d-day">{item.day}</span>
             <span class="d-mon">{item.month}</span>

@@ -1,19 +1,21 @@
 <script lang="ts">
-import {
-  formatLongProposalDate,
-  getProposalTotalVotes,
-  type ProposalItem,
-} from "$lib/proposals/data";
+  import {
+    formatLongProposalDate,
+    getProposalTotalVotes,
+    type ProposalItem,
+  } from "$lib/proposals/data";
 
-interface Props {
-  proposal: ProposalItem;
-}
+  interface Props {
+    proposal: ProposalItem;
+  }
 
-let { proposal }: Props = $props();
+  let { proposal }: Props = $props();
 
-const deadlineText = $derived(formatLongProposalDate(proposal.deadlineDate, proposal.deadlineTime));
-const totalVotes = $derived(getProposalTotalVotes(proposal));
-const isOpen = $derived(proposal.status === "open");
+  const deadlineText = $derived(
+    formatLongProposalDate(proposal.deadlineDate, proposal.deadlineTime)
+  );
+  const totalVotes = $derived(getProposalTotalVotes(proposal));
+  const isOpen = $derived(proposal.status === "open");
 </script>
 
 <aside class="deadline-card" aria-label="Prazo e próximos passos">

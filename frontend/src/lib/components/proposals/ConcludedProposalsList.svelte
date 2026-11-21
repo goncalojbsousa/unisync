@@ -1,19 +1,19 @@
 <script lang="ts">
-import {
-  formatShortProposalDate,
-  getProposalStatusLabel,
-  getProposalTotalVotes,
-  getShortAssessmentTypeLabel,
-  type ProposalItem,
-} from "$lib/proposals/data";
+  import {
+    formatShortProposalDate,
+    getProposalStatusLabel,
+    getProposalTotalVotes,
+    getShortAssessmentTypeLabel,
+    type ProposalItem,
+  } from "$lib/proposals/data";
 
-interface Props {
-  proposals: ProposalItem[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-}
+  interface Props {
+    proposals: ProposalItem[];
+    selectedId: string | null;
+    onSelect: (id: string) => void;
+  }
 
-let { proposals, selectedId, onSelect }: Props = $props();
+  let { proposals, selectedId, onSelect }: Props = $props();
 </script>
 
 {#if proposals.length === 0}
@@ -52,9 +52,7 @@ let { proposals, selectedId, onSelect }: Props = $props();
             Sem. {item.currentWeek} ({formatShortProposalDate(item.currentDate)}) → Sem.
             {item.proposedWeek} ({formatShortProposalDate(item.proposedDate)})
           </span>
-          <span class="votes-summary">
-            {totalVotes} votos · {forPct}% a favor
-          </span>
+          <span class="votes-summary"> {totalVotes} votos · {forPct}% a favor </span>
         </div>
 
         {#if item.teacherDecisionNote}
