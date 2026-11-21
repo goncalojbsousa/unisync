@@ -37,6 +37,13 @@
       "trailingCommas": "es5"
     }
   },
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": {
+      "enabled": true,
+      "indentScriptAndStyle": true
+    }
+  },
   "assist": {
     "enabled": true,
     "actions": {
@@ -52,11 +59,16 @@
         "rules": {
           "style": {
             "useConst": "off",
-            "useImportType": "off"
+            "useImportType": "off",
+            "noDescendingSpecificity": "off"
           },
           "correctness": {
             "noUnusedVariables": "off",
             "noUnusedImports": "off"
+          },
+          "a11y": "warn",
+          "suspicious": {
+            "noDuplicateProperties": "off"
           }
         }
       }
