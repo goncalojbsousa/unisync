@@ -1,54 +1,61 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
-import { page } from "$app/state";
-import NotificationsMenu from "$lib/components/layout/NotificationsMenu.svelte";
-import SidebarUserMenu from "$lib/components/layout/SidebarUserMenu.svelte";
-import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
-import Button from "$lib/components/ui/Button.svelte";
-import { getUserInitials } from "$lib/onboarding/catalog";
+  import type { Snippet } from "svelte";
+  import { page } from "$app/state";
+  import { userHasRole } from "$lib/auth/roles";
+  import NotificationsMenu from "$lib/components/layout/NotificationsMenu.svelte";
+  import SidebarUserMenu from "$lib/components/layout/SidebarUserMenu.svelte";
+  import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
+  import Button from "$lib/components/ui/Button.svelte";
+  import { getUserInitials } from "$lib/onboarding/catalog";
 
-interface Props {
-  courseLabel: string;
-  schoolLabel?: string;
-  userName: string;
-  userRoleLabel?: string;
-  unitsCount: number;
-  notificationsCount?: number;
-  profileHref?: string;
-  onAddAssessment?: () => void;
-  onOpenProposal?: () => void;
-  children: Snippet;
-}
+  interface Props {
+    courseLabel: string;
+    schoolLabel?: string;
+    userName: string;
+    userRoleLabel?: string;
+    unitsCount: number;
+    notificationsCount?: number;
+    profileHref?: string;
+    onAddAssessment?: () => void;
+    onOpenProposal?: () => void;
+    children: Snippet;
+  }
 
-let {
-  courseLabel,
-  schoolLabel = "Escola Superior de Tecnologia e Gestão",
-  userName,
-  userRoleLabel = "Estudante · UNIPVC",
-  unitsCount,
-  notificationsCount = 0,
-  profileHref = "/perfil",
-  onAddAssessment,
-  onOpenProposal,
-  children,
-}: Props = $props();
+  let {
+    courseLabel,
+    schoolLabel = "Escola Superior de Tecnologia e Gestão",
+    userName,
+    userRoleLabel = "Estudante · UNIPVC",
+    unitsCount,
+    notificationsCount = 0,
+    profileHref = "/perfil",
+    onAddAssessment,
+    onOpenProposal,
+    children,
+  }: Props = $props();
 
-const navItems = [
-  { id: "calendario", label: "Calendário", href: "/" },
-  { id: "avaliacoes", label: "Avaliações", href: "/avaliacoes" },
-  { id: "docente", label: "Vista docente", href: "/#carga" },
-  { id: "perfil", label: "Perfil", href: "/perfil" },
-] as const;
+  const navItems = [
+    { id: "calendario", label: "Calendário", href: "/" },
+    { id: "avaliacoes", label: "Avaliações", href: "/avaliacoes" },
+    { id: "docente", label: "Vista docente", href: "/#carga" },
+    { id: "perfil", label: "Perfil", href: "/perfil" },
+  ] as const;
 
-const activePath = $derived(page.url.pathname);
-const userInitials = $derived(getUserInitials(userName));
+  // A "Vista docente" só aparece a docentes e administradores (sessão Better Auth)
+  const canSeeTeacherView = $derived(userHasRole(page.data.user, "teacher", "admin"));
+  const visibleNavItems = $derived(
+    navItems.filter((item) => item.id !== "docente" || canSeeTeacherView)
+  );
 
-function isNavItemActive(itemId: (typeof navItems)[number]["id"]): boolean {
-  if (itemId === "calendario") return activePath === "/";
-  if (itemId === "avaliacoes") return activePath.startsWith("/avaliacoes");
-  if (itemId === "perfil") return activePath.startsWith("/perfil");
-  return false;
-}
+  const activePath = $derived(page.url.pathname);
+  const userInitials = $derived(getUserInitials(userName));
+
+  function isNavItemActive(itemId: (typeof navItems)[number]["id"]): boolean {
+    if (itemId === "calendario") return activePath === "/";
+    if (itemId === "avaliacoes") return activePath.startsWith("/avaliacoes");
+    if (itemId === "perfil") return activePath.startsWith("/perfil");
+    return false;
+  }
 </script>
 
 {#snippet navIcon(id: (typeof navItems)[number]["id"])}
@@ -138,12 +145,10 @@ function isNavItemActive(itemId: (typeof navItems)[number]["id"]): boolean {
       </div>
 
       <nav class="side-nav" aria-label="Navegação principal">
-        {#each navItems.filter((item) => item.id !== "perfil") as item (item.id)}
+        {#each visibleNavItems.filter((item) => item.id !== "perfil") as item (item.id)}
           {@const isActive = isNavItemActive(item.id)}
           <a class="nav-link" class:active={isActive} href={item.href}>
-            <span class="nav-icon" aria-hidden="true">
-              {@render navIcon(item.id)}
-            </span>
+            <span class="nav-icon" aria-hidden="true"> {@render navIcon(item.id)} </span>
             <span>{item.label}</span>
           </a>
         {/each}
@@ -205,12 +210,10 @@ function isNavItemActive(itemId: (typeof navItems)[number]["id"]): boolean {
   </div>
 
   <nav class="bottom-nav" aria-label="Navegação inferior">
-    {#each navItems as item (item.id)}
+    {#each visibleNavItems as item (item.id)}
       {@const isActive = isNavItemActive(item.id)}
       <a class="bottom-link" class:active={isActive} href={item.href}>
-        <span class="bottom-icon" aria-hidden="true">
-          {@render navIcon(item.id)}
-        </span>
+        <span class="bottom-icon" aria-hidden="true"> {@render navIcon(item.id)} </span>
         <span>{item.label}</span>
       </a>
     {/each}
@@ -469,7 +472,8 @@ function isNavItemActive(itemId: (typeof navItems)[number]["id"]): boolean {
     background-color: var(--color-hero-bg);
     border-top: 1px solid var(--color-hero-border);
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     padding: 0.5rem 0.25rem;
   }
 
