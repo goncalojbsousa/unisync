@@ -6,13 +6,36 @@ import { auth } from "./lib/auth";
 import { apiError } from "./lib/http";
 import { assessmentsRoutes } from "./modules/assessments/assessments.routes";
 import { healthRoutes } from "./modules/health/health.routes";
+import { profileRoutes } from "./modules/profile/profile.routes";
 import { proposalsRoutes } from "./modules/proposals/proposals.routes";
-import { authPlugin } from "./plugins/auth.plugin";
 import type { ApiErrorResponse } from "./types/api";
 import { socketEngine } from "./ws/socket";
 
+// cria a aplicacao elysia com todas as rotas, por esta ordem:
+// - onError: trata os erros de todas as rotas e responde sempre no formato da api
+//   (tem de vir primeiro, o elysia so aplica os hooks as rotas registadas depois)
+// - cors: so o frontend pode chamar a api, com cookies (credentials)
+// - openapi: documentacao automatica da api em /docs
+// - better auth em /api/auth (registo, login, logout, sessao e admin)
+// - socket.io: os pedidos em /socket.io passam para o motor do socket
+// - api rest em /api/v1
 export function createApp() {
   return new Elysia({ name: "unisync-api" })
+    .onError(({ code, error, set }): ApiErrorResponse => {
+      if (code === "NOT_FOUND") {
+        set.status = 404;
+        return apiError("NOT_FOUND", "Recurso não encontrado.");
+      }
+
+      if (code === "VALIDATION") {
+        set.status = 400;
+        return apiError("VALIDATION_ERROR", "Dados de entrada inválidos.", error.message);
+      }
+
+      console.error("[api] Erro inesperado:", error);
+      set.status = 500;
+      return apiError("INTERNAL_SERVER_ERROR", "Erro interno no servidor.");
+    })
     .use(
       cors({
         origin: env.webOrigin,
@@ -33,7 +56,6 @@ export function createApp() {
         },
       })
     )
-    .use(authPlugin)
     .mount(auth.handler)
     .all("/socket.io/*", ({ request, server }) => {
       if (!server) {
@@ -42,37 +64,6 @@ export function createApp() {
       return socketEngine.handleRequest(request, server);
     })
     .group("/api/v1", (api) =>
-      api
-        .use(healthRoutes)
-        .use(assessmentsRoutes)
-        .use(proposalsRoutes)
-        .get(
-          "/me",
-          ({ user }) => ({
-            data: user,
-          }),
-          {
-            requireAuth: true,
-            detail: {
-              tags: ["Auth"],
-              summary: "Utilizador autenticado atual",
-            },
-          }
-        )
-    )
-    .onError(({ code, error, set }): ApiErrorResponse => {
-      if (code === "NOT_FOUND") {
-        set.status = 404;
-        return apiError("NOT_FOUND", "Recurso não encontrado.");
-      }
-
-      if (code === "VALIDATION") {
-        set.status = 400;
-        return apiError("VALIDATION_ERROR", "Dados de entrada inválidos.", error.message);
-      }
-
-      console.error("[api] Erro inesperado:", error);
-      set.status = 500;
-      return apiError("INTERNAL_SERVER_ERROR", "Erro interno no servidor.");
-    });
+      api.use(healthRoutes).use(assessmentsRoutes).use(proposalsRoutes).use(profileRoutes)
+    );
 }

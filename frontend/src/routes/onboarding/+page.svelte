@@ -1,158 +1,162 @@
 <script lang="ts">
-import { onMount } from "svelte";
-import { goto } from "$app/navigation";
-import { COURSE_OPTIONS } from "$lib/auth/constants";
-import AddUnitModal from "$lib/components/onboarding/AddUnitModal.svelte";
-import OnboardingCourseStep from "$lib/components/onboarding/OnboardingCourseStep.svelte";
-import OnboardingPreviewAside from "$lib/components/onboarding/OnboardingPreviewAside.svelte";
-import OnboardingStepper from "$lib/components/onboarding/OnboardingStepper.svelte";
-import OnboardingSummaryStep from "$lib/components/onboarding/OnboardingSummaryStep.svelte";
-import OnboardingUnitsStep from "$lib/components/onboarding/OnboardingUnitsStep.svelte";
-import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
-import {
-  COURSE_UNITS_CATALOG,
-  type CourseUnitOption,
-  getCourseLabel,
-  getUnitsByCourse,
-  type SelectedUnit,
-  toSelectedUnit,
-} from "$lib/onboarding/catalog";
-import {
-  finishOnboarding,
-  loadOnboardingState,
-  saveOnboardingDraft,
-} from "$lib/onboarding/storage";
+  import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
+  import { COURSE_OPTIONS } from "$lib/auth/constants";
+  import AddUnitModal from "$lib/components/onboarding/AddUnitModal.svelte";
+  import OnboardingCourseStep from "$lib/components/onboarding/OnboardingCourseStep.svelte";
+  import OnboardingPreviewAside from "$lib/components/onboarding/OnboardingPreviewAside.svelte";
+  import OnboardingStepper from "$lib/components/onboarding/OnboardingStepper.svelte";
+  import OnboardingSummaryStep from "$lib/components/onboarding/OnboardingSummaryStep.svelte";
+  import OnboardingUnitsStep from "$lib/components/onboarding/OnboardingUnitsStep.svelte";
+  import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
+  import {
+    COURSE_UNITS_CATALOG,
+    type CourseUnitOption,
+    getCourseLabel,
+    getUnitsByCourse,
+    type SelectedUnit,
+    toSelectedUnit,
+  } from "$lib/onboarding/catalog";
+  import { saveMyEnrollments } from "$lib/onboarding/service";
+  import {
+    finishOnboarding,
+    loadOnboardingState,
+    saveOnboardingDraft,
+  } from "$lib/onboarding/storage";
 
-let step = $state<1 | 2 | 3>(1);
-let userName = $state("Inês Martins");
-let studentNumber = $state("202312345");
-let courseId = $state(COURSE_OPTIONS[0].value);
-let curricularYear = $state("3");
-let units = $state<SelectedUnit[]>([]);
-let isAddModalOpen = $state(false);
-let isFinishing = $state(false);
-let ready = $state(false);
+  let step = $state<1 | 2 | 3>(1);
+  let userName = $state("Inês Martins");
+  let studentNumber = $state("202312345");
+  let courseId = $state(COURSE_OPTIONS[0].value);
+  let curricularYear = $state("3");
+  let units = $state<SelectedUnit[]>([]);
+  let isAddModalOpen = $state(false);
+  let isFinishing = $state(false);
+  let ready = $state(false);
 
-const courseLabel = $derived(getCourseLabel(courseId));
-const retakeCount = $derived(units.filter((unit) => unit.isRetake).length);
-const existingUnitIds = $derived(units.map((unit) => unit.unitId));
-const availableForYearCount = $derived(
-  getUnitsByCourse(courseId).filter((u) => String(u.curricularYear) === curricularYear).length
-);
+  const courseLabel = $derived(getCourseLabel(courseId));
+  const retakeCount = $derived(units.filter((unit) => unit.isRetake).length);
+  const existingUnitIds = $derived(units.map((unit) => unit.unitId));
+  const availableForYearCount = $derived(
+    getUnitsByCourse(courseId).filter((u) => String(u.curricularYear) === curricularYear).length
+  );
 
-const recommendedUnits = $derived(
-  getUnitsByCourse(courseId).filter(
-    (u) =>
-      String(u.curricularYear) === curricularYear &&
-      u.semester === 1 &&
-      !existingUnitIds.includes(u.id)
-  )
-);
+  const recommendedUnits = $derived(
+    getUnitsByCourse(courseId).filter(
+      (u) =>
+        String(u.curricularYear) === curricularYear &&
+        u.semester === 1 &&
+        !existingUnitIds.includes(u.id)
+    )
+  );
 
-const totalEcts = $derived(
-  units.reduce((sum, item) => {
-    const found = COURSE_UNITS_CATALOG.find((u) => u.id === item.unitId);
-    return sum + (found?.ects ?? 6);
-  }, 0)
-);
+  const totalEcts = $derived(
+    units.reduce((sum, item) => {
+      const found = COURSE_UNITS_CATALOG.find((u) => u.id === item.unitId);
+      return sum + (found?.ects ?? 6);
+    }, 0)
+  );
 
-$effect(() => {
-  if (!ready) return;
-  const validIds = new Set(getUnitsByCourse(courseId).map((item) => item.id));
-  const isFirstYear = Number(curricularYear) <= 1;
-  let changed = false;
+  $effect(() => {
+    if (!ready) return;
+    const validIds = new Set(getUnitsByCourse(courseId).map((item) => item.id));
+    const isFirstYear = Number(curricularYear) <= 1;
+    let changed = false;
 
-  const normalized = units
-    .filter((item) => {
-      const keep = validIds.has(item.unitId);
-      if (!keep) changed = true;
-      return keep;
-    })
-    .map((item) => {
-      if (isFirstYear && item.isRetake) {
-        changed = true;
-        return { ...item, isRetake: false };
-      }
-      return item;
+    const normalized = units
+      .filter((item) => {
+        const keep = validIds.has(item.unitId);
+        if (!keep) changed = true;
+        return keep;
+      })
+      .map((item) => {
+        if (isFirstYear && item.isRetake) {
+          changed = true;
+          return { ...item, isRetake: false };
+        }
+        return item;
+      });
+
+    if (changed) {
+      units = normalized;
+      persistDraft();
+    }
+  });
+
+  onMount(() => {
+    const saved = loadOnboardingState();
+
+    // O onboarding só é apresentado uma única vez após o registo
+    if (saved.completed) {
+      void goto("/", { replaceState: true });
+      return;
+    }
+
+    userName = saved.userName;
+    studentNumber = saved.studentNumber;
+    courseId = saved.courseId;
+    curricularYear = String(saved.curricularYear);
+    units = saved.units;
+    ready = true;
+  });
+
+  function persistDraft() {
+    saveOnboardingDraft({
+      userName,
+      studentNumber,
+      courseId,
+      curricularYear: Number(curricularYear),
+      units,
     });
+  }
 
-  if (changed) {
-    units = normalized;
+  function handleAddUnits(newUnits: SelectedUnit[]) {
+    units = [...units, ...newUnits];
     persistDraft();
   }
-});
 
-onMount(() => {
-  const saved = loadOnboardingState();
-
-  // O onboarding só é apresentado uma única vez após o registo
-  if (saved.completed) {
-    void goto("/", { replaceState: true });
-    return;
+  function handleQuickAddUnit(unit: CourseUnitOption) {
+    if (existingUnitIds.includes(unit.id)) return;
+    units = [...units, { ...toSelectedUnit(unit, Number(curricularYear)), isRetake: false }];
+    persistDraft();
   }
 
-  userName = saved.userName;
-  studentNumber = saved.studentNumber;
-  courseId = saved.courseId;
-  curricularYear = String(saved.curricularYear);
-  units = saved.units;
-  ready = true;
-});
+  function handleQuickAddAllRecommended() {
+    if (recommendedUnits.length === 0) return;
+    const studentYear = Number(curricularYear);
+    const toAdd = recommendedUnits.map((unit) => ({
+      ...toSelectedUnit(unit, studentYear),
+      isRetake: false,
+    }));
+    units = [...units, ...toAdd];
+    persistDraft();
+  }
 
-function persistDraft() {
-  saveOnboardingDraft({
-    userName,
-    studentNumber,
-    courseId,
-    curricularYear: Number(curricularYear),
-    units,
-  });
-}
+  function handleRemoveUnit(unitId: string) {
+    units = units.filter((item) => item.unitId !== unitId);
+    persistDraft();
+  }
 
-function handleAddUnits(newUnits: SelectedUnit[]) {
-  units = [...units, ...newUnits];
-  persistDraft();
-}
+  function handleUpdateUnitClass(unitId: string, className: string) {
+    units = units.map((item) => (item.unitId === unitId ? { ...item, className } : item));
+    persistDraft();
+  }
 
-function handleQuickAddUnit(unit: CourseUnitOption) {
-  if (existingUnitIds.includes(unit.id)) return;
-  units = [...units, { ...toSelectedUnit(unit, Number(curricularYear)), isRetake: false }];
-  persistDraft();
-}
-
-function handleQuickAddAllRecommended() {
-  if (recommendedUnits.length === 0) return;
-  const studentYear = Number(curricularYear);
-  const toAdd = recommendedUnits.map((unit) => ({
-    ...toSelectedUnit(unit, studentYear),
-    isRetake: false,
-  }));
-  units = [...units, ...toAdd];
-  persistDraft();
-}
-
-function handleRemoveUnit(unitId: string) {
-  units = units.filter((item) => item.unitId !== unitId);
-  persistDraft();
-}
-
-function handleUpdateUnitClass(unitId: string, className: string) {
-  units = units.map((item) => (item.unitId === unitId ? { ...item, className } : item));
-  persistDraft();
-}
-
-async function handleFinish() {
-  isFinishing = true;
-  await finishOnboarding({
-    userName,
-    studentNumber,
-    courseId,
-    curricularYear: Number(curricularYear),
-    units,
-  });
-  isFinishing = false;
-  await goto("/", { replaceState: true });
-}
+  async function handleFinish() {
+    isFinishing = true;
+    await finishOnboarding({
+      userName,
+      studentNumber,
+      courseId,
+      curricularYear: Number(curricularYear),
+      units,
+    });
+    await saveMyEnrollments(units).catch((err) => {
+      console.error("[onboarding] Erro ao guardar as UCs:", err);
+    });
+    isFinishing = false;
+    await goto("/", { replaceState: true });
+  }
 </script>
 
 <svelte:head>

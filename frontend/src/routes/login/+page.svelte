@@ -1,53 +1,59 @@
 <script lang="ts">
-import { goto } from "$app/navigation";
-import { loginWithEmail } from "$lib/auth/service";
-import {
-  getInstitutionalEmailError,
-  isInstitutionalEmail,
-  type LoginFormErrors,
-  validateLoginForm,
-} from "$lib/auth/validation";
-import AuthLayout from "$lib/components/auth/AuthLayout.svelte";
-import Button from "$lib/components/ui/Button.svelte";
-import Checkbox from "$lib/components/ui/Checkbox.svelte";
-import TextInput from "$lib/components/ui/TextInput.svelte";
+  import { goto } from "$app/navigation";
+  import { loginWithEmail } from "$lib/auth/service";
+  import {
+    getInstitutionalEmailError,
+    isInstitutionalEmail,
+    type LoginFormErrors,
+    validateLoginForm,
+  } from "$lib/auth/validation";
+  import AuthLayout from "$lib/components/auth/AuthLayout.svelte";
+  import Button from "$lib/components/ui/Button.svelte";
+  import Checkbox from "$lib/components/ui/Checkbox.svelte";
+  import TextInput from "$lib/components/ui/TextInput.svelte";
+  import { syncProfileFromServer } from "$lib/onboarding/service";
 
-let email = $state("");
-let password = $state("");
-let rememberMe = $state(true);
+  let email = $state("");
+  let password = $state("");
+  let rememberMe = $state(true);
 
-let emailTouched = $state(false);
-let errors = $state<LoginFormErrors>({});
-let submitError = $state<string | null>(null);
-let isSubmitting = $state(false);
+  let emailTouched = $state(false);
+  let errors = $state<LoginFormErrors>({});
+  let submitError = $state<string | null>(null);
+  let isSubmitting = $state(false);
 
-const emailError = $derived(
-  errors.email ?? (emailTouched && email.trim() ? getInstitutionalEmailError(email) : null)
-);
+  const emailError = $derived(
+    errors.email ?? (emailTouched && email.trim() ? getInstitutionalEmailError(email) : null)
+  );
 
-async function handleSubmit(event: SubmitEvent) {
-  event.preventDefault();
-  submitError = null;
-  emailTouched = true;
+  async function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    submitError = null;
+    emailTouched = true;
 
-  const validationErrors = validateLoginForm({ email, password });
-  errors = validationErrors;
+    const validationErrors = validateLoginForm({ email, password });
+    errors = validationErrors;
 
-  if (Object.keys(validationErrors).length > 0) {
-    return;
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
+
+    isSubmitting = true;
+    const result = await loginWithEmail({ email, password, rememberMe });
+    isSubmitting = false;
+
+    if (!result.ok) {
+      submitError = result.error ?? "Não foi possível iniciar sessão.";
+      return;
+    }
+
+    // Traz o perfil e as UCs guardados no servidor (a falha não impede a entrada)
+    await syncProfileFromServer().catch((err) => {
+      console.error("[login] Erro ao carregar o perfil:", err);
+    });
+
+    await goto("/");
   }
-
-  isSubmitting = true;
-  const result = await loginWithEmail({ email, password, rememberMe });
-  isSubmitting = false;
-
-  if (!result.ok) {
-    submitError = result.error ?? "Não foi possível iniciar sessão.";
-    return;
-  }
-
-  await goto("/");
-}
 </script>
 
 <svelte:head>
