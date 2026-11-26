@@ -2,12 +2,14 @@ import { ObjectId } from "mongodb";
 import { getCollections } from "../../db/collections";
 import type { AssessmentDoc } from "../../db/models";
 import {
+  findCourseUnit,
   getActiveTermId,
   getCourseUnitMap,
+  isValidClassScope,
   normalizeClassScope,
-  resolveCourseUnit,
 } from "../../lib/academic";
 import { getSemesterWeekFromDateIso, parseDateAndOptionalTime } from "../../lib/date";
+import { enrolledScopeFilter, getUserEnrollments, seesAllUnits } from "../../lib/enrollments";
 import { parseObjectId } from "../../lib/http";
 import type { RequestActor } from "../../plugins/auth.plugin";
 import {
@@ -19,28 +21,46 @@ import {
   toAssessmentDto,
 } from "./assessments.mapper";
 
-export async function listAssessments(): Promise<AssessmentDto[]> {
+// lista as avaliacoes do semestre ativo, ordenadas por data
+// docentes e admin veem todas, os alunos so as das ucs e turmas onde estao inscritos
+export async function listAssessments(actor: RequestActor): Promise<AssessmentDto[]> {
   const c = getCollections();
   const termId = await getActiveTermId();
-  const docs = await c.assessments.find({ academicTermId: termId }).sort({ date: 1 }).toArray();
+
+  // filtro extra para os alunos; sem inscricoes nao ha nada a mostrar
+  let scope = {};
+  if (!seesAllUnits(actor)) {
+    const filter = enrolledScopeFilter(await getUserEnrollments(actor.id));
+    if (!filter) return [];
+    scope = filter;
+  }
+
+  const docs = await c.assessments
+    .find({ academicTermId: termId, ...scope })
+    .sort({ date: 1 })
+    .toArray();
   if (docs.length === 0) return [];
 
+  // carrega as ucs de uma vez para juntar a sigla e o nome a cada avaliacao
   const unitMap = await getCourseUnitMap(docs.map((d) => d.courseUnitId));
   return docs.map((doc) => toAssessmentDto(doc, unitMap.get(doc.courseUnitId.toHexString())));
 }
 
+// regista uma avaliacao nova, sempre com estado pending (por confirmar)
+// devolve null se a uc ou a turma nao existirem
 export async function createAssessment(
   input: CreateAssessmentInput,
   actor: RequestActor
-): Promise<AssessmentDto> {
+): Promise<AssessmentDto | null> {
+  const [courseCode = "", acronym = ""] = input.unitId.split("-");
+  const unit = await findCourseUnit(courseCode, acronym);
+  const classScope = normalizeClassScope(input.classScope);
+  if (!unit || !isValidClassScope(unit, classScope)) return null;
+
   const c = getCollections();
   const termId = await getActiveTermId();
-  const unit = await resolveCourseUnit({
-    unitId: input.unitId,
-    unitAcronym: input.unitAcronym,
-    unitName: input.unitName,
-  });
 
+  // converte os valores do frontend para os da base de dados
   const dbType = mapAssessmentTypeToDb(input.type);
   const typeLabel = mapAssessmentTypeToLabel(dbType);
   const { date, hasTime } = parseDateAndOptionalTime(input.date, input.time);
@@ -52,13 +72,14 @@ export async function createAssessment(
     _id: new ObjectId(),
     courseUnitId: unit._id,
     academicTermId: termId,
-    classScope: normalizeClassScope(input.classScope),
+    classScope,
     type: dbType,
+    // sem titulo usa sigla e tipo, por exemplo sir, teste escrito
     title: input.title?.trim() || `${unit.acronym} · ${typeLabel}`,
     date,
     hasTime,
     weekNumber: getSemesterWeekFromDateIso(input.date),
-    weight: Math.min(100, Math.max(1, Math.round(input.weight))),
+    weight: Math.round(input.weight),
     source: {
       type: dbSourceType,
       url: dbSourceType === "moodle_link" ? trimmedSource : undefined,
@@ -77,6 +98,8 @@ export async function createAssessment(
   return toAssessmentDto(doc, unit);
 }
 
+// um aluno confirma que a data esta certa
+// cada aluno so conta uma vez, e uma data oficial continua oficial
 export async function confirmAssessment(
   id: string,
   actor: RequestActor
@@ -111,16 +134,19 @@ export async function confirmAssessment(
   return toAssessmentDto(updated, unit ?? undefined);
 }
 
+// um aluno diz que a data esta errada: marca como contestada
+// o motivo e opcional e so e guardado se o aluno escreveu alguma coisa
 export async function contestAssessment(
   id: string,
   actor: RequestActor,
-  reason = "Data ou detalhes contestados por um estudante."
+  reason?: string
 ): Promise<AssessmentDto | null> {
   const objectId = parseObjectId(id);
   if (!objectId) return null;
 
   const c = getCollections();
   const now = new Date();
+  const trimmedReason = reason?.trim();
   const updated = await c.assessments.findOneAndUpdate(
     { _id: objectId },
     {
@@ -128,7 +154,7 @@ export async function contestAssessment(
       $push: {
         reports: {
           userId: actor.id,
-          reason: reason.trim() || "Data contestada.",
+          ...(trimmedReason ? { reason: trimmedReason } : {}),
           createdAt: now,
         },
       },
@@ -141,6 +167,43 @@ export async function contestAssessment(
   return toAssessmentDto(updated, unit ?? undefined);
 }
 
+// procura uma avaliacao pelo id (usado nas rotas para verificar permissoes)
+export async function findAssessment(id: string): Promise<AssessmentDoc | null> {
+  const objectId = parseObjectId(id);
+  if (!objectId) return null;
+  return getCollections().assessments.findOne({ _id: objectId });
+}
+
+// o docente (ou admin) confirma a data como oficial
+// a rota ja verificou o papel antes de chamar esta funcao
+export async function markAssessmentOfficial(
+  id: string,
+  actor: RequestActor
+): Promise<AssessmentDto | null> {
+  const objectId = parseObjectId(id);
+  if (!objectId) return null;
+
+  const c = getCollections();
+  const now = new Date();
+  const updated = await c.assessments.findOneAndUpdate(
+    { _id: objectId },
+    {
+      $set: {
+        status: "official",
+        officialConfirmedBy: actor.id,
+        officialConfirmedAt: now,
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after" }
+  );
+  if (!updated) return null;
+
+  const unit = await c.courseUnits.findOne({ _id: updated.courseUnitId });
+  return toAssessmentDto(updated, unit ?? undefined);
+}
+
+// apaga a avaliacao (a rota ja verificou se pode)
 export async function deleteAssessment(id: string): Promise<boolean> {
   const objectId = parseObjectId(id);
   if (!objectId) return false;

@@ -1,45 +1,36 @@
 import { ObjectId } from "mongodb";
 import { getCollections } from "../db/collections";
 import type { CourseUnitDoc } from "../db/models";
-import { SEMESTER_END_UTC, SEMESTER_START_UTC } from "./date";
 
+// turmas que cada uc tem por defeito
 export const DEFAULT_CLASSES = ["Turma A", "Turma B", "Turma C"] as const;
 export const ALL_CLASSES_LABEL = "Todas as turmas";
 
+// na base de dados todas as turmas guardam-se como all
+// converte o texto do frontend (todas as turmas) para all
 export function normalizeClassScope(classScope: string): string {
   const trimmed = classScope.trim();
   if (!trimmed || trimmed === ALL_CLASSES_LABEL) return "all";
   return trimmed;
 }
 
+// faz o contrario: converte all para o texto que o frontend mostra
 export function formatClassScope(classScope: string): string {
   return classScope === "all" ? ALL_CLASSES_LABEL : classScope;
 }
 
+// devolve o id do semestre ativo
+// sem semestre ativo a base de dados nao foi preparada, por isso da erro
 export async function getActiveTermId(): Promise<ObjectId> {
-  const c = getCollections();
-  const activeTerm = await c.academicTerms.findOne({ isActive: true });
-  if (activeTerm) return activeTerm._id;
-
-  const fallback = await c.academicTerms.findOne({});
-  if (fallback) return fallback._id;
-
-  const now = new Date();
-  const createdId = new ObjectId();
-  await c.academicTerms.insertOne({
-    _id: createdId,
-    academicYear: "2025/26",
-    semester: 1,
-    startDate: new Date(SEMESTER_START_UTC),
-    endDate: new Date(SEMESTER_END_UTC),
-    totalWeeks: 15,
-    isActive: true,
-    createdAt: now,
-    updatedAt: now,
-  });
-  return createdId;
+  const activeTerm = await getCollections().academicTerms.findOne({ isActive: true });
+  if (!activeTerm) {
+    throw new Error("Nenhum semestre ativo. Corre bun run db:seed.");
+  }
+  return activeTerm._id;
 }
 
+// carrega varias ucs de uma vez e devolve um mapa id -> uc
+// evita fazer uma consulta por cada avaliacao ou proposta
 export async function getCourseUnitMap(unitIds: ObjectId[]): Promise<Map<string, CourseUnitDoc>> {
   const uniqueIds = Array.from(new Set(unitIds.map((id) => id.toHexString()))).map(
     (id) => new ObjectId(id)
@@ -51,44 +42,20 @@ export async function getCourseUnitMap(unitIds: ObjectId[]): Promise<Map<string,
   return new Map(units.map((u) => [u._id.toHexString(), u]));
 }
 
-export async function resolveCourseUnit(input: {
-  unitId?: string;
-  unitAcronym?: string;
-  unitName?: string;
-}): Promise<CourseUnitDoc> {
+// procura a uc pela sigla do curso e pela sigla da uc (por exemplo ei + sir)
+// a mesma sigla pode existir em varios cursos, por isso o curso e obrigatorio
+// devolve null se o curso ou a uc nao existirem
+export async function findCourseUnit(
+  courseCode: string,
+  acronym: string
+): Promise<CourseUnitDoc | null> {
   const c = getCollections();
+  const course = await c.courses.findOne({ code: courseCode.trim().toUpperCase() });
+  if (!course) return null;
+  return c.courseUnits.findOne({ courseId: course._id, acronym: acronym.trim().toUpperCase() });
+}
 
-  if (input.unitId && ObjectId.isValid(input.unitId)) {
-    const byId = await c.courseUnits.findOne({ _id: new ObjectId(input.unitId) });
-    if (byId) return byId;
-  }
-
-  const acronym = input.unitAcronym?.trim().toUpperCase();
-  if (acronym) {
-    const byAcronym = await c.courseUnits.findOne({ acronym });
-    if (byAcronym) return byAcronym;
-  }
-
-  if (input.unitName?.trim()) {
-    const byName = await c.courseUnits.findOne({ name: input.unitName.trim() });
-    if (byName) return byName;
-  }
-
-  const firstCourse = await c.courses.findOne({});
-  const courseId = firstCourse?._id ?? new ObjectId();
-  const now = new Date();
-  const created: CourseUnitDoc = {
-    _id: new ObjectId(),
-    courseId,
-    acronym: acronym || "UC",
-    name: input.unitName?.trim() || acronym || "Unidade Curricular",
-    curricularYear: 1,
-    semester: 1,
-    classes: [...DEFAULT_CLASSES],
-    teacherIds: [],
-    createdAt: now,
-    updatedAt: now,
-  };
-  await c.courseUnits.insertOne(created);
-  return created;
+// verifica se a turma existe na uc (all quer dizer todas as turmas)
+export function isValidClassScope(unit: CourseUnitDoc, classScope: string): boolean {
+  return classScope === "all" || unit.classes.includes(classScope);
 }

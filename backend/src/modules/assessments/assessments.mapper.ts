@@ -8,6 +8,9 @@ import type {
 import { formatClassScope } from "../../lib/academic";
 import { MONTHS_PT, toDateIso, toTimeString, WEEKDAYS_PT } from "../../lib/date";
 
+// o mapper converte entre o formato da base de dados e o formato que o frontend usa
+
+// tipos de avaliacao com o texto que o frontend mostra
 export type FrontendAssessmentType =
   | "Teste escrito"
   | "Teste prático"
@@ -16,8 +19,10 @@ export type FrontendAssessmentType =
   | "Apresentação"
   | "Exame";
 
+// origem da data no frontend: link do moodle, foto do slide ou dito na aula
 export type FrontendSourceKind = "moodle" | "photo" | "class";
 
+// avaliacao como a api a devolve ao frontend
 export interface AssessmentDto {
   id: string;
   date: string;
@@ -33,17 +38,18 @@ export interface AssessmentDto {
   weight: number;
   sourceKind: FrontendSourceKind;
   sourceValue: string;
+  /** linha de resumo, por exemplo segunda, 10:00, turma a, 30%, semana 9 */
   meta: string;
   week: number;
   status: AssessmentStatus;
   statusLabel: string;
 }
 
+// dados que o frontend envia para registar uma avaliacao
 export interface CreateAssessmentInput {
-  unitId?: string;
-  unitAcronym: string;
-  unitName?: string;
-  type: string;
+  /** uc no formato curso-sigla, por exemplo ei-sir */
+  unitId: string;
+  type: FrontendAssessmentType;
   title?: string;
   classScope: string;
   date: string;
@@ -53,7 +59,8 @@ export interface CreateAssessmentInput {
   sourceValue: string;
 }
 
-const TYPE_LABEL_TO_DB: Record<string, AssessmentType> = {
+// tabelas de conversao entre os textos do frontend e os valores da base de dados
+const TYPE_LABEL_TO_DB: Record<FrontendAssessmentType, AssessmentType> = {
   "Teste escrito": "teste_escrito",
   "Teste prático": "teste_pratico",
   "Mini-teste": "mini_teste",
@@ -62,6 +69,7 @@ const TYPE_LABEL_TO_DB: Record<string, AssessmentType> = {
   Exame: "exame",
 };
 
+// tipos sem texto proprio no frontend aparecem como entrega de projeto
 const DB_TO_TYPE_LABEL: Record<AssessmentType, FrontendAssessmentType> = {
   teste_escrito: "Teste escrito",
   teste_pratico: "Teste prático",
@@ -86,18 +94,19 @@ const DB_TO_SOURCE_KIND: Record<AssessmentSourceType, FrontendSourceKind> = {
   official_teacher: "class",
 };
 
-export function mapAssessmentTypeToDb(type: string): AssessmentType {
-  return TYPE_LABEL_TO_DB[type] ?? "outro";
+export function mapAssessmentTypeToDb(type: FrontendAssessmentType): AssessmentType {
+  return TYPE_LABEL_TO_DB[type];
 }
 
 export function mapAssessmentTypeToLabel(type: AssessmentType): FrontendAssessmentType {
-  return DB_TO_TYPE_LABEL[type] ?? "Entrega de projeto";
+  return DB_TO_TYPE_LABEL[type];
 }
 
 export function mapSourceKindToDb(sourceKind: FrontendSourceKind): AssessmentSourceType {
-  return SOURCE_KIND_TO_DB[sourceKind] ?? "said_in_class";
+  return SOURCE_KIND_TO_DB[sourceKind];
 }
 
+// texto do estado, por exemplo confirmada, 3 colegas
 function buildStatusLabel(doc: AssessmentDoc): string {
   if (doc.status === "official") return "Oficial";
   if (doc.status === "contested") return "Contestada";
@@ -108,17 +117,21 @@ function buildStatusLabel(doc: AssessmentDoc): string {
   return "Por confirmar";
 }
 
+// converte o documento da base de dados no formato do frontend
+// a uc e opcional, se faltar usa uc como sigla
 export function toAssessmentDto(doc: AssessmentDoc, unit?: CourseUnitDoc): AssessmentDto {
   const dateIso = toDateIso(doc.date);
   const day = String(doc.date.getUTCDate()).padStart(2, "0");
-  const month = MONTHS_PT[doc.date.getUTCMonth()] ?? "SET";
-  const weekday = WEEKDAYS_PT[doc.date.getUTCDay()] ?? "Segunda";
+  const month = MONTHS_PT[doc.date.getUTCMonth()];
+  const weekday = WEEKDAYS_PT[doc.date.getUTCDay()];
+  // so mostra hora se a avaliacao tiver hora marcada
   const time = doc.hasTime ? toTimeString(doc.date) : undefined;
   const unitAcronym = unit?.acronym ?? "UC";
   const unitName = unit?.name ?? unitAcronym;
   const typeLabel = mapAssessmentTypeToLabel(doc.type);
   const classScopeLabel = formatClassScope(doc.classScope);
-  const sourceKind = DB_TO_SOURCE_KIND[doc.source.type] ?? "class";
+  const sourceKind = DB_TO_SOURCE_KIND[doc.source.type];
+  // o valor da fonte pode estar no url, na nota ou no label
   const sourceValue = doc.source.url ?? doc.source.note ?? doc.source.label ?? "";
 
   const metaParts = [

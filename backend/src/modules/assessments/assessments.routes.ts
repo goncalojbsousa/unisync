@@ -1,46 +1,64 @@
 import { Elysia, t } from "elysia";
+import { DATE_PATTERN, OPTIONAL_TIME_PATTERN } from "../../lib/date";
 import { apiError } from "../../lib/http";
-import { resolveOptionalActor } from "../../plugins/auth.plugin";
+import { authPlugin, hasRole } from "../../plugins/auth.plugin";
 import {
   confirmAssessment,
   contestAssessment,
   createAssessment,
   deleteAssessment,
+  findAssessment,
   listAssessments,
+  markAssessmentOfficial,
 } from "./assessments.service";
 
+// rotas das avaliacoes, todas precisam de sessao (requireAuth)
+// as verificacoes de papel estao em cada rota e respondem 403
 export const assessmentsRoutes = new Elysia({ prefix: "/assessments" })
+  .use(authPlugin)
+  // avaliacoes que o utilizador pode ver (filtradas pelas inscricoes)
   .get(
     "/",
-    async () => {
-      const data = await listAssessments();
+    async ({ actor }) => {
+      const data = await listAssessments(actor);
       return { data };
     },
     {
+      requireAuth: true,
       detail: {
         tags: ["Avaliações"],
         summary: "Listar avaliações do semestre ativo",
       },
     }
   )
+  // qualquer utilizador autenticado pode registar uma avaliacao
+  // responde 400 se a uc ou a turma nao existirem
   .post(
     "/",
-    async ({ body, request, set }) => {
-      const actor = await resolveOptionalActor(request.headers);
+    async ({ body, actor, set, status }) => {
       const created = await createAssessment(body, actor);
+      if (!created) {
+        return status(400, apiError("INVALID_UNIT", "UC ou turma inválida."));
+      }
       set.status = 201;
       return { data: created };
     },
     {
+      requireAuth: true,
       body: t.Object({
-        unitId: t.Optional(t.String()),
-        unitAcronym: t.String({ minLength: 1 }),
-        unitName: t.Optional(t.String()),
-        type: t.String({ minLength: 1 }),
+        unitId: t.String({ minLength: 3 }),
+        type: t.Union([
+          t.Literal("Teste escrito"),
+          t.Literal("Teste prático"),
+          t.Literal("Mini-teste"),
+          t.Literal("Entrega de projeto"),
+          t.Literal("Apresentação"),
+          t.Literal("Exame"),
+        ]),
         title: t.Optional(t.String()),
         classScope: t.String({ minLength: 1 }),
-        date: t.String({ minLength: 10 }),
-        time: t.Optional(t.String()),
+        date: t.String({ pattern: DATE_PATTERN }),
+        time: t.Optional(t.String({ pattern: OPTIONAL_TIME_PATTERN })),
         weight: t.Number({ minimum: 1, maximum: 100 }),
         sourceKind: t.Union([t.Literal("moodle"), t.Literal("photo"), t.Literal("class")]),
         sourceValue: t.String({ minLength: 1 }),
@@ -51,10 +69,10 @@ export const assessmentsRoutes = new Elysia({ prefix: "/assessments" })
       },
     }
   )
+  // confirmar que a data esta certa
   .post(
     "/:id/confirm",
-    async ({ params, request, status }) => {
-      const actor = await resolveOptionalActor(request.headers);
+    async ({ params, actor, status }) => {
       const updated = await confirmAssessment(params.id, actor);
       if (!updated) {
         return status(404, apiError("NOT_FOUND", "Avaliação não encontrada."));
@@ -62,6 +80,7 @@ export const assessmentsRoutes = new Elysia({ prefix: "/assessments" })
       return { data: updated };
     },
     {
+      requireAuth: true,
       params: t.Object({ id: t.String() }),
       detail: {
         tags: ["Avaliações"],
@@ -69,10 +88,10 @@ export const assessmentsRoutes = new Elysia({ prefix: "/assessments" })
       },
     }
   )
+  // contestar a data, com um motivo opcional
   .post(
     "/:id/contest",
-    async ({ params, body, request, status }) => {
-      const actor = await resolveOptionalActor(request.headers);
+    async ({ params, body, actor, status }) => {
       const updated = await contestAssessment(params.id, actor, body?.reason);
       if (!updated) {
         return status(404, apiError("NOT_FOUND", "Avaliação não encontrada."));
@@ -80,6 +99,7 @@ export const assessmentsRoutes = new Elysia({ prefix: "/assessments" })
       return { data: updated };
     },
     {
+      requireAuth: true,
       params: t.Object({ id: t.String() }),
       body: t.Optional(
         t.Object({
@@ -92,20 +112,51 @@ export const assessmentsRoutes = new Elysia({ prefix: "/assessments" })
       },
     }
   )
-  .delete(
-    "/:id",
-    async ({ params, status }) => {
-      const removed = await deleteAssessment(params.id);
-      if (!removed) {
+  // so docentes e admin podem marcar uma data como oficial
+  .post(
+    "/:id/official",
+    async ({ params, actor, status }) => {
+      if (!hasRole(actor, "teacher", "admin")) {
+        return status(
+          403,
+          apiError("FORBIDDEN", "Só docentes podem marcar uma data como oficial.")
+        );
+      }
+      const updated = await markAssessmentOfficial(params.id, actor);
+      if (!updated) {
         return status(404, apiError("NOT_FOUND", "Avaliação não encontrada."));
       }
-      return { data: { deleted: true } };
+      return { data: updated };
     },
     {
+      requireAuth: true,
       params: t.Object({ id: t.String() }),
       detail: {
         tags: ["Avaliações"],
-        summary: "Remover avaliação por ID",
+        summary: "Marcar a data de uma avaliação como oficial (docente/admin)",
+      },
+    }
+  )
+  // so quem registou a avaliacao (ou o admin) a pode apagar
+  .delete(
+    "/:id",
+    async ({ params, actor, status }) => {
+      const assessment = await findAssessment(params.id);
+      if (!assessment) {
+        return status(404, apiError("NOT_FOUND", "Avaliação não encontrada."));
+      }
+      if (assessment.createdBy !== actor.id && !hasRole(actor, "admin")) {
+        return status(403, apiError("FORBIDDEN", "Só quem registou a avaliação a pode remover."));
+      }
+      await deleteAssessment(params.id);
+      return { data: { deleted: true } };
+    },
+    {
+      requireAuth: true,
+      params: t.Object({ id: t.String() }),
+      detail: {
+        tags: ["Avaliações"],
+        summary: "Remover avaliação (autor ou admin)",
       },
     }
   );
