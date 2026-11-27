@@ -1,3 +1,4 @@
+// uma uc do catalogo: sigla, nome, ano curricular e semestre
 export type SeedUnit = readonly [
   acronym: string,
   name: string,
@@ -5,6 +6,7 @@ export type SeedUnit = readonly [
   semester: 1 | 2,
 ];
 
+// um curso do catalogo com as suas ucs
 export interface SeedCourse {
   code: string;
   name: string;
@@ -12,7 +14,7 @@ export interface SeedCourse {
   units: readonly SeedUnit[];
 }
 
-/** Planos de estudos oficiais da ESTG · IPVC (ipvc.pt/estg/cursos/...). */
+// planos de estudos oficiais dos cursos da estg do ipvc
 export const IPVC_COURSES: readonly SeedCourse[] = [
   {
     code: "EI",

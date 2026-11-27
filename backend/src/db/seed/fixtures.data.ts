@@ -1,5 +1,8 @@
 import type { AssessmentDoc } from "../models";
 
+// dados de exemplo para o seed: avaliacoes e contas de teste
+
+// uma avaliacao de exemplo, ligada a uc pela sigla
 export interface SeedAssessmentFixture {
   acronym: string;
   type: AssessmentDoc["type"];
@@ -10,10 +13,12 @@ export interface SeedAssessmentFixture {
   weight: number;
   classScope: string;
   status: AssessmentDoc["status"];
+  /** quantos colegas falsos confirmaram a data */
   confirmationsCount: number;
   source: AssessmentDoc["source"];
 }
 
+// avaliacoes de exemplo de engenharia informatica, 1 ano
 export const SAMPLE_ASSESSMENTS: readonly SeedAssessmentFixture[] = [
   {
     acronym: "ALGA",
@@ -140,4 +145,31 @@ export const SAMPLE_ASSESSMENTS: readonly SeedAssessmentFixture[] = [
     confirmationsCount: 0,
     source: { type: "official_teacher", label: "Mapa oficial de avaliações" },
   },
+];
+
+// conta de teste com o papel que vai ter
+export interface SeedTestAccount {
+  name: string;
+  email: string;
+  role: "student" | "delegate" | "teacher" | "admin";
+  studentNumber?: string;
+}
+
+// palavra passe igual em todas as contas de teste (so para desenvolvimento)
+export const TEST_ACCOUNT_PASSWORD = "unisync123";
+
+// ucs de ei 1 ano onde os alunos de teste ficam inscritos, na turma a
+export const TEST_STUDENT_UNITS = ["ALGA", "AED", "AM", "ASC", "MD"];
+
+// uma conta por papel, para testar todos os casos com login facil
+export const TEST_ACCOUNTS: SeedTestAccount[] = [
+  { name: "Aluno Teste", email: "aluno@ipvc.pt", role: "student", studentNumber: "202300001" },
+  {
+    name: "Delegada Teste",
+    email: "delegado@ipvc.pt",
+    role: "delegate",
+    studentNumber: "202300002",
+  },
+  { name: "Docente Teste", email: "docente@ipvc.pt", role: "teacher" },
+  { name: "Admin Teste", email: "admin@ipvc.pt", role: "admin" },
 ];

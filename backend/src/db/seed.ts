@@ -1,13 +1,24 @@
 import { ObjectId } from "mongodb";
+import { env } from "../config/env";
 import { DEFAULT_CLASSES } from "../lib/academic";
+import { auth } from "../lib/auth";
 import { SEMESTER_END_UTC, SEMESTER_START_UTC } from "../lib/date";
 import { getCollections } from "./collections";
 import { ensureIndexes } from "./indexes";
 import type { AssessmentDoc, CourseUnitDoc, ProposalDoc, ProposalVoteChoice } from "./models";
-import { connectMongo, disconnectMongo } from "./mongo";
+import { connectMongo, disconnectMongo, getDb } from "./mongo";
 import { IPVC_COURSES } from "./seed/catalog.data";
-import { SAMPLE_ASSESSMENTS } from "./seed/fixtures.data";
+import {
+  SAMPLE_ASSESSMENTS,
+  TEST_ACCOUNT_PASSWORD,
+  TEST_ACCOUNTS,
+  TEST_STUDENT_UNITS,
+} from "./seed/fixtures.data";
 
+// script que enche a base de dados com dados de exemplo (bun run db:seed)
+// pode correr varias vezes: o que ja existe nao e duplicado
+
+// cria votos falsos numa proposta, com ids de utilizador inventados
 async function seedVotes(
   proposalId: ObjectId,
   counts: { for: number; against: number; abstain: number },
@@ -15,6 +26,7 @@ async function seedVotes(
   now: Date
 ) {
   const c = getCollections();
+  // lista com um elemento por voto, por exemplo 3 a favor = for, for, for
   const choices: ProposalVoteChoice[] = [
     ...Array<ProposalVoteChoice>(counts.for).fill("for"),
     ...Array<ProposalVoteChoice>(counts.against).fill("against"),
@@ -32,6 +44,8 @@ async function seedVotes(
   );
 }
 
+// cria os cursos e as ucs do ipvc
+// usa upsert com setOnInsert: cria se nao existir e nao mexe se ja existir
 async function seedCatalog(now: Date): Promise<void> {
   const c = getCollections();
   let totalUnits = 0;
@@ -86,6 +100,8 @@ async function seedCatalog(now: Date): Promise<void> {
   );
 }
 
+// cria as avaliacoes de exemplo, so se o semestre ainda nao tiver nenhuma
+// devolve os ids das avaliacoes de md e aed, que as propostas de exemplo usam
 async function seedAssessments(
   termId: ObjectId,
   unitByAcronym: Map<string, CourseUnitDoc>,
@@ -94,6 +110,7 @@ async function seedAssessments(
   const c = getCollections();
   const existingCount = await c.assessments.countDocuments({ academicTermId: termId });
 
+  // ja ha avaliacoes: so procura os ids de md e aed para as propostas
   if (existingCount > 0) {
     const mdUnit = unitByAcronym.get("MD");
     const aedUnit = unitByAcronym.get("AED");
@@ -115,6 +132,7 @@ async function seedAssessments(
     const unit = unitByAcronym.get(item.acronym);
     if (!unit) continue;
 
+    // guarda os ids das avaliacoes que vao ter propostas
     const id = new ObjectId();
     if (item.acronym === "MD" && item.weekNumber === 9) mdAssessmentId = id;
     if (item.acronym === "AED" && item.weekNumber === 6) aedAssessmentId = id;
@@ -133,6 +151,7 @@ async function seedAssessments(
       source: item.source,
       status: item.status,
       createdBy: "seed-delegate",
+      // confirmacoes falsas para a avaliacao parecer confirmada por colegas
       confirmations: Array.from({ length: item.confirmationsCount }, (_, idx) => ({
         userId: `seed-student-${idx + 1}`,
         confirmedAt: now,
@@ -151,6 +170,8 @@ async function seedAssessments(
   return { mdAssessmentId, aedAssessmentId };
 }
 
+// cria duas propostas de exemplo, so se o semestre ainda nao tiver nenhuma
+// uma aberta (md) e uma ja confirmada pelo docente (aed)
 async function seedProposals(
   termId: ObjectId,
   unitByAcronym: Map<string, CourseUnitDoc>,
@@ -185,6 +206,7 @@ async function seedProposals(
       proposedWeekNumber: 10,
       quorumPercent: 50,
       eligibleVotersCount: 42,
+      // prazo daqui a 2 dias para continuar aberta
       deadlineAt: new Date(Date.now() + 2 * 86_400_000),
       status: "open",
       createdAt: now,
@@ -238,12 +260,80 @@ async function seedProposals(
   console.log("[seed] Propostas e votos predefinidos criados.");
 }
 
+// inscreve um utilizador de teste nas ucs de exemplo, na turma a
+async function seedTestEnrollments(userId: string, termId: ObjectId, eiUnits: CourseUnitDoc[]) {
+  const c = getCollections();
+  const now = new Date();
+  for (const unit of eiUnits.filter((u) => TEST_STUDENT_UNITS.includes(u.acronym))) {
+    await c.enrollments.updateOne(
+      { userId, courseUnitId: unit._id, academicTermId: termId },
+      {
+        $setOnInsert: {
+          _id: new ObjectId(),
+          userId,
+          courseUnitId: unit._id,
+          academicTermId: termId,
+          className: "Turma A",
+          isRetake: false,
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+      { upsert: true }
+    );
+  }
+}
+
+// cria uma conta de teste para cada papel (aluno, delegado, docente, admin)
+// nunca corre em producao
+async function seedTestAccounts(termId: ObjectId, eiUnits: CourseUnitDoc[]) {
+  if (env.nodeEnv === "production") {
+    console.log("[seed] Produção: contas de teste ignoradas.");
+    return;
+  }
+
+  const users = getDb().collection("user");
+  for (const account of TEST_ACCOUNTS) {
+    const existing = await users.findOne({ email: account.email });
+    if (!existing) {
+      // a conta e criada pelo better auth para a palavra passe ficar encriptada
+      await auth.api.createUser({
+        body: {
+          email: account.email,
+          password: TEST_ACCOUNT_PASSWORD,
+          name: account.name,
+          data: {
+            studentNumber: account.studentNumber,
+            courseId: "EI",
+            curricularYear: 1,
+          },
+        },
+      });
+    }
+
+    // define o papel depois de criar, porque o createUser so aceita admin ou user
+    await users.updateOne({ email: account.email }, { $set: { role: account.role } });
+
+    // alunos e delegados ficam inscritos nas ucs que tem avaliacoes de exemplo
+    if (account.role === "student" || account.role === "delegate") {
+      const user = await users.findOne({ email: account.email });
+      if (user) await seedTestEnrollments(user._id.toHexString(), termId, eiUnits);
+    }
+  }
+
+  console.log(
+    `[seed] Contas de teste prontas: ${TEST_ACCOUNTS.map((a) => a.email).join(", ")} (palavra-passe: ${TEST_ACCOUNT_PASSWORD}).`
+  );
+}
+
+// ordem do seed: semestre, catalogo, contas de teste, avaliacoes e propostas
 async function seed() {
   const db = await connectMongo();
   await ensureIndexes(db);
   const c = getCollections(db);
   const now = new Date();
 
+  // semestre letivo de exemplo (1 semestre de 2025/26)
   const term = await c.academicTerms.findOneAndUpdate(
     { academicYear: "2025/26", semester: 1 },
     {
@@ -268,16 +358,19 @@ async function seed() {
 
   await seedCatalog(now);
 
+  // os dados de exemplo sao todos de engenharia informatica
   const eiCourse = await c.courses.findOne({ institution: "UNIPVC", code: "EI" });
   if (!eiCourse) return;
 
   const eiUnits = await c.courseUnits.find({ courseId: eiCourse._id }).toArray();
+  await seedTestAccounts(term._id, eiUnits);
   const unitByAcronym = new Map(eiUnits.map((u) => [u.acronym, u]));
 
   const ids = await seedAssessments(term._id, unitByAcronym, now);
   await seedProposals(term._id, unitByAcronym, ids, now);
 }
 
+// fecha sempre a ligacao ao mongo no fim, mesmo com erro
 seed()
   .catch((error) => {
     console.error("[seed] Erro ao executar seed:", error);

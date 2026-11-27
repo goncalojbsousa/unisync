@@ -44,3 +44,12 @@ Endereços locais:
 - Frontend: `http://localhost:5173`
 - API: `http://localhost:3000/api/v1/health`
 - OpenAPI: `http://localhost:3000/docs`
+
+Contas de teste criadas pelo `bun run db:seed` (fora de produção), todas com a palavra-passe `unisync123`:
+
+| Papel    | Email              |
+| -------- | ------------------ |
+| Aluno    | `aluno@ipvc.pt`    |
+| Delegado | `delegado@ipvc.pt` |
+| Docente  | `docente@ipvc.pt`  |
+| Admin    | `admin@ipvc.pt`    |
