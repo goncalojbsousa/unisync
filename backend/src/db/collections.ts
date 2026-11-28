@@ -14,6 +14,8 @@ import type {
 } from "./models";
 import { getDb } from "./mongo";
 
+// nomes das colecoes no mongodb
+// as colecoes do better auth (user, session, account) sao geridas por ele
 export const COLLECTIONS = {
   academicTerms: "academic_terms",
   courses: "courses",
@@ -28,6 +30,7 @@ export const COLLECTIONS = {
   notifications: "notifications",
 } as const;
 
+// colecoes ja tipadas com o modelo de cada documento
 export interface UniSyncCollections {
   academicTerms: Collection<AcademicTermDoc>;
   courses: Collection<CourseDoc>;
@@ -42,6 +45,8 @@ export interface UniSyncCollections {
   notifications: Collection<NotificationDoc>;
 }
 
+// atalho para aceder a todas as colecoes com tipos
+// usa a base de dados principal se nao for passada outra
 export function getCollections(db: Db = getDb()): UniSyncCollections {
   return {
     academicTerms: db.collection<AcademicTermDoc>(COLLECTIONS.academicTerms),

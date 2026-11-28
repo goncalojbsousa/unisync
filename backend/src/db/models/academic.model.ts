@@ -1,12 +1,14 @@
 import type { ObjectId } from "mongodb";
 
+// papeis possiveis de um utilizador (guardados no campo role do better auth)
 export type UserRole = "student" | "delegate" | "teacher" | "admin";
 
 export type SemesterNumber = 1 | 2;
 
+// semestre letivo, so um deve estar ativo de cada vez
 export interface AcademicTermDoc {
   _id: ObjectId;
-  /** Ex.: "2025/26" */
+  /** ano letivo, por exemplo 2025/26 */
   academicYear: string;
   semester: SemesterNumber;
   startDate: Date;
@@ -17,46 +19,50 @@ export interface AcademicTermDoc {
   updatedAt: Date;
 }
 
+// curso da instituicao, por exemplo engenharia informatica
 export interface CourseDoc {
   _id: ObjectId;
-  /** Ex.: "Engenharia Informática" */
+  /** nome completo do curso */
   name: string;
-  /** Ex.: "EI" */
+  /** sigla do curso, por exemplo ei */
   code: string;
-  /** Ex.: "Escola Superior de Tecnologia e Gestão" */
+  /** escola a que o curso pertence */
   school: string;
-  /** Ex.: "UNIPVC" */
+  /** instituicao, por exemplo unipvc */
   institution: string;
   yearsCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
 
+// unidade curricular (uc) de um curso
 export interface CourseUnitDoc {
   _id: ObjectId;
   courseId: ObjectId;
-  /** Ex.: "Sistemas de Informação em Rede" */
+  /** nome completo da uc */
   name: string;
-  /** Ex.: "SIR" */
+  /** sigla da uc, por exemplo sir */
   acronym: string;
   curricularYear: number;
   semester: SemesterNumber;
-  /** Turmas disponíveis, ex.: ["Turma A", "Turma B", "Turma C"] */
+  /** turmas disponiveis, por exemplo turma a, turma b e turma c */
   classes: string[];
-  /** IDs de utilizadores (Better Auth) com papel docente */
+  /** ids dos docentes da uc (utilizadores do better auth) */
   teacherIds: string[];
   createdAt: Date;
   updatedAt: Date;
 }
 
+// inscricao de um aluno numa uc e turma, num semestre
 export interface EnrollmentDoc {
   _id: ObjectId;
+  /** id do utilizador no better auth */
   userId: string;
   courseUnitId: ObjectId;
   academicTermId: ObjectId;
-  /** Ex.: "Turma A" */
+  /** turma do aluno nesta uc, por exemplo turma a */
   className: string;
-  /** Indica se é uma UC em atraso relativamente ao ano curricular do estudante */
+  /** true se a uc for de um ano abaixo do ano do aluno (cadeira em atraso) */
   isRetake: boolean;
   createdAt: Date;
   updatedAt: Date;

@@ -4,7 +4,9 @@ import { ensureIndexes } from "./db/indexes";
 import { connectMongo, disconnectMongo } from "./db/mongo";
 import { io, socketEngine } from "./ws/socket";
 
+// arranque do servidor: liga ao mongo, cria os indices e abre a porta http
 async function bootstrap() {
+  // se o mongo estiver desligado o servidor arranca na mesma e avisa
   try {
     await connectMongo();
     await ensureIndexes();
@@ -17,6 +19,7 @@ async function bootstrap() {
   }
 
   const app = createApp();
+  // o socket.io usa o mesmo servidor http do bun para os websockets
   const { websocket } = socketEngine.handler();
 
   app.listen(
@@ -33,6 +36,7 @@ async function bootstrap() {
     }
   );
 
+  // ao parar o servidor (ctrl+c) fecha o socket.io e a ligacao ao mongo
   const shutdown = async (signal: string) => {
     console.log(`\n[api] A encerrar servidor (${signal})...`);
     await io.close();
