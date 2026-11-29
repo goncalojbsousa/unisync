@@ -11,15 +11,8 @@ export async function createProposalApi(proposal: ProposalItem): Promise<Proposa
     method: "POST",
     body: JSON.stringify({
       assessmentId: proposal.assessmentId,
-      unitAcronym: proposal.unitAcronym,
-      unitName: proposal.unitName,
-      classScope: proposal.classScope,
-      assessmentType: proposal.assessmentType,
       title: proposal.title,
       justification: proposal.justification,
-      authorName: proposal.authorName,
-      currentDate: proposal.currentDate,
-      currentTime: proposal.currentTime,
       proposedDate: proposal.proposedDate,
       proposedTime: proposal.proposedTime,
       deadlineDate: proposal.deadlineDate,
@@ -37,6 +30,18 @@ export async function voteProposalApi(
   const response = await apiRequest<ProposalItem>(`/proposals/${id}/vote`, {
     method: "PUT",
     body: JSON.stringify({ choice }),
+  });
+  return response.data;
+}
+
+export async function decideProposalApi(
+  id: string,
+  approved: boolean,
+  note?: string
+): Promise<ProposalItem> {
+  const response = await apiRequest<ProposalItem>(`/proposals/${id}/decision`, {
+    method: "POST",
+    body: JSON.stringify({ approved, ...(note?.trim() ? { note: note.trim() } : {}) }),
   });
   return response.data;
 }

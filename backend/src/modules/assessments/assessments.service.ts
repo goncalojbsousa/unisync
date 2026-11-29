@@ -174,21 +174,32 @@ export async function findAssessment(id: string): Promise<AssessmentDoc | null> 
   return getCollections().assessments.findOne({ _id: objectId });
 }
 
-// o docente (ou admin) confirma a data como oficial
+// o docente (ou admin) confirma a data como oficial (opcionalmente atualizando data e hora)
 // a rota ja verificou o papel antes de chamar esta funcao
 export async function markAssessmentOfficial(
   id: string,
-  actor: RequestActor
+  actor: RequestActor,
+  schedule?: { date?: string; time?: string }
 ): Promise<AssessmentDto | null> {
   const objectId = parseObjectId(id);
   if (!objectId) return null;
 
   const c = getCollections();
   const now = new Date();
+  const schedulePatch: Partial<AssessmentDoc> = {};
+
+  if (schedule?.date) {
+    const { date, hasTime } = parseDateAndOptionalTime(schedule.date, schedule.time);
+    schedulePatch.date = date;
+    schedulePatch.hasTime = hasTime;
+    schedulePatch.weekNumber = getSemesterWeekFromDateIso(schedule.date);
+  }
+
   const updated = await c.assessments.findOneAndUpdate(
     { _id: objectId },
     {
       $set: {
+        ...schedulePatch,
         status: "official",
         officialConfirmedBy: actor.id,
         officialConfirmedAt: now,
@@ -200,6 +211,69 @@ export async function markAssessmentOfficial(
   if (!updated) return null;
 
   const unit = await c.courseUnits.findOne({ _id: updated.courseUnitId });
+  return toAssessmentDto(updated, unit ?? undefined);
+}
+
+// edita os campos principais de uma avaliacao (admin ou docente)
+export async function updateAssessment(
+  id: string,
+  input: {
+    type?: CreateAssessmentInput["type"];
+    title?: string;
+    classScope?: string;
+    date?: string;
+    time?: string;
+    weight?: number;
+    status?: AssessmentDoc["status"];
+  },
+  actor: RequestActor
+): Promise<AssessmentDto | null> {
+  const objectId = parseObjectId(id);
+  if (!objectId) return null;
+
+  const c = getCollections();
+  const existing = await c.assessments.findOne({ _id: objectId });
+  if (!existing) return null;
+
+  const unit = await c.courseUnits.findOne({ _id: existing.courseUnitId });
+  const now = new Date();
+  const patch: Partial<AssessmentDoc> = { updatedAt: now };
+
+  if (input.type) {
+    patch.type = mapAssessmentTypeToDb(input.type);
+  }
+  if (input.title?.trim()) {
+    patch.title = input.title.trim();
+  }
+  if (input.classScope !== undefined) {
+    const normalized = normalizeClassScope(input.classScope);
+    if (unit && !isValidClassScope(unit, normalized)) return null;
+    patch.classScope = normalized;
+  }
+  if (input.date) {
+    const { date, hasTime } = parseDateAndOptionalTime(input.date, input.time);
+    patch.date = date;
+    patch.hasTime = hasTime;
+    patch.weekNumber = getSemesterWeekFromDateIso(input.date);
+  }
+  if (input.weight !== undefined) {
+    patch.weight = Math.round(input.weight);
+  }
+  if (input.status) {
+    patch.status = input.status;
+    if (input.status === "official") {
+      patch.officialConfirmedBy = actor.id;
+      patch.officialConfirmedAt = now;
+    }
+  }
+
+  const updated = await c.assessments.findOneAndUpdate(
+    { _id: objectId },
+    { $set: patch },
+    { returnDocument: "after" }
+  );
+  if (!updated) return null;
+
   return toAssessmentDto(updated, unit ?? undefined);
 }
 

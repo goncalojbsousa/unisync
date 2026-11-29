@@ -112,7 +112,7 @@ export const proposalsRoutes = new Elysia({ prefix: "/proposals" })
       },
     }
   )
-  // decisao do docente: so docente ou admin, e so em propostas approved
+  // decisao do docente: so docente ou admin, em propostas abertas ou aprovadas pela turma
   .post(
     "/:id/decision",
     async ({ params, body, actor, status }) => {
@@ -121,11 +121,8 @@ export const proposalsRoutes = new Elysia({ prefix: "/proposals" })
       }
       const proposal = await findProposal(params.id);
       if (!proposal) return status(404, notFound());
-      if (proposal.status !== "approved") {
-        return status(
-          409,
-          apiError("NOT_APPROVED", "Só propostas aprovadas pela turma podem ser decididas.")
-        );
+      if (proposal.status !== "approved" && proposal.status !== "open") {
+        return status(409, apiError("ALREADY_DECIDED", "Esta proposta já não pode ser decidida."));
       }
 
       const updated = await decideProposal(proposal, body.approved, body.note, actor);
