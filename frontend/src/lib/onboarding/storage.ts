@@ -17,11 +17,11 @@ export interface OnboardingState {
 
 export const DEFAULT_ONBOARDING_STATE: OnboardingState = {
   completed: false,
-  userName: "Inês Martins",
-  email: "ines.martins@ipvc.pt",
-  studentNumber: "202312345",
+  userName: "",
+  email: "",
+  studentNumber: "",
   courseId: "EI",
-  curricularYear: 3,
+  curricularYear: 1,
   isWorkingStudent: false,
   units: [],
 };

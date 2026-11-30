@@ -12,41 +12,7 @@ export interface AssessmentCandidate {
   time: string;
 }
 
-export const FALLBACK_CANDIDATES: AssessmentCandidate[] = [
-  {
-    id: "fallback-sir",
-    label: "Teste escrito de SIR · 10 nov. (Sem. 9)",
-    unitAcronym: "SIR",
-    unitName: "Sistemas de Informação em Rede",
-    classScope: "Turma A",
-    type: "Teste escrito",
-    date: "2025-11-10",
-    time: "10:00",
-  },
-  {
-    id: "fallback-redes",
-    label: "Teste prático de Redes · 12 nov. (Sem. 9)",
-    unitAcronym: "RC",
-    unitName: "Redes de Computadores",
-    classScope: "Turma A",
-    type: "Teste prático",
-    date: "2025-11-12",
-    time: "14:00",
-  },
-  {
-    id: "fallback-bd",
-    label: "Teste escrito de Bases de Dados · 13 nov. (Sem. 9)",
-    unitAcronym: "BD",
-    unitName: "Bases de Dados",
-    classScope: "Turma B",
-    type: "Teste escrito",
-    date: "2025-11-13",
-    time: "09:00",
-  },
-];
-
 export function buildProposalCandidates(assessments: DashboardAssessment[]): AssessmentCandidate[] {
-  if (assessments.length === 0) return FALLBACK_CANDIDATES;
   return assessments.map((item) => ({
     id: item.id,
     label: `${item.type} de ${item.unitAcronym} · ${formatShortProposalDate(item.date)} (Sem. ${item.week})`,
