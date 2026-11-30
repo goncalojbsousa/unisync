@@ -2,7 +2,13 @@
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
   import { userHasRole } from "$lib/auth/roles";
+  import NavIcon from "$lib/components/layout/NavIcon.svelte";
   import NotificationsMenu from "$lib/components/layout/NotificationsMenu.svelte";
+  import {
+    getSidebarSections,
+    getVisibleNavItems,
+    isNavItemActive,
+  } from "$lib/components/layout/navigation";
   import SidebarUserMenu from "$lib/components/layout/SidebarUserMenu.svelte";
   import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
   import Button from "$lib/components/ui/Button.svelte";
@@ -34,76 +40,15 @@
     children,
   }: Props = $props();
 
-  const navItems = [
-    { id: "calendario", label: "Calendário", href: "/" },
-    { id: "avaliacoes", label: "Avaliações", href: "/avaliacoes" },
-    { id: "docente", label: "Vista docente", href: "/#carga" },
-    { id: "perfil", label: "Perfil", href: "/perfil" },
-  ] as const;
-
-  // A "Vista docente" só aparece a docentes e administradores (sessão Better Auth)
   const canSeeTeacherView = $derived(userHasRole(page.data.user, "teacher", "admin"));
-  const visibleNavItems = $derived(
-    navItems.filter((item) => item.id !== "docente" || canSeeTeacherView)
-  );
+  const canSeeAdminView = $derived(userHasRole(page.data.user, "admin"));
+  const visibleNavItems = $derived(getVisibleNavItems(canSeeTeacherView, canSeeAdminView));
+  const sidebarSections = $derived(getSidebarSections(visibleNavItems));
 
   const activePath = $derived(page.url.pathname);
   const userInitials = $derived(getUserInitials(userName));
-
-  function isNavItemActive(itemId: (typeof navItems)[number]["id"]): boolean {
-    if (itemId === "calendario") return activePath === "/";
-    if (itemId === "avaliacoes") return activePath.startsWith("/avaliacoes");
-    if (itemId === "perfil") return activePath.startsWith("/perfil");
-    return false;
-  }
+  const mobileRolePrefix = $derived(userRoleLabel.split("·")[0]?.trim() || "Estudante");
 </script>
-
-{#snippet navIcon(id: (typeof navItems)[number]["id"])}
-  {#if id === "calendario"}
-    <svg viewBox="0 0 20 20" fill="none">
-      <rect x="3" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-      <rect x="11" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-      <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-      <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-    </svg>
-  {:else if id === "avaliacoes"}
-    <svg viewBox="0 0 20 20" fill="none">
-      <rect x="4" y="3" width="12" height="14" rx="2" stroke="currentColor" stroke-width="1.6" />
-      <path
-        d="M7.5 10L9.2 11.7L12.8 8.1"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
-  {:else if id === "docente"}
-    <svg viewBox="0 0 20 20" fill="none">
-      <path
-        d="M10 4L17 7.5L10 11L3 7.5L10 4Z"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linejoin="round"
-      />
-      <path
-        d="M6 9.5V13C6 14.4 7.8 15.5 10 15.5C12.2 15.5 14 14.4 14 13V9.5"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-      />
-    </svg>
-  {:else}
-    <svg viewBox="0 0 20 20" fill="none">
-      <circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.6" />
-      <path
-        d="M4.5 16.2C5.4 13.5 7.4 12.2 10 12.2C12.6 12.2 14.6 13.5 15.5 16.2"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-      />
-    </svg>
-  {/if}
-{/snippet}
 
 {#snippet openProposalButton()}
   {#if onOpenProposal}
@@ -145,12 +90,19 @@
       </div>
 
       <nav class="side-nav" aria-label="Navegação principal">
-        {#each visibleNavItems.filter((item) => item.id !== "perfil") as item (item.id)}
-          {@const isActive = isNavItemActive(item.id)}
-          <a class="nav-link" class:active={isActive} href={item.href}>
-            <span class="nav-icon" aria-hidden="true"> {@render navIcon(item.id)} </span>
-            <span>{item.label}</span>
-          </a>
+        {#each sidebarSections as section (section.id)}
+          <div class="nav-section">
+            <span class="nav-section-title">{section.title}</span>
+            <div class="nav-section-links">
+              {#each section.items as item (item.id)}
+                {@const isActive = isNavItemActive(item.id, activePath)}
+                <a class="nav-link" class:active={isActive} href={item.href}>
+                  <span class="nav-icon" aria-hidden="true"> <NavIcon id={item.id} /> </span>
+                  <span>{item.label}</span>
+                </a>
+              {/each}
+            </div>
+          </div>
         {/each}
       </nav>
     </div>
@@ -172,12 +124,12 @@
     <header class="mobile-header">
       <div class="mobile-brand">
         <BrandLogo theme="dark" />
-        <span class="mobile-sub">Estudante · 1.º semestre</span>
+        <span class="mobile-sub">{mobileRolePrefix} · 1.º semestre</span>
       </div>
       <div class="mobile-actions">
         {@render openProposalButton()}
         <NotificationsMenu count={notificationsCount} theme="dark" />
-        <span class="avatar-initials" aria-label={userName}>{userInitials}</span>
+        <span class="avatar-initials" title={userName}>{userInitials}</span>
       </div>
     </header>
 
@@ -211,10 +163,10 @@
 
   <nav class="bottom-nav" aria-label="Navegação inferior">
     {#each visibleNavItems as item (item.id)}
-      {@const isActive = isNavItemActive(item.id)}
+      {@const isActive = isNavItemActive(item.id, activePath)}
       <a class="bottom-link" class:active={isActive} href={item.href}>
-        <span class="bottom-icon" aria-hidden="true"> {@render navIcon(item.id)} </span>
-        <span>{item.label}</span>
+        <span class="bottom-icon" aria-hidden="true"> <NavIcon id={item.id} /> </span>
+        <span>{item.shortLabel ?? item.label}</span>
       </a>
     {/each}
   </nav>
@@ -288,7 +240,28 @@
   .side-nav {
     display: flex;
     flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .nav-section {
+    display: flex;
+    flex-direction: column;
     gap: 0.35rem;
+  }
+
+  .nav-section-title {
+    padding: 0 0.75rem;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--color-hero-muted);
+    opacity: 0.85;
+  }
+
+  .nav-section-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
   }
 
   .nav-link {
