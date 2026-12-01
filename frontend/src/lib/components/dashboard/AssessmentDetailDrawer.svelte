@@ -332,9 +332,10 @@
 
   .header-kicker,
   .section-kicker {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 
@@ -392,10 +393,11 @@
   }
 
   .date-month {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
     color: var(--color-primary);
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
   }
 
   .header-copy {
@@ -556,9 +558,10 @@
   }
 
   .detail-label {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 
@@ -604,9 +607,10 @@
   }
 
   .week-load-kicker {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 
@@ -615,7 +619,7 @@
     border-radius: var(--radius-pill);
     background-color: var(--color-bg-subtle);
     color: var(--color-text-secondary);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 

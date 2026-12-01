@@ -121,3 +121,28 @@ export function pickInitialWeek(weeks: PreviewWeek[]): number {
   const firstNonEmpty = weeks.find((item) => item.count > 0);
   return firstNonEmpty ? firstNonEmpty.week : 1;
 }
+
+/**
+ * Semana "de hoje" no semestre. Fora do semestre (o protótipo usa o calendário 2025/26),
+ * usa a semana antes da primeira semana crítica, para mostrar o que vem a seguir.
+ */
+export function getReferenceWeek(weeks: PreviewWeek[], today: Date = new Date()): number {
+  const iso = today.toISOString().slice(0, 10);
+  const dayDiff = Math.floor((Date.parse(iso) - SEMESTER_START_UTC) / 86_400_000);
+  if (dayDiff >= 0 && dayDiff < weeks.length * 7) return Math.floor(dayDiff / 7) + 1;
+  return Math.max(1, pickInitialWeek(weeks) - 1);
+}
+
+const WEEKDAYS_SHORT_PT = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
+
+export function getWeekdayShort(dateIso: string): string {
+  const [year, month, day] = dateIso.split("-").map(Number);
+  const dateObj = new Date(Date.UTC(year, (month || 1) - 1, day || 1));
+  return WEEKDAYS_SHORT_PT[dateObj.getUTCDay()] ?? "SEG";
+}
+
+export function getAssessmentSourceLabel(assessment: DashboardAssessment): string {
+  if (assessment.sourceKind === "moodle") return "Moodle";
+  if (assessment.sourceKind === "photo") return "Foto do slide";
+  return "Dito na aula";
+}

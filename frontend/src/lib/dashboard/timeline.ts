@@ -15,6 +15,7 @@ export interface TimelineTrack {
   classLabel: string;
   isRetake: boolean;
   colorVar: string;
+  colors: UcColors;
 }
 
 export const SEMESTER_WEEK_RANGES: readonly SemesterWeekMeta[] = [
@@ -35,16 +36,24 @@ export const SEMESTER_WEEK_RANGES: readonly SemesterWeekMeta[] = [
   { week: 15, range: "22–28 dez.", label: "22–28 dezembro" },
 ];
 
-const TRACK_COLOR_VARS = [
-  "var(--color-track-1)",
-  "var(--color-track-2)",
-  "var(--color-track-3)",
-  "var(--color-track-4)",
-  "var(--color-track-5)",
-  "var(--color-track-6)",
-  "var(--color-track-7)",
-  "var(--color-track-8)",
-] as const;
+export interface UcColors {
+  color: string;
+  soft: string;
+  ink: string;
+}
+
+const UC_COLOR_COUNT = 8;
+
+/** Cor, fundo suave e texto de cada UC, por ordem (tokens --uc-N em tokens.css). */
+export function getUcColors(index: number): UcColors {
+  const n = (Math.abs(Math.floor(index)) % UC_COLOR_COUNT) + 1;
+  return { color: `var(--uc-${n})`, soft: `var(--uc-${n}-soft)`, ink: `var(--uc-${n}-ink)` };
+}
+
+/** Variáveis CSS locais (--uc, --uc-soft, --uc-ink) para usar no atributo style. */
+export function ucStyle(colors: UcColors): string {
+  return `--uc: ${colors.color}; --uc-soft: ${colors.soft}; --uc-ink: ${colors.ink};`;
+}
 
 export const SEMESTER_START_UTC = Date.UTC(2025, 8, 15);
 export const SEMESTER_MIN_DATE = "2025-09-15";
@@ -55,23 +64,13 @@ export interface AcronymTint {
   text: string;
 }
 
-const ACRONYM_TINTS: readonly AcronymTint[] = [
-  { bg: "var(--color-tint-amber-bg)", text: "var(--color-tint-amber-text)" },
-  { bg: "var(--color-tint-blue-bg)", text: "var(--color-tint-blue-text)" },
-  { bg: "var(--color-tint-rose-bg)", text: "var(--color-tint-rose-text)" },
-  { bg: "var(--color-tint-green-bg)", text: "var(--color-tint-green-text)" },
-  { bg: "var(--color-tint-purple-bg)", text: "var(--color-tint-purple-text)" },
-  { bg: "var(--color-tint-teal-bg)", text: "var(--color-tint-teal-text)" },
-  { bg: "var(--color-tint-copper-bg)", text: "var(--color-tint-copper-text)" },
-  { bg: "var(--color-tint-plum-bg)", text: "var(--color-tint-plum-text)" },
-];
-
 export function getAcronymTint(index: number): AcronymTint {
-  return ACRONYM_TINTS[index % ACRONYM_TINTS.length];
+  const colors = getUcColors(index);
+  return { bg: colors.soft, text: colors.ink };
 }
 
 export function getTrackColorVar(index: number): string {
-  return TRACK_COLOR_VARS[index % TRACK_COLOR_VARS.length];
+  return getUcColors(index).color;
 }
 
 export function getSemesterWeekMeta(week: number): SemesterWeekMeta {
@@ -110,6 +109,7 @@ export function buildTimelineTracks(
       classLabel: unit.className || `${unit.curricularYear}.º ano`,
       isRetake: unit.isRetake,
       colorVar: getTrackColorVar(index),
+      colors: getUcColors(index),
     });
   }
 
@@ -124,6 +124,7 @@ export function buildTimelineTracks(
       classLabel: item.classScope,
       isRetake: false,
       colorVar: getTrackColorVar(index),
+      colors: getUcColors(index),
     });
   }
 

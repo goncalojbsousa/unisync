@@ -267,7 +267,7 @@
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    font-size: 0.64rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     opacity: 0;
     transform: scale(0.96);
@@ -375,7 +375,7 @@
 
   .ev-date-weight {
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: var(--text-2xs);
     color: var(--color-text-muted);
     white-space: nowrap;
   }

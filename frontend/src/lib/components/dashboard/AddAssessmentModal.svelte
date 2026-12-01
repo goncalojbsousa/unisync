@@ -422,9 +422,10 @@
 
 <style>
   .pane-kicker {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 
@@ -627,10 +628,11 @@
   }
 
   .live-month {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
     color: var(--color-primary);
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
   }
 
   .live-info {
@@ -667,7 +669,7 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-load-medium-bg);
     color: var(--color-load-medium-text);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 

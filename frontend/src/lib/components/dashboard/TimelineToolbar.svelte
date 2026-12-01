@@ -166,7 +166,7 @@
   }
 
   .filter-chip-label {
-    font-size: 0.64rem;
+    font-size: var(--text-2xs);
     font-weight: 500;
     color: var(--color-text-muted);
     user-select: none;

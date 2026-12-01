@@ -291,7 +291,7 @@
 
   .corner-sub {
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: var(--text-2xs);
     color: var(--color-text-muted);
   }
 
@@ -353,7 +353,7 @@
   }
 
   .week-dates {
-    font-size: 0.65rem;
+    font-size: var(--text-2xs);
     color: var(--color-text-muted);
     font-weight: 400;
   }
@@ -362,7 +362,7 @@
     display: inline-flex;
     align-items: center;
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     padding: 1px 0;
     border-radius: var(--radius-pill);
@@ -431,13 +431,13 @@
 
   .track-meta {
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: var(--text-2xs);
     color: var(--color-text-muted);
   }
 
   .track-tag {
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     padding: 1px 5px;
     border: 1px solid var(--color-border);
@@ -480,7 +480,7 @@
     align-items: center;
     gap: 0.375rem;
     font-family: var(--font-mono);
-    font-size: 0.64rem;
+    font-size: var(--text-2xs);
     color: var(--color-text-muted);
   }
 
