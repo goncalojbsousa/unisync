@@ -92,7 +92,8 @@
   .kicker {
     font-size: var(--text-eyebrow);
     font-weight: 700;
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 

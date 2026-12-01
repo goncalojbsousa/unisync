@@ -461,9 +461,10 @@
 
   .group-header {
     padding: 0.4rem 0.625rem 0.2rem;
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     text-transform: uppercase;
     color: var(--color-text-muted);
   }

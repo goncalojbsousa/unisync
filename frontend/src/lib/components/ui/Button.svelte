@@ -3,11 +3,12 @@
 
   interface Props {
     type?: "button" | "submit" | "reset";
-    variant?: "primary" | "secondary" | "ghost" | "danger";
-    size?: "md" | "sm";
+    variant?: "primary" | "secondary" | "ghost" | "danger" | "dark";
+    size?: "md" | "sm" | "lg";
     disabled?: boolean;
     loading?: boolean;
     fullWidth?: boolean;
+    ariaLabel?: string;
     onclick?: () => void;
     children: Snippet;
   }
@@ -19,6 +20,7 @@
     disabled = false,
     loading = false,
     fullWidth = false,
+    ariaLabel,
     onclick,
     children,
   }: Props = $props();
@@ -30,6 +32,7 @@
   class:full-width={fullWidth}
   disabled={disabled || loading}
   aria-busy={loading}
+  aria-label={ariaLabel}
   {onclick}
 >
   {#if loading}
@@ -44,22 +47,42 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-height: var(--control-height);
-    padding: 0 var(--space-5);
+    height: var(--button-height);
+    padding: 0 var(--space-4);
     border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    color: var(--color-text);
     font-size: var(--text-sm);
-    font-weight: 700;
+    font-weight: 600;
+    white-space: nowrap;
     transition:
       background-color var(--transition-fast),
       border-color var(--transition-fast),
       color var(--transition-fast),
-      box-shadow var(--transition-fast);
+      transform var(--transition-press);
+  }
+
+  .btn :global(svg) {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: var(--press-scale);
   }
 
   .btn-sm {
-    min-height: 2.25rem;
-    padding: 0 var(--space-4);
-    font-size: var(--text-xs);
+    height: var(--button-height-sm);
+    padding: 0 var(--space-3);
+    font-size: 0.8125rem;
+  }
+
+  .btn-lg {
+    height: 2.875rem;
+    font-size: 0.90625rem;
+    font-weight: 700;
   }
 
   .full-width {
@@ -68,60 +91,51 @@
 
   .btn-primary {
     background-color: var(--color-primary);
+    border-color: var(--color-primary);
     color: var(--color-primary-text);
-    border: 1px solid transparent;
-    box-shadow: var(--shadow-tactile-cta);
+    font-weight: 700;
   }
 
-  .btn-primary:hover:not(:disabled) {
-    background-color: var(--color-primary-hover);
-  }
-
-  .btn-primary:active:not(:disabled) {
-    background-color: var(--color-primary-active);
-  }
-
-  .btn-primary:disabled {
-    background-color: var(--color-disabled-bg);
-    color: var(--color-disabled-text);
-    border-color: transparent;
-    box-shadow: none;
-    cursor: not-allowed;
-  }
-
+  .btn-dark,
   .btn-secondary {
-    background-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
-    border: 1px solid transparent;
-    box-shadow: var(--shadow-tactile-xs);
-  }
-
-  .btn-secondary:hover:not(:disabled) {
-    background-color: var(--color-hero-card);
-  }
-
-  .btn-ghost {
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-tactile-xs);
-  }
-
-  .btn-ghost:hover:not(:disabled) {
-    background-color: var(--color-surface-card);
-    border-color: var(--color-border-strong);
+    background-color: var(--color-text);
+    border-color: var(--color-text);
+    color: var(--color-on-dark);
+    font-weight: 700;
   }
 
   .btn-danger {
-    background-color: var(--color-surface);
     color: var(--color-danger);
-    border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-tactile-xs);
   }
 
-  .btn-danger:hover:not(:disabled) {
-    background-color: var(--color-danger-bg);
-    border-color: var(--color-danger-border);
+  .btn:disabled {
+    background-color: var(--color-disabled-bg);
+    border-color: var(--color-disabled-bg);
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-ghost:hover:not(:disabled) {
+      background-color: var(--color-bg-subtle);
+      border-color: var(--color-border-strong);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--color-primary-hover);
+      border-color: var(--color-primary-hover);
+    }
+
+    .btn-dark:hover:not(:disabled),
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--ink-hover);
+      border-color: var(--ink-hover);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: var(--color-danger-bg);
+      border-color: var(--color-danger-border);
+    }
   }
 
   .spinner {

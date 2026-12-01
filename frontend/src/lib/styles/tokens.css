@@ -1,108 +1,200 @@
 /* ==========================================================================
    UniSync — Design Tokens (Variáveis CSS)
-   Guarda aqui as cores, tipografia, raios e espaçamentos globais da app.
+   Sistema visual: preto e laranja, neutros frios, Manrope + JetBrains Mono.
+   1. Primitivas (paleta)  2. Tokens semânticos usados pelos componentes.
    ========================================================================== */
 
 :root {
+  /* ---------- 1. Primitivas ---------- */
+
+  /* Laranja da marca (tirado do logo) */
+  --orange: #f2a72e;
+  --orange-hover: #e9991d;
+  --orange-soft: #fff5e3;
+  --orange-soft-hover: #ffedcc;
+  --orange-ink: #8c5a00;
+  --orange-ring: rgba(242, 167, 46, 0.45);
+  --orange-wash: rgba(242, 167, 46, 0.08);
+  --orange-selection: #fde2b4;
+
+  /* Neutros frios */
+  --ink: #101828;
+  --ink-hover: #1d2939;
+  --ink-2: #344054;
+  --ink-3: #667085;
+  --ink-4: #98a2b3; /* só decorativo: falha contraste em texto */
+  --line: #e4e7ec;
+  --line-strong: #d0d5dd;
+  --line-axis: #cfd4dc;
+  --line-soft: #f0f2f5;
+  --page: #ffffff;
+  --tint: #f7f8fa;
+  --tint-weekend: #fcfcfd;
+  --white: #ffffff;
+
+  /* Carga semanal */
+  --calm: #12b76a;
+  --calm-soft: #ecfdf3;
+  --calm-ink: #067647;
+  --heavy: #f04438;
+  --heavy-soft: #fef3f2;
+  --heavy-wash: #fffbfa;
+  --heavy-ink: #b42318;
+  --bar-future: #c5cbd6;
+  --bar-past: #e4e7ec;
+
+  /* Informação (por confirmar) */
+  --blue: #528bff;
+  --blue-soft: #eff4ff;
+  --blue-ink: #1d4fb8;
+
+  /* Sidebar grafite */
+  --side-bg: #16181d;
+  --side-hover: #1c1e24;
+  --side-card: #20232a;
+  --side-line: #2d313a;
+  --side-muted: #9aa1ad;
+  --side-text: #c5c9d1;
+
+  /* Cores das UCs (cor, fundo suave, texto) */
+  --uc-1: #3e63dd;
+  --uc-1-soft: #eef2ff;
+  --uc-1-ink: #3e5bb8;
+  --uc-2: #0e9384;
+  --uc-2-soft: #e6f6f4;
+  --uc-2-ink: #0e7c70;
+  --uc-3: #dd2590;
+  --uc-3-soft: #fdf0f8;
+  --uc-3-ink: #c11574;
+  --uc-4: #7a5af8;
+  --uc-4-soft: #f4f1ff;
+  --uc-4-ink: #6941c6;
+  --uc-5: #e62e05;
+  --uc-5-soft: #fff4ed;
+  --uc-5-ink: #c4320a;
+  --uc-6: #0086c9;
+  --uc-6-soft: #f0f9ff;
+  --uc-6-ink: #026aa2;
+  --uc-7: #4ca30d;
+  --uc-7-soft: #f3fee7;
+  --uc-7-ink: #3b7c0f;
+  --uc-8: #ba24d5;
+  --uc-8-soft: #fdf4ff;
+  --uc-8-ink: #9f1ab1;
+
+  /* ---------- 2. Tokens semânticos ---------- */
+
   /* Marca / Destaque */
-  --color-primary: #f2be42;
-  --color-primary-hover: #e7b02f;
-  --color-primary-active: #d9a020;
-  --color-primary-soft: #fdf6e3;
-  --color-primary-text: #272623;
-  --color-primary-border: rgba(217, 160, 32, 0.35);
+  --color-primary: var(--orange);
+  --color-primary-hover: var(--orange-hover);
+  --color-primary-active: var(--orange-hover);
+  --color-primary-soft: var(--orange-soft);
+  --color-primary-text: var(--side-bg);
+  --color-primary-ink: var(--orange-ink);
+  --color-primary-border: var(--orange-ring);
 
-  /* Superfícies claras */
-  --color-bg: #ffffff;
-  --color-page-bg: #f8f7f3;
-  --color-bg-subtle: #f2f0ea;
-  --color-surface: #ffffff;
-  --color-surface-card: #faf9f5;
-  --color-surface-muted: #eeece5;
+  /* Superfícies */
+  --color-bg: var(--page);
+  --color-page-bg: var(--page);
+  --color-bg-subtle: var(--tint);
+  --color-surface: var(--page);
+  --color-surface-card: var(--tint);
+  --color-surface-muted: var(--line-soft);
 
-  /* Superfícies escuras (painel institucional / destaque) */
-  --color-hero-bg: #232320;
-  --color-hero-card: #2d2d29;
-  --color-hero-border: #3c3b36;
-  --color-hero-text: #ffffff;
-  --color-hero-muted: #a6a49c;
+  /* Superfícies escuras (sidebar, cabeçalho móvel) */
+  --color-hero-bg: var(--side-bg);
+  --color-hero-card: var(--side-card);
+  --color-hero-border: var(--side-line);
+  --color-hero-hover: var(--side-hover);
+  --color-hero-text: var(--white);
+  --color-hero-link: var(--side-text);
+  --color-hero-muted: var(--side-muted);
 
   /* Texto */
-  --color-text: #272623;
-  --color-text-secondary: #62615b;
-  --color-text-muted: #8e8c84;
+  --color-text: var(--ink);
+  --color-text-secondary: var(--ink-2);
+  --color-text-muted: var(--ink-3);
+  --color-text-decor: var(--ink-4);
+  --color-on-dark: var(--white);
 
   /* Bordas */
-  --color-border: #e6e3da;
-  --color-border-subtle: #efece4;
-  --color-border-hairline: #f4f2ec;
-  --color-border-strong: #d0ccc0;
-  --color-border-focus: #2c2b28;
+  --color-border: var(--line);
+  --color-border-subtle: var(--line-soft);
+  --color-border-hairline: var(--line-soft);
+  --color-border-strong: var(--line-strong);
+  --color-border-focus: var(--ink);
+  --color-rule: var(--ink);
 
   /* Estados semânticos */
-  --color-success: #35754a;
-  --color-warning: #8a5b14;
-  --color-info-bg: #f2f0ea;
-  --color-info-text: #62615b;
-  --color-danger: #c44a41;
-  --color-danger-bg: #fdf6f5;
-  --color-danger-border: rgba(196, 74, 65, 0.22);
-  --color-alert-bg: #ffffff;
-  --color-alert-border: #e6e3da;
+  --color-success: var(--calm-ink);
+  --color-success-bg: var(--calm-soft);
+  --color-warning: var(--orange-ink);
+  --color-info-bg: var(--blue-soft);
+  --color-info-text: var(--blue-ink);
+  --color-info-dot: var(--blue);
+  --color-danger: var(--heavy-ink);
+  --color-danger-bg: var(--heavy-soft);
+  --color-danger-border: rgba(240, 68, 56, 0.28);
+  --color-alert-bg: var(--page);
+  --color-alert-border: var(--line);
 
   /* Estados desativados */
-  --color-disabled-bg: #eeede8;
-  --color-disabled-text: #8a8880;
+  --color-disabled-bg: var(--line-soft);
+  --color-disabled-text: var(--ink-3);
 
-  /* Carga semanal (mapa de calor das 15 semanas) */
-  --color-load-low-bg: #f4f3ee;
-  --color-load-low-text: #6e6c65;
-  --color-load-medium-bg: #fcf4df;
-  --color-load-medium-text: #8a5b14;
-  --color-load-high-bg: #fae4e2;
-  --color-load-high-text: #b33c33;
-  --color-load-high-border: rgba(196, 74, 65, 0.72);
-  --color-critical-col-bg: #fdf7f6;
-  --color-critical-card-border: #edd7d4;
+  /* Carga semanal: calma, moderada, sobrecarregada */
+  --color-load-low: var(--calm);
+  --color-load-low-bg: var(--calm-soft);
+  --color-load-low-text: var(--calm-ink);
+  --color-load-medium: var(--orange);
+  --color-load-medium-bg: var(--orange-soft);
+  --color-load-medium-text: var(--orange-ink);
+  --color-load-high: var(--heavy);
+  --color-load-high-bg: var(--heavy-soft);
+  --color-load-high-text: var(--heavy-ink);
+  --color-load-high-border: var(--heavy);
+  --color-critical-col-bg: var(--heavy-wash);
+  --color-critical-card-border: rgba(240, 68, 56, 0.28);
+  --color-bar-future: var(--bar-future);
+  --color-bar-past: var(--bar-past);
 
-  /* Cores editoriais subtis apenas para pontos das disciplinas (UCs) */
-  --color-track-1: #d99b26;
-  --color-track-2: #5b7fa6;
-  --color-track-3: #c46d5e;
-  --color-track-4: #4f8266;
-  --color-track-5: #7b6d9e;
-  --color-track-6: #558585;
-  --color-track-7: #b8845a;
-  --color-track-8: #946b82;
+  /* Cores das UCs (pontos, barras e eventos) */
+  --color-track-1: var(--uc-1);
+  --color-track-2: var(--uc-2);
+  --color-track-3: var(--uc-3);
+  --color-track-4: var(--uc-4);
+  --color-track-5: var(--uc-5);
+  --color-track-6: var(--uc-6);
+  --color-track-7: var(--uc-7);
+  --color-track-8: var(--uc-8);
 
-  /* Tons suaves para ícones e badges editoriais */
-  --color-tint-amber-bg: #fdf4dc;
-  --color-tint-amber-text: #a56e17;
-  --color-tint-blue-bg: #edf3fc;
-  --color-tint-blue-text: #466999;
-  --color-tint-teal-bg: #ebf6f3;
-  --color-tint-teal-text: #357564;
-  --color-tint-rose-bg: #fceeed;
-  --color-tint-rose-text: #b24c41;
-  --color-tint-green-bg: #edf5ef;
-  --color-tint-green-text: #3c6e52;
-  --color-tint-purple-bg: #f2eff9;
-  --color-tint-purple-text: #655787;
-  --color-tint-copper-bg: #f8f0e8;
-  --color-tint-copper-text: #94633c;
-  --color-tint-plum-bg: #f6eff3;
-  --color-tint-plum-text: #7c526b;
+  /* Tons suaves para siglas e badges das UCs */
+  --color-tint-blue-bg: var(--uc-1-soft);
+  --color-tint-blue-text: var(--uc-1-ink);
+  --color-tint-teal-bg: var(--uc-2-soft);
+  --color-tint-teal-text: var(--uc-2-ink);
+  --color-tint-rose-bg: var(--uc-3-soft);
+  --color-tint-rose-text: var(--uc-3-ink);
+  --color-tint-purple-bg: var(--uc-4-soft);
+  --color-tint-purple-text: var(--uc-4-ink);
+  --color-tint-copper-bg: var(--uc-5-soft);
+  --color-tint-copper-text: var(--uc-5-ink);
+  --color-tint-amber-bg: var(--uc-6-soft);
+  --color-tint-amber-text: var(--uc-6-ink);
+  --color-tint-green-bg: var(--uc-7-soft);
+  --color-tint-green-text: var(--uc-7-ink);
+  --color-tint-plum-bg: var(--uc-8-soft);
+  --color-tint-plum-text: var(--uc-8-ink);
 
-  /* Pontos de estado discretos nos cards da timeline */
-  --color-dot-official: #c5c1b4;
-  --color-dot-confirmed: #9c988d;
-  --color-dot-pending: #e0b354;
+  /* Pontos de estado */
+  --color-dot-official: var(--ink-4);
+  --color-dot-confirmed: var(--ink-3);
+  --color-dot-pending: var(--blue);
 
   /* Tipografia */
-  --font-sans:
-    "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    sans-serif;
-  --font-mono: var(--font-sans);
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --text-2xs: 0.6875rem; /* 11px: mínimo para texto funcional */
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -111,9 +203,12 @@
   --text-2xl: 2rem;
   --text-3xl: 2.75rem;
   --text-eyebrow: 0.6875rem;
-  --text-page-title: clamp(1.35rem, 2vw, 1.7rem);
+  --text-page-title: clamp(1.75rem, 2.6vw, 2.125rem);
+  --tracking-label: 0.12em;
+  --tracking-title: -0.025em;
 
   /* Raios de borda */
+  --radius-xs: 0.25rem;
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
   --radius-lg: 0.875rem;
@@ -128,22 +223,35 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-14: 3.5rem;
+
+  /* Layout */
+  --sidebar-width: 16rem;
+  --topbar-height: 4.5rem;
 
   /* Controlos */
-  --control-height: 2.875rem;
+  --control-height: 2.75rem;
+  --button-height: 2.5rem;
+  --button-height-sm: 2.125rem;
 
-  /* Overlays e sombras táteis minimalistas */
-  --color-backdrop: rgba(31, 31, 29, 0.42);
+  /* Overlays e sombras */
+  --color-backdrop: rgba(16, 24, 40, 0.42);
   --color-surface-glass: rgba(255, 255, 255, 0.72);
-  --shadow-tactile-xs: 0 1px 2px rgba(39, 38, 35, 0.04);
-  --shadow-tactile-sm: 0 1px 3px rgba(39, 38, 35, 0.06);
-  --shadow-tactile-md: 0 1px 3px rgba(39, 38, 35, 0.05);
-  --shadow-tactile-cta: 0 1px 2px rgba(217, 160, 32, 0.22);
-  --shadow-tactile-critical: 0 1.5px 0 rgba(196, 74, 65, 0.09);
-  --shadow-popover: 0 12px 28px rgba(0, 0, 0, 0.14);
-  --shadow-popover-dark: 0 12px 28px rgba(0, 0, 0, 0.35);
-  --shadow-modal: 0 24px 48px rgba(31, 31, 29, 0.24);
+  --shadow-tactile-xs: none;
+  --shadow-tactile-sm: none;
+  --shadow-tactile-md: none;
+  --shadow-tactile-cta: none;
+  --shadow-tactile-critical: none;
+  --shadow-popover: 0 16px 40px -8px rgba(16, 24, 40, 0.18), 0 0 0 1px rgba(16, 24, 40, 0.06);
+  --shadow-popover-dark: 0 16px 40px -8px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 24px 48px -12px rgba(16, 24, 40, 0.28), 0 0 0 1px rgba(16, 24, 40, 0.06);
 
-  /* Transições */
+  /* Foco e movimento */
+  --focus-ring: 0 0 0 2px var(--white), 0 0 0 4px var(--orange);
+  --focus-ring-dark: 0 0 0 2px var(--orange);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --transition-fast: 150ms ease;
+  --transition-press: 160ms var(--ease-out);
+  --press-scale: scale(0.97);
 }

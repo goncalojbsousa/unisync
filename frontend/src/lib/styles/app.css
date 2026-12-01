@@ -35,3 +35,31 @@ textarea {
 button {
   cursor: pointer;
 }
+
+::selection {
+  background-color: var(--orange-selection);
+}
+
+/* Anel de foco laranja, só para navegação por teclado */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Números alinhados (datas, semanas, contagens) */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: respeitar a preferência de menos movimento */
+    transition-duration: 0ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: respeitar a preferência de menos movimento */
+    animation-duration: 0ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: respeitar a preferência de menos movimento */
+    scroll-behavior: auto !important;
+  }
+}
