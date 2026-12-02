@@ -66,10 +66,10 @@
 <style>
   .empty-card {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-tactile-md);
-    padding: var(--space-8) var(--space-6);
+    border: 0;
+    border-top: 1px solid var(--color-rule);
+    border-radius: 0;
+    padding: var(--space-5) 0 0;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -97,10 +97,10 @@
     width: 100%;
     text-align: left;
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-tactile-md);
-    padding: var(--space-5) var(--space-6);
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    padding: var(--space-4) 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);

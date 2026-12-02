@@ -309,9 +309,10 @@
 
 <style>
   .pane-kicker {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 
@@ -349,7 +350,7 @@
     border-radius: var(--radius-pill);
     background-color: var(--color-surface-muted);
     color: var(--color-text-secondary);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 
@@ -364,7 +365,7 @@
     color: var(--color-text-secondary);
     border-radius: var(--radius-sm);
     padding: 0.1rem 0.4rem;
-    font-size: 0.65rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
     transition:
       background-color var(--transition-fast),
@@ -384,7 +385,7 @@
   }
 
   .char-count {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     color: var(--color-text-muted);
   }
 
@@ -487,10 +488,11 @@
   }
 
   .live-month {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
     color: var(--color-primary);
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
   }
 
   .live-info {
@@ -532,9 +534,10 @@
   }
 
   .move-kicker {
-    font-size: 0.6rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 
@@ -568,7 +571,7 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-load-medium-bg);
     color: var(--color-load-medium-text);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 

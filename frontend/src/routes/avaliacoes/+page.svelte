@@ -4,19 +4,21 @@
   import { userHasRole } from "$lib/auth/roles";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AssessmentDetailDrawer from "$lib/components/dashboard/AssessmentDetailDrawer.svelte";
-  import ProposalHighlightCard from "$lib/components/dashboard/ProposalHighlightCard.svelte";
-  import UpcomingAssessmentsCard from "$lib/components/dashboard/UpcomingAssessmentsCard.svelte";
+  import SemesterKpiStrip from "$lib/components/dashboard/SemesterKpiStrip.svelte";
+  import SemesterLoadChart from "$lib/components/dashboard/SemesterLoadChart.svelte";
+  import UpcomingAssessmentsList from "$lib/components/dashboard/UpcomingAssessmentsList.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
   import ConcludedProposalsList from "$lib/components/proposals/ConcludedProposalsList.svelte";
-  import LoadSimulatorCard from "$lib/components/proposals/LoadSimulatorCard.svelte";
   import OpenProposalModal from "$lib/components/proposals/OpenProposalModal.svelte";
   import ProposalDeadlineCard from "$lib/components/proposals/ProposalDeadlineCard.svelte";
   import ProposalDetailCard from "$lib/components/proposals/ProposalDetailCard.svelte";
+  import ProposalVotePanel from "$lib/components/proposals/ProposalVotePanel.svelte";
   import ProposalVotingCard from "$lib/components/proposals/ProposalVotingCard.svelte";
   import {
     buildSemesterWeeks,
     type DashboardAssessment,
-    pickInitialWeek,
+    getReferenceWeek,
+    getWeekdayShort,
   } from "$lib/dashboard/data";
   import {
     confirmAssessmentApi,
@@ -24,21 +26,22 @@
     createAssessmentApi,
     fetchAssessments,
   } from "$lib/dashboard/service";
-  import { buildTimelineTracks } from "$lib/dashboard/timeline";
+  import {
+    buildTimelineTracks,
+    getUcColors,
+    isProposalTargetAssessment,
+    type UcColors,
+  } from "$lib/dashboard/timeline";
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
-  import {
-    buildBaselineSimulatorWeeks,
-    type ProposalItem,
-    type ProposalVoteChoice,
-  } from "$lib/proposals/data";
+  import type { ProposalItem, ProposalVoteChoice } from "$lib/proposals/data";
   import { applyVotesUpdate, subscribeToProposalVotes } from "$lib/proposals/live";
   import { createProposalApi, fetchProposals, voteProposalApi } from "$lib/proposals/service";
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
   let assessments = $state<DashboardAssessment[]>([]);
   let proposals = $state<ProposalItem[]>([]);
-  let selectedWeek = $state<number>(9);
+  let loadState = $state<"loading" | "ready" | "error">("loading");
   let activeAssessmentId = $state<string | null>(null);
   let activeTab = $state<"open" | "concluded">("open");
   let selectedOpenId = $state<string | null>(null);
@@ -55,7 +58,11 @@
 
   onMount(async () => {
     profile = loadOnboardingState();
+    await loadData();
+  });
 
+  async function loadData() {
+    loadState = "loading";
     try {
       const [loadedAssessments, loadedProposals] = await Promise.all([
         fetchAssessments(),
@@ -63,12 +70,12 @@
       ]);
       assessments = loadedAssessments;
       proposals = loadedProposals;
+      loadState = "ready";
     } catch (err) {
       console.error("[avaliacoes] Erro ao carregar dados da API:", err);
+      loadState = "error";
     }
-
-    selectedWeek = pickInitialWeek(buildSemesterWeeks(assessments));
-  });
+  }
 
   // Só delegados (e admin) podem abrir votações
   const canOpenProposal = $derived(userHasRole(page.data.user, "delegate", "admin"));
@@ -90,20 +97,16 @@
 
   function handlePrevProposal() {
     if (openProposals.length <= 1) return;
-    const nextIndex = (activeOpenIndex - 1 + openProposals.length) % openProposals.length;
-    handleSelectProposalIndex(nextIndex);
+    handleSelectProposalIndex((activeOpenIndex - 1 + openProposals.length) % openProposals.length);
   }
 
   function handleNextProposal() {
     if (openProposals.length <= 1) return;
-    const nextIndex = (activeOpenIndex + 1) % openProposals.length;
-    handleSelectProposalIndex(nextIndex);
+    handleSelectProposalIndex((activeOpenIndex + 1) % openProposals.length);
   }
+
   const activeConcludedProposal = $derived(
     concludedProposals.find((item) => item.id === selectedConcludedId) ?? null
-  );
-  const displayedProposal = $derived(
-    activeTab === "open" ? activeOpenProposal : activeConcludedProposal
   );
   const activeAssessment = $derived(
     activeAssessmentId ? (assessments.find((item) => item.id === activeAssessmentId) ?? null) : null
@@ -113,11 +116,39 @@
   const tracks = $derived(buildTimelineTracks(profile.units, assessments));
   const unitsCount = $derived(tracks.length);
   const personalWeeks = $derived(buildSemesterWeeks(assessments));
-  const simulatorBeforeWeeks = $derived(
-    displayedProposal
-      ? buildBaselineSimulatorWeeks(personalWeeks, displayedProposal)
-      : personalWeeks
+  const currentWeek = $derived(getReferenceWeek(personalWeeks));
+
+  const upcoming = $derived(
+    assessments
+      .filter((item) => item.week >= currentWeek)
+      .sort((a, b) => a.date.localeCompare(b.date))
   );
+  const nextAssessment = $derived(upcoming[0] ?? null);
+  const nextLabel = $derived(
+    nextAssessment
+      ? `${nextAssessment.title} de ${nextAssessment.unitAcronym}, ${getWeekdayShort(nextAssessment.date).toLowerCase()}`
+      : ""
+  );
+  const peakWeek = $derived(
+    personalWeeks.reduce<(typeof personalWeeks)[number] | null>(
+      (best, week) => (week.count > (best?.count ?? 0) ? week : best),
+      null
+    )
+  );
+  const pendingAssessments = $derived(upcoming.filter((item) => item.status === "pending"));
+  const highlightId = $derived(
+    activeOpenProposal
+      ? (assessments.find((item) => isProposalTargetAssessment(item, activeOpenProposal))?.id ??
+          null)
+      : null
+  );
+  const colorsByAcronym = $derived(
+    new Map(tracks.map((track) => [track.acronym.toUpperCase(), track.colors]))
+  );
+
+  function colorsFor(item: DashboardAssessment): UcColors {
+    return colorsByAcronym.get(item.unitAcronym.toUpperCase()) ?? getUcColors(0);
+  }
 
   async function handleVote(choice: ProposalVoteChoice) {
     if (!activeOpenProposal) return;
@@ -144,7 +175,6 @@
     try {
       const created = await createAssessmentApi(assessment);
       assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
-      selectedWeek = created.week;
     } catch (err) {
       console.error("[avaliacoes] Erro ao criar avaliação:", err);
     }
@@ -177,7 +207,9 @@
   courseLabel={courseHeader}
   userName={profile.userName}
   {unitsCount}
+  assessmentsCount={upcoming.length}
   notificationsCount={0}
+  bleed
   onOpenProposal={canOpenProposal
     ? () => {
         isOpenProposalOpen = true;
@@ -187,99 +219,103 @@
     isAddAssessmentOpen = true;
   }}
 >
-  <header class="hero-row">
-    <div class="hero">
-      <p class="eyebrow">AVALIAÇÕES · 1.º SEMESTRE 2025/26</p>
-      <h1 class="heading">Avaliações e propostas</h1>
-      <p class="subtitle">
-        Consulta as avaliações de cada semana, compara o impacto na carga e participa nas votações
-        da turma.
-      </p>
+  <div class="ava">
+    <div class="ava-main">
+      <div class="head">
+        <div>
+          <h1>Avaliações</h1>
+          <p>
+            Quantas avaliações tens em cada semana, o que vem a seguir e o que a turma está a
+            decidir.
+          </p>
+        </div>
+        <div class="wkno num">
+          <strong>Semana {String(currentWeek).padStart(2, "0")} / 15</strong>
+          <span>1.º semestre</span>
+        </div>
+      </div>
+
+      {#if loadState === "loading"}
+        <div class="state" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          A carregar as avaliações…
+        </div>
+      {:else if loadState === "error"}
+        <div class="state error" role="alert">
+          <strong>Não foi possível carregar as avaliações.</strong>
+          <span>Verifica a ligação e tenta outra vez.</span>
+          <button type="button" class="retry" onclick={loadData}>Tentar outra vez</button>
+        </div>
+      {:else if activeTab === "concluded"}
+        <div class="concluded">
+          <button
+            type="button"
+            class="back"
+            onclick={() => {
+              activeTab = "open";
+            }}
+          >
+            ← Voltar às avaliações
+          </button>
+          <ConcludedProposalsList
+            proposals={concludedProposals}
+            selectedId={activeConcludedProposal?.id ?? null}
+            onSelect={(id) => {
+              selectedConcludedId = selectedConcludedId === id ? null : id;
+            }}
+          />
+
+          {#if activeConcludedProposal}
+            <ProposalDetailCard proposal={activeConcludedProposal} />
+            <div class="bottom-grid">
+              <ProposalVotingCard proposal={activeConcludedProposal} onVote={handleVote} />
+              <ProposalDeadlineCard proposal={activeConcludedProposal} />
+            </div>
+          {/if}
+        </div>
+      {:else}
+        <SemesterKpiStrip
+          {nextAssessment}
+          {nextLabel}
+          {peakWeek}
+          pendingCount={pendingAssessments.length}
+        />
+
+        <div class="chart">
+          <SemesterLoadChart weeks={personalWeeks} {currentWeek} />
+        </div>
+
+        <UpcomingAssessmentsList
+          {assessments}
+          {currentWeek}
+          {colorsFor}
+          {highlightId}
+          onSelect={(assessment) => {
+            activeAssessmentId = assessment.id;
+          }}
+        />
+      {/if}
     </div>
 
-    <div class="tabs-bar" role="tablist" aria-label="Estado das propostas">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeTab === "open"}
-        class="tab-btn"
-        class:active={activeTab === "open"}
-        onclick={() => {
-          activeTab = "open";
-        }}
-      >
-        Em votação · {openProposals.length}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeTab === "concluded"}
-        class="tab-btn"
-        class:active={activeTab === "concluded"}
-        onclick={() => {
-          activeTab = "concluded";
-        }}
-      >
-        Concluídas · {concludedProposals.length}
-      </button>
-    </div>
-  </header>
-
-  {#if activeTab === "open"}
-    <LoadSimulatorCard
-      beforeWeeks={simulatorBeforeWeeks}
-      fromWeek={activeOpenProposal?.currentWeek ?? null}
-      toWeek={activeOpenProposal?.proposedWeek ?? null}
-    />
-
-    <div class="overview-grid">
-      <UpcomingAssessmentsCard
-        {assessments}
-        {tracks}
-        {selectedWeek}
-        onSelectWeek={(week) => {
-          selectedWeek = week;
-        }}
-        onSelectAssessment={(assessment) => {
-          activeAssessmentId = assessment.id;
-        }}
-      />
-
-      <ProposalHighlightCard
-        proposal={activeOpenProposal}
-        currentIndex={activeOpenIndex}
-        totalCount={openProposals.length}
-        onPrev={handlePrevProposal}
-        onNext={handleNextProposal}
-        onSelectIndex={handleSelectProposalIndex}
-        onVote={handleVote}
-        onOpenProposal={() => {
-          isOpenProposalOpen = true;
-        }}
-        onViewConcluded={concludedProposals.length > 0
-          ? () => {
-              activeTab = "concluded";
-            }
-          : undefined}
-      />
-    </div>
-  {:else}
-    <ConcludedProposalsList
-      proposals={concludedProposals}
-      selectedId={activeConcludedProposal?.id ?? null}
-      onSelect={(id) => {
-        selectedConcludedId = selectedConcludedId === id ? null : id;
+    <ProposalVotePanel
+      proposal={activeOpenProposal}
+      currentIndex={activeOpenIndex}
+      totalCount={openProposals.length}
+      {pendingAssessments}
+      concludedCount={concludedProposals.length}
+      onPrev={handlePrevProposal}
+      onNext={handleNextProposal}
+      onVote={handleVote}
+      onOpenProposal={canOpenProposal
+        ? () => {
+            isOpenProposalOpen = true;
+          }
+        : undefined}
+      onViewConcluded={() => {
+        activeTab = "concluded";
       }}
     />
-
-    {#if activeConcludedProposal}
-      <ProposalDetailCard proposal={activeConcludedProposal} />
-      <div class="bottom-grid">
-        <ProposalVotingCard proposal={activeConcludedProposal} onVote={handleVote} />
-        <ProposalDeadlineCard proposal={activeConcludedProposal} />
-      </div>
-    {/if}
-  {/if}
+  </div>
 </AppShell>
 
 <AssessmentDetailDrawer
@@ -316,84 +352,160 @@
 />
 
 <style>
-  .hero-row {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
+  .ava {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
   }
 
-  .hero {
+  .ava-main {
+    padding: var(--space-6) var(--space-5) var(--space-8);
+    min-width: 0;
+  }
+
+  .head {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--space-3);
   }
 
-  .eyebrow {
+  h1 {
     margin: 0;
-    font-size: var(--text-eyebrow);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--color-text-muted);
-  }
-
-  .heading {
-    margin: 0;
-    font-size: var(--text-page-title);
+    font-size: 1.875rem;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
     font-weight: 800;
-    letter-spacing: -0.025em;
-    color: var(--color-text);
-    line-height: 1.15;
   }
 
-  .subtitle {
-    margin: 0;
-    font-size: var(--text-sm);
+  .head p {
+    margin: var(--space-2) 0 0;
+    font-size: 0.96875rem;
     color: var(--color-text-muted);
   }
 
-  .tabs-bar {
-    display: inline-flex;
-    width: fit-content;
-    padding: 0.25rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-tactile-xs);
-    gap: 0.2rem;
-    flex-shrink: 0;
+  .wkno {
+    font-family: var(--font-mono);
+    white-space: nowrap;
   }
 
-  .tab-btn {
-    border: none;
-    background: transparent;
-    padding: 0.45rem 0.95rem;
-    border-radius: var(--radius-sm);
+  .wkno strong {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    font-family: var(--font-mono);
+    letter-spacing: 0.04em;
+  }
+
+  .wkno span {
+    display: block;
+    margin-top: 3px;
     font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--color-text-secondary);
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
+    color: var(--color-text-muted);
   }
 
-  .tab-btn.active {
-    background-color: var(--color-text);
-    color: var(--color-surface);
+  .ava-main > :global(.facts) {
+    margin-top: 1.625rem;
   }
 
-  .overview-grid,
+  .chart {
+    margin: 2.125rem 0 2.5rem;
+  }
+
+  .concluded {
+    margin-top: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  .back,
+  .retry {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--color-text);
+    text-decoration: underline;
+    text-decoration-color: var(--color-primary);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
   .bottom-grid {
     display: grid;
     grid-template-columns: 1fr;
     gap: var(--space-6);
-    align-items: stretch;
+  }
+
+  .state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: 1.625rem;
+    padding: var(--space-12) var(--space-4);
+    border-top: 1px solid var(--color-border);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .state.error strong {
+    color: var(--color-danger);
+  }
+
+  .retry {
+    align-self: center;
+    margin-top: var(--space-2);
+  }
+
+  .spinner {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2px solid var(--color-border);
+    border-top-color: var(--color-primary);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .back:hover,
+    .retry:hover {
+      text-decoration-color: var(--color-text);
+    }
   }
 
   @media (min-width: 960px) {
-    .overview-grid {
-      grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.95fr);
+    .ava {
+      grid-template-columns: minmax(0, 1fr) 23.75rem;
+      align-items: stretch;
+    }
+
+    .ava-main {
+      padding: var(--space-10) var(--space-10) 4.5rem;
+    }
+
+    .head {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-6);
+    }
+
+    h1 {
+      font-size: 2.375rem;
+    }
+
+    .wkno {
+      text-align: right;
     }
 
     .bottom-grid {

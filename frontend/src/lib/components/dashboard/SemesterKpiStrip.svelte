@@ -1,108 +1,93 @@
 <script lang="ts">
   import type { PreviewWeek } from "$lib/auth/constants";
+  import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
+  import type { DashboardAssessment } from "$lib/dashboard/data";
 
   interface Props {
-    assessmentsCount: number;
-    peakWeek: PreviewWeek;
-    openProposalVotes: number;
-    openProposalEligible: number | null;
+    nextAssessment: DashboardAssessment | null;
+    nextLabel: string;
+    peakWeek: PreviewWeek | null;
+    pendingCount: number;
   }
 
-  let { assessmentsCount, peakWeek, openProposalVotes, openProposalEligible }: Props = $props();
+  let { nextAssessment, nextLabel, peakWeek, pendingCount }: Props = $props();
+
+  const peakTone = $derived(
+    peakWeek && peakWeek.count >= 4 ? "heavy" : peakWeek && peakWeek.count >= 2 ? "mid" : "calm"
+  );
 </script>
 
-<div class="kpi-strip" aria-label="Resumo do semestre">
-  <div class="kpi-chip">
-    <span class="k-label">
-      <span class="kpi-dot" aria-hidden="true"></span>
-      <span>Semestre</span>
-    </span>
-    <strong class="k-val">{assessmentsCount} aval.</strong>
+<section class="facts" aria-label="Resumo do semestre">
+  <div class="fact">
+    <MonoLabel>Próxima avaliação</MonoLabel>
+    <strong>{nextAssessment ? nextLabel : "Sem avaliações marcadas"}</strong>
   </div>
-
-  <div class="kpi-chip" class:is-danger={peakWeek.count >= 4}>
-    <span class="k-label">
-      <span class="kpi-dot" aria-hidden="true"></span>
-      <span>{peakWeek.count >= 4 ? "Semana crítica" : "Pico semanal"}</span>
-    </span>
-    <strong class="k-val">
-      S{String(peakWeek.week).padStart(2, "0")} · {peakWeek.count} aval.
+  <div class="fact" class:heavy={peakTone === "heavy"}>
+    <MonoLabel tone={peakTone === "heavy" ? "heavy" : peakTone} dot>Semana mais pesada</MonoLabel>
+    <strong class="num">
+      {peakWeek && peakWeek.count > 0
+        ? `Semana ${peakWeek.week}, com ${peakWeek.count}`
+        : "Nenhuma por agora"}
     </strong>
   </div>
-
-  {#if openProposalEligible !== null}
-    <div class="kpi-chip is-amber">
-      <span class="k-label">
-        <span class="kpi-dot" aria-hidden="true"></span>
-        <span>Votação ativa</span>
-      </span>
-      <strong class="k-val">{openProposalVotes} / {openProposalEligible}</strong>
-    </div>
-  {/if}
-</div>
+  <div class="fact">
+    <MonoLabel tone="mid" dot>Por confirmar</MonoLabel>
+    <strong class="num">
+      {pendingCount === 0
+        ? "Tudo confirmado"
+        : `${pendingCount} ${pendingCount === 1 ? "data nova" : "datas novas"}`}
+    </strong>
+  </div>
+</section>
 
 <style>
-  .kpi-strip {
-    display: inline-flex;
-    align-items: stretch;
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-tactile-md);
-    overflow: hidden;
+  .facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
   }
 
-  .kpi-chip {
-    padding: 0.5625rem 1rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.125rem;
-    min-width: 6.75rem;
+  .fact {
+    padding: 0.875rem 0;
+    border-top: 1px solid var(--color-border-subtle);
   }
 
-  .kpi-chip + .kpi-chip {
-    border-left: 1px solid var(--color-border-subtle);
+  .fact:first-child {
+    border-top: 0;
   }
 
-  .k-label {
-    font-size: 0.66rem;
-    font-weight: 600;
+  .fact :global(.mono-label.tone-mid) {
     color: var(--color-text-muted);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3125rem;
+    font-weight: 500;
   }
 
-  .kpi-dot {
-    width: 0.375rem;
-    height: 0.375rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-border-strong);
-    flex-shrink: 0;
+  strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 1.0625rem;
+    font-weight: 750;
+    letter-spacing: -0.01em;
   }
 
-  .kpi-chip.is-danger {
-    background-color: var(--color-danger-bg);
-  }
-
-  .kpi-chip.is-danger .kpi-dot {
-    background-color: var(--color-danger);
-  }
-
-  .kpi-chip.is-amber .kpi-dot {
-    background-color: var(--color-primary);
-  }
-
-  .k-val {
-    font-family: var(--font-mono);
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-  }
-
-  .kpi-chip.is-danger .k-val {
+  .fact.heavy strong {
     color: var(--color-load-high-text);
+  }
+
+  @media (min-width: 960px) {
+    .facts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .fact {
+      padding: var(--space-4) var(--space-6);
+      border-top: 0;
+      border-left: 1px solid var(--color-border);
+    }
+
+    .fact:first-child {
+      padding-left: 0;
+      border-left: 0;
+    }
   }
 </style>

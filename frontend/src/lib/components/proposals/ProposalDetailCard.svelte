@@ -62,10 +62,10 @@
 <style>
   .proposal-card {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-tactile-md);
-    padding: var(--space-6);
+    border: 0;
+    border-top: 1px solid var(--color-rule);
+    border-radius: 0;
+    padding: var(--space-5) 0 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -82,7 +82,7 @@
   .author-pill {
     padding: 0.25rem 0.6rem;
     border-radius: var(--radius-sm);
-    font-size: 0.68rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     line-height: 1.2;
     text-transform: uppercase;
@@ -163,9 +163,10 @@
   }
 
   .date-eyebrow {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 
