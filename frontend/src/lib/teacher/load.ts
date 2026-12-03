@@ -199,3 +199,18 @@ export function orderProposalsForTeacher(
   };
   return [...proposals].sort((a, b) => score(b) - score(a));
 }
+
+/** Distribuição da turma em cada semana de um intervalo (sem contar a avaliação escolhida). */
+export function buildWeekRangeDistributions(
+  assessments: DashboardAssessment[],
+  targetAssessment: DashboardAssessment,
+  fromWeek: number,
+  toWeek: number,
+  totalStudents: number
+): WeekLoadDistribution[] {
+  const weeks: WeekLoadDistribution[] = [];
+  for (let week = fromWeek; week <= toWeek; week++) {
+    weeks.push(simulateWeekLoad(assessments, targetAssessment, week, totalStudents));
+  }
+  return weeks;
+}

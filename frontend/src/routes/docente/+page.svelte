@@ -7,11 +7,13 @@
   import ClassProposalCard from "$lib/components/teacher/ClassProposalCard.svelte";
   import CompareDatesCard from "$lib/components/teacher/CompareDatesCard.svelte";
   import ProposalDetailDrawer from "$lib/components/teacher/ProposalDetailDrawer.svelte";
+  import TeacherPicker from "$lib/components/teacher/TeacherPicker.svelte";
   import WeekLoadContextCard from "$lib/components/teacher/WeekLoadContextCard.svelte";
-  import SelectInput, { type SelectOption } from "$lib/components/ui/SelectInput.svelte";
+  import type { SelectOption } from "$lib/components/ui/SelectInput.svelte";
   import {
     buildSemesterWeeks,
     type DashboardAssessment,
+    getReferenceWeek,
     getSemesterWeekFromDate,
   } from "$lib/dashboard/data";
   import {
@@ -28,6 +30,7 @@
   import { formatLongDayMonth, shiftDateByWeeks } from "$lib/teacher/calendar";
   import {
     buildCandidateComparisons,
+    buildWeekRangeDistributions,
     formatCurrentTime,
     getClassSizeForScope,
     orderProposalsForTeacher,
@@ -38,6 +41,7 @@
   let assessments = $state<DashboardAssessment[]>([]);
   let proposals = $state<ProposalItem[]>([]);
   let isLoading = $state(true);
+  let loadFailed = $state(false);
 
   let selectedUnitAcronym = $state("");
   let selectedClassScope = $state("");
@@ -73,7 +77,7 @@
       lastUpdatedAt = formatCurrentTime();
     } catch (err) {
       console.error("[docente] Erro ao carregar dados da API:", err);
-      errorMessage = "Não foi possível carregar as avaliações do servidor.";
+      loadFailed = true;
     } finally {
       isLoading = false;
     }
@@ -225,23 +229,83 @@
 
   const candidateWeek = $derived(getSemesterWeekFromDate(candidateDate));
 
-  const candidateDistribution = $derived(
-    selectedAssessment
-      ? simulateWeekLoad(assessments, selectedAssessment, candidateWeek, totalStudents)
-      : null
-  );
-
   const comparisonItems = $derived(
     selectedAssessment
       ? buildCandidateComparisons(assessments, selectedAssessment, candidateDate, totalStudents)
       : []
   );
 
-  const heroEyebrow = $derived(
-    selectedUnitAcronym
-      ? `${teacherName.toUpperCase()} · DOCENTE DE ${selectedUnitAcronym.toUpperCase()}`
-      : `${teacherName.toUpperCase()} · VISTA DOCENTE`
+  const todayWeek = $derived(getReferenceWeek(personalWeeks));
+  const distributions = $derived.by(() => {
+    if (!selectedAssessment) return [];
+    const from = Math.max(1, Math.min(8, todayWeek, selectedAssessment.week));
+    return buildWeekRangeDistributions(
+      assessments,
+      selectedAssessment,
+      from,
+      Math.min(15, from + 7),
+      totalStudents
+    );
+  });
+
+  function weekTone(week: number): "calm" | "mid" | "heavy" | "none" {
+    if (week === candidateWeek) return "calm";
+    const item = distributions.find((d) => d.week === week);
+    if (!item || item.totalStudents === 0) return "none";
+    const share = item.overloadedCount / item.totalStudents;
+    if (share >= 0.5) return "heavy";
+    if (share >= 0.25) return "mid";
+    return "none";
+  }
+
+  const unitAssessments = $derived(
+    [...assessmentsInClass].sort((a, b) => a.date.localeCompare(b.date))
   );
+
+  // Efeito da proposta ativa: estudantes sobrecarregados na data atual vs. na proposta
+  const proposalEffect = $derived.by(() => {
+    if (!activeProposal) return null;
+    const target =
+      assessments.find((item) => item.id === activeProposal.assessmentId) ?? selectedAssessment;
+    if (!target) return null;
+    const size = getClassSizeForScope(activeProposal.classScope);
+    return {
+      before: simulateWeekLoad(assessments, target, activeProposal.currentWeek, size)
+        .afterOverloadedCount,
+      after: simulateWeekLoad(assessments, target, activeProposal.proposedWeek, size)
+        .afterOverloadedCount,
+    };
+  });
+
+  const pickFields = $derived([
+    {
+      id: "unit",
+      label: "Unidade curricular",
+      options: unitOptions,
+      main: selectedUnitAcronym || "—",
+      sub: assessmentsInUnit[0]?.unitName,
+    },
+    {
+      id: "class",
+      label: "Turma",
+      options: classOptions,
+      main: selectedClassScope || "—",
+      sub: selectedClassScope ? String(getClassSizeForScope(selectedClassScope)) : undefined,
+    },
+    {
+      id: "assessment",
+      label: "Avaliação",
+      options: assessmentOptions,
+      main: selectedAssessment?.type ?? "—",
+      sub: selectedAssessment ? `${selectedAssessment.weight}%` : undefined,
+    },
+  ]);
+
+  function handlePick(id: string, value: string) {
+    if (id === "unit") selectedUnitAcronym = value;
+    else if (id === "class") selectedClassScope = value;
+    else selectedAssessmentId = value;
+  }
 
   async function handleConfirmOfficial() {
     if (!selectedAssessment || isSavingOfficial) return;
@@ -320,59 +384,71 @@
   userRoleLabel="Docente · UNIPVC"
   {unitsCount}
   notificationsCount={0}
+  bleed
   onAddAssessment={() => {
     isAddAssessmentOpen = true;
   }}
 >
-  <div class="teacher-page">
-    <header class="hero">
-      <p class="eyebrow">{heroEyebrow}</p>
-      <h1 class="heading">Escolher a data com contexto.</h1>
-      <p class="subtitle">
-        Consulta a carga agregada dos estudantes antes de definir uma avaliação.
-      </p>
-    </header>
+  <div class="doc">
+    <div class="doc-main">
+      <div class="head">
+        <div>
+          <h1>Vista docente</h1>
+          <p>Vê a carga da turma antes de marcar ou mudar uma avaliação.</p>
+        </div>
+        <div class="who num">
+          <strong>Semana {String(todayWeek).padStart(2, "0")} / 15</strong>
+          <span>{teacherName}</span>
+        </div>
+      </div>
 
-    {#if isLoading}
-      <section class="empty-card">
-        <p class="empty-copy">A carregar avaliações e carga agregada da turma...</p>
-      </section>
-    {:else if !selectedAssessment || !candidateDistribution}
-      <section class="empty-card">
-        <h2 class="empty-title">Ainda não existem avaliações registadas</h2>
-        <p class="empty-copy">
-          Adiciona uma avaliação para simular a carga semanal agregada da turma antes de confirmar a
-          data oficial.
-        </p>
-      </section>
-    {:else}
-      <section class="filters-grid" aria-label="Filtros da simulação">
-        <SelectInput
-          id="teacher-unit"
-          label="Unidade curricular"
-          bind:value={selectedUnitAcronym}
-          options={unitOptions}
-        />
-        <SelectInput
-          id="teacher-class"
-          label="Turma"
-          bind:value={selectedClassScope}
-          options={classOptions}
-        />
-        <SelectInput
-          id="teacher-assessment"
-          label="Avaliação"
-          bind:value={selectedAssessmentId}
-          options={assessmentOptions}
-        />
-      </section>
+      {#if isLoading}
+        <div class="state" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          A carregar avaliações e carga agregada da turma…
+        </div>
+      {:else if loadFailed}
+        <div class="state error" role="alert">
+          <strong>Não foi possível carregar as avaliações do servidor.</strong>
+          <span>Verifica a ligação e recarrega a página.</span>
+        </div>
+      {:else if !selectedAssessment}
+        <div class="state">
+          <strong>Ainda não existem avaliações registadas</strong>
+          <span>
+            Adiciona uma avaliação para simular a carga semanal agregada da turma antes de confirmar
+            a data oficial.
+          </span>
+        </div>
+      {:else}
+        <div class="pick-wrap">
+          <TeacherPicker
+            fields={pickFields}
+            values={{
+              unit: selectedUnitAcronym,
+              class: selectedClassScope,
+              assessment: selectedAssessmentId,
+            }}
+            onchange={handlePick}
+          />
+        </div>
 
-      <div class="workspace-grid">
-        <div class="left-column">
+        <div class="chart">
+          <WeekLoadContextCard
+            {distributions}
+            currentWeek={selectedAssessment.week}
+            {candidateWeek}
+            {todayWeek}
+            classLabel={selectedClassScope}
+          />
+        </div>
+
+        <section class="decide">
           <CandidateDateCard
             currentDate={selectedAssessment.date}
             {candidateDate}
             {candidateTime}
+            {weekTone}
             onSelectDate={(dateIso) => {
               candidateDate = dateIso;
               feedbackMessage = null;
@@ -383,34 +459,12 @@
             }}
           />
 
-          <ClassProposalCard
-            proposal={activeProposal}
-            currentIndex={activeProposalIndex}
-            totalCount={orderedProposals.length}
-            deciding={isDecidingProposal}
-            onPrev={handlePrevProposal}
-            onNext={handleNextProposal}
-            onSelectIndex={handleSelectProposalIndex}
-            onAccept={(proposal) => handleDecideProposal(proposal.id, true)}
-            onReject={(proposal) => handleDecideProposal(proposal.id, false)}
-            onViewDetails={(proposal) => {
-              drawerProposalId = proposal.id;
-            }}
-          />
-        </div>
-
-        <div class="right-column">
-          <WeekLoadContextCard
-            distribution={candidateDistribution}
-            currentWeek={selectedAssessment.week}
-            assessmentType={selectedAssessment.type}
-          />
-
           <CompareDatesCard
             items={comparisonItems}
             {candidateDate}
             unitAcronym={selectedAssessment.unitAcronym}
             assessmentType={selectedAssessment.type}
+            {totalStudents}
             saving={isSavingOfficial}
             {feedbackMessage}
             {errorMessage}
@@ -420,14 +474,43 @@
             }}
             onConfirmOfficial={handleConfirmOfficial}
           />
-        </div>
-      </div>
+        </section>
 
-      <footer class="privacy-footer">
-        Dados agregados dos {totalStudents} calendários da turma · Sem identificação da carga
-        individual · Atualizado hoje, {lastUpdatedAt}
-      </footer>
-    {/if}
+        <p class="priv">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect
+              x="3"
+              y="7"
+              width="10"
+              height="7"
+              rx="1.5"
+              stroke="currentColor"
+              stroke-width="1.4"
+            />
+            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.4" />
+          </svg>
+          Dados agregados de {totalStudents} calendários da {selectedClassScope}. Nenhum estudante é
+          identificado. Atualizado hoje, {lastUpdatedAt}.
+        </p>
+      {/if}
+    </div>
+
+    <ClassProposalCard
+      proposal={activeProposal}
+      currentIndex={activeProposalIndex}
+      totalCount={orderedProposals.length}
+      deciding={isDecidingProposal}
+      effect={proposalEffect}
+      unitAcronym={selectedUnitAcronym}
+      {unitAssessments}
+      onPrev={handlePrevProposal}
+      onNext={handleNextProposal}
+      onAccept={(proposal) => handleDecideProposal(proposal.id, true)}
+      onReject={(proposal) => handleDecideProposal(proposal.id, false)}
+      onViewDetails={(proposal) => {
+        drawerProposalId = proposal.id;
+      }}
+    />
   </div>
 </AppShell>
 
@@ -452,113 +535,157 @@
 />
 
 <style>
-  .teacher-page {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-  }
-
-  .hero {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .eyebrow {
-    margin: 0;
-    font-size: var(--text-eyebrow);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--color-text-muted);
-  }
-
-  .heading {
-    margin: 0;
-    font-size: var(--text-page-title);
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    color: var(--color-text);
-    line-height: 1.15;
-  }
-
-  .subtitle {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-
-  .filters-grid {
+  .doc {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-4);
-  }
-
-  .workspace-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-4);
-    align-items: stretch;
-  }
-
-  .left-column,
-  .right-column {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .left-column > :global(:last-child),
-  .right-column > :global(:last-child) {
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
   }
 
-  .empty-card {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
-    box-shadow: var(--shadow-tactile-md);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+  .doc-main {
+    padding: var(--space-6) var(--space-5) var(--space-8);
+    min-width: 0;
   }
 
-  .empty-title {
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  h1 {
     margin: 0;
-    font-size: var(--text-base);
+    font-size: 1.875rem;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
     font-weight: 800;
+  }
+
+  .head p {
+    margin: var(--space-2) 0 0;
+    font-size: 0.96875rem;
+    color: var(--color-text-muted);
+  }
+
+  .who {
+    font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+
+  .who strong {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    font-family: var(--font-mono);
+    letter-spacing: 0.04em;
+  }
+
+  .who span {
+    display: block;
+    margin-top: 3px;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+
+  .pick-wrap {
+    margin-top: 1.625rem;
+  }
+
+  .chart {
+    margin-top: 2.125rem;
+  }
+
+  .decide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+    margin-top: 2.375rem;
+    padding-top: 1.875rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .priv {
+    display: flex;
+    gap: 0.625rem;
+    align-items: center;
+    margin: 2.75rem 0 0;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--color-border);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.03em;
+    color: var(--color-text-muted);
+  }
+
+  .priv svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+  }
+
+  .state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: 1.625rem;
+    padding: var(--space-12) var(--space-4);
+    border-top: 1px solid var(--color-border);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .state strong {
     color: var(--color-text);
   }
 
-  .empty-copy {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
+  .state.error strong {
+    color: var(--color-danger);
   }
 
-  .privacy-footer {
-    font-size: var(--text-eyebrow);
-    color: var(--color-text-muted);
-    line-height: 1.5;
+  .spinner {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2px solid var(--color-border);
+    border-top-color: var(--color-primary);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   @media (min-width: 960px) {
-    .filters-grid,
-    .workspace-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--space-5);
+    .doc {
+      grid-template-columns: minmax(0, 1fr) 23.75rem;
+      align-items: stretch;
     }
 
-    .left-column {
-      grid-column: 1;
-      gap: var(--space-5);
+    .doc-main {
+      padding: var(--space-10) var(--space-10) 3.5rem;
     }
 
-    .right-column {
-      grid-column: 2 / span 2;
-      gap: var(--space-5);
+    .head {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-6);
+    }
+
+    h1 {
+      font-size: 2.375rem;
+    }
+
+    .who {
+      text-align: right;
+    }
+
+    .decide {
+      grid-template-columns: 18.25rem minmax(0, 1fr);
+      gap: var(--space-10);
     }
   }
 </style>

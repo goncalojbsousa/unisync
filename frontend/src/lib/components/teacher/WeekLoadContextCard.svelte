@@ -1,302 +1,243 @@
 <script lang="ts">
-  import type { AssessmentType } from "$lib/dashboard/data";
-  import { getSemesterWeekMeta } from "$lib/dashboard/timeline";
-  import {
-    getAssessmentDemonstrative,
-    getAssessmentNoun,
-    type WeekLoadDistribution,
-  } from "$lib/teacher/load";
+  import type { WeekLoadDistribution } from "$lib/teacher/load";
 
   interface Props {
-    distribution: WeekLoadDistribution;
+    distributions: WeekLoadDistribution[];
     currentWeek: number;
-    assessmentType: AssessmentType;
+    candidateWeek: number;
+    todayWeek: number;
+    classLabel: string;
   }
 
-  let { distribution, currentWeek, assessmentType }: Props = $props();
+  let { distributions, currentWeek, candidateWeek, todayWeek, classLabel }: Props = $props();
 
-  const weekMeta = $derived(getSemesterWeekMeta(distribution.week));
-  const demonstrative = $derived(getAssessmentDemonstrative(assessmentType));
-  const noun = $derived(getAssessmentNoun(assessmentType));
+  function weekTag(week: number): string | null {
+    if (week === currentWeek) return "Atual";
+    if (week === candidateWeek) return "Candidata";
+    if (week === todayWeek) return "Hoje";
+    return null;
+  }
 
-  const calmPercent = $derived(
-    distribution.totalStudents > 0 ? (distribution.calmCount / distribution.totalStudents) * 100 : 0
-  );
-  const moderatePercent = $derived(
-    distribution.totalStudents > 0
-      ? (distribution.moderateCount / distribution.totalStudents) * 100
-      : 0
-  );
-  const overloadedPercent = $derived(
-    distribution.totalStudents > 0
-      ? (distribution.overloadedCount / distribution.totalStudents) * 100
-      : 0
-  );
-
-  const impactDescription = $derived.by(() => {
-    const added = distribution.addedOverloadedCount;
-    const studentsText =
-      added === 1
-        ? "Mais 1 estudante passa o limiar de 4 avaliações."
-        : `Mais ${added} estudantes passam o limiar de 4 avaliações.`;
-
-    if (distribution.week === currentWeek) {
-      return `${studentsText} O ${noun} mantém-se na semana ${currentWeek} nesta simulação.`;
-    }
-
-    return `${studentsText} O ${noun} é retirado da semana ${currentWeek} e acrescentado à ${distribution.week} nesta simulação.`;
-  });
+  const firstWeek = $derived(distributions[0]?.week ?? 1);
+  const lastWeek = $derived(distributions[distributions.length - 1]?.week ?? 15);
 </script>
 
-<section class="card" aria-labelledby="week-load-heading">
-  <div class="card-header">
-    <h2 id="week-load-heading" class="card-title">Semana {distribution.week} · {weekMeta.label}</h2>
-    <span class="context-pill">Carga atual · Antes {demonstrative}</span>
-  </div>
-
-  <div class="headline-block">
-    <div class="metric-row">
-      <strong class="metric-value">{distribution.overloadedCount}</strong>
-      <span class="metric-total">de {distribution.totalStudents} estudantes</span>
+<section class="blk" aria-label="Estudantes sobrecarregados por semana">
+  <div class="blk-h">
+    <div>
+      <h2>Estudantes sobrecarregados por semana</h2>
+      <p>Sem contar esta avaliação. Inclui as UCs em atraso de cada estudante.</p>
     </div>
-    <p class="metric-title">já têm esta semana sobrecarregada</p>
-    <p class="metric-copy">
-      {distribution.overloadedPercent}% da turma tem 4 ou mais avaliações nessa semana. Inclui as
-      UCs em atraso no calendário pessoal de cada estudante.
-    </p>
-  </div>
-
-  <hr class="divider">
-
-  <div class="distribution-block">
-    <h3 class="section-label">Distribuição atual da turma</h3>
-
-    <div
-      class="stacked-bar"
-      role="img"
-      aria-label={`Calma: ${distribution.calmCount}, Moderada: ${distribution.moderateCount}, Sobrecarregada: ${distribution.overloadedCount}`}
-    >
-      {#if calmPercent > 0}
-        <span class="segment segment-calm" style={`width: ${calmPercent}%`}></span>
-      {/if}
-      {#if moderatePercent > 0}
-        <span class="segment segment-moderate" style={`width: ${moderatePercent}%`}></span>
-      {/if}
-      {#if overloadedPercent > 0}
-        <span class="segment segment-overloaded" style={`width: ${overloadedPercent}%`}></span>
-      {/if}
-    </div>
-
-    <div class="legend-grid">
-      <div class="legend-item">
-        <strong class="legend-count is-calm">{distribution.calmCount}</strong>
-        <span class="legend-label is-calm">Calma · 0–1</span>
-      </div>
-      <div class="legend-item">
-        <strong class="legend-count is-moderate">{distribution.moderateCount}</strong>
-        <span class="legend-label is-moderate">Moderada · 2–3</span>
-      </div>
-      <div class="legend-item">
-        <strong class="legend-count is-overloaded">{distribution.overloadedCount}</strong>
-        <span class="legend-label is-overloaded">Sobrecarregada · ≥4</span>
-      </div>
+    <div class="legend">
+      <span><i class="c"></i>0–1</span>
+      <span><i class="m"></i>2–3</span>
+      <span><i class="o"></i>4 ou mais</span>
     </div>
   </div>
 
-  <hr class="divider">
-
-  <div class="impact-block">
-    <p class="impact-title">
-      Com este {noun}: {distribution.afterOverloadedCount} de {distribution.totalStudents}
-      sobrecarregados
-    </p>
-    <p class="impact-copy">{impactDescription}</p>
+  <div
+    class="dist num"
+    style={`--cols: ${distributions.length};`}
+    role="img"
+    aria-label={`Distribuição da ${classLabel} pelas semanas ${firstWeek} a ${lastWeek}`}
+  >
+    {#each distributions as item (item.week)}
+      <div
+        class="col"
+        class:cur={item.week === currentWeek}
+        class:cand={item.week === candidateWeek && item.week !== currentWeek}
+      >
+        <b>{item.overloadedCount}</b>
+        <div class="stack">
+          <span class="o" style={`flex: ${item.overloadedCount};`}></span>
+          <span class="m" style={`flex: ${item.moderateCount};`}></span>
+          <span class="c" style={`flex: ${item.calmCount};`}></span>
+        </div>
+      </div>
+    {/each}
+  </div>
+  <div class="dist-wk num" style={`--cols: ${distributions.length};`} aria-hidden="true">
+    {#each distributions as item (item.week)}
+      {@const tag = weekTag(item.week)}
+      <span
+        class:cur={item.week === currentWeek}
+        class:cand={item.week === candidateWeek && item.week !== currentWeek}
+        class:today={tag === "Hoje"}
+      >
+        S{item.week}
+        {#if tag}
+          <small>{tag}</small>
+        {/if}
+      </span>
+    {/each}
   </div>
 </section>
 
 <style>
-  .card {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    box-shadow: var(--shadow-tactile-md);
+  .blk-h {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 0.625rem;
   }
 
-  .card-header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.4rem;
-  }
-
-  .card-title {
+  h2 {
     margin: 0;
     font-size: var(--text-base);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--color-text);
+    font-weight: 750;
+    letter-spacing: -0.01em;
   }
 
-  .context-pill {
+  .blk-h p {
+    margin: var(--space-1) 0 0;
+    font-size: 0.84375rem;
+    color: var(--color-text-muted);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) 1.125rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+
+  .legend span {
     display: inline-flex;
     align-items: center;
-    padding: 0.3rem 0.65rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-    font-size: var(--text-eyebrow);
-    font-weight: 700;
+    gap: 0.4375rem;
   }
 
-  .headline-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+  .legend i {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 2px;
   }
 
-  .metric-row {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
+  .o {
+    background-color: var(--color-load-high);
   }
 
-  .metric-value {
-    font-size: 2.35rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.03em;
-    color: var(--color-load-high-text);
+  .m {
+    background-color: var(--color-load-medium);
   }
 
-  .metric-total {
-    font-size: var(--text-base);
-    color: var(--color-text-muted);
-    font-weight: 500;
+  .c {
+    background-color: var(--color-bar-future);
   }
 
-  .metric-title {
-    margin: 0.15rem 0 0;
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text);
-  }
-
-  .metric-copy {
-    margin: 0;
-    font-size: var(--text-xs);
-    line-height: 1.5;
-    color: var(--color-text-muted);
-  }
-
-  .divider {
-    margin: 0;
-    border: none;
-    border-top: 1px solid var(--color-border-subtle);
-  }
-
-  .distribution-block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .section-label {
-    margin: 0;
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-text);
-  }
-
-  .stacked-bar {
-    width: 100%;
-    height: 0.575rem;
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    display: flex;
-    background-color: var(--color-bg-subtle);
-  }
-
-  .segment {
-    height: 100%;
-    transition: width var(--transition-fast);
-  }
-
-  .segment-calm {
-    background-color: var(--color-success);
-  }
-
-  .segment-moderate {
-    background-color: var(--color-warning);
-  }
-
-  .segment-overloaded {
-    background-color: var(--color-load-high-text);
-  }
-
-  .legend-grid {
+  .dist,
+  .dist-wk {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-    padding-top: var(--space-1);
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 6px;
   }
 
-  .legend-item {
+  .dist {
+    height: 10.5rem;
+    margin-top: 1.375rem;
+    align-items: end;
+  }
+
+  .col {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
   }
 
-  .legend-count {
-    font-size: 1.3rem;
-    font-weight: 800;
-    line-height: 1.1;
+  .col b {
+    margin-bottom: 7px;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-text-secondary);
   }
 
-  .legend-label {
-    font-size: var(--text-eyebrow);
-    font-weight: 600;
+  .stack {
+    width: 100%;
+    max-width: 2.875rem;
+    height: 8.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 3px;
+    overflow: hidden;
   }
 
-  .is-calm {
-    color: var(--color-success);
+  .col.cur .stack {
+    outline: 2px solid var(--color-text);
+    outline-offset: 3px;
+    overflow: visible;
   }
 
-  .is-moderate {
-    color: var(--color-warning);
+  .col.cand .stack {
+    outline: 2px dashed var(--color-primary);
+    outline-offset: 3px;
+    overflow: visible;
   }
 
-  .is-overloaded {
+  .col.cur b {
     color: var(--color-load-high-text);
   }
 
-  .impact-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
+  .col.cand b {
+    color: var(--color-load-low-text);
   }
 
-  .impact-title {
-    margin: 0;
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text);
-  }
-
-  .impact-copy {
-    margin: 0;
+  .dist-wk {
+    margin-top: var(--space-3);
+    text-align: center;
+    font-family: var(--font-mono);
     font-size: var(--text-xs);
-    line-height: 1.5;
     color: var(--color-text-muted);
   }
 
-  @media (min-width: 640px) {
-    .legend-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+  .dist-wk small {
+    display: block;
+    margin-top: var(--space-1);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .dist-wk .cur,
+  .dist-wk .cand {
+    color: var(--color-text);
+    font-weight: 700;
+  }
+
+  .dist-wk .cur small {
+    color: var(--color-load-high-text);
+  }
+
+  .dist-wk .cand small {
+    color: var(--color-primary-ink);
+  }
+
+  .dist-wk .today small {
+    color: var(--color-text-muted);
+  }
+
+  @media (min-width: 960px) {
+    .blk-h {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
       gap: var(--space-4);
+    }
+
+    .dist,
+    .dist-wk {
+      gap: 1.125rem;
+    }
+
+    .dist-wk small {
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
     }
   }
 </style>

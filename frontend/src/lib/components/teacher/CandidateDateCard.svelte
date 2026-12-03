@@ -1,25 +1,29 @@
 <script lang="ts">
+  import { getSemesterWeekFromDate } from "$lib/dashboard/data";
   import {
     buildMonthGrid,
     CALENDAR_WEEKDAYS,
     type CalendarMonth,
     canStepMonth,
     formatMonthTitle,
-    formatSelectedDateDisplay,
-    getDayNumber,
     parseDateMonth,
     stepCalendarMonth,
   } from "$lib/teacher/calendar";
+
+  type WeekTone = "calm" | "mid" | "heavy" | "none";
 
   interface Props {
     currentDate: string;
     candidateDate: string;
     candidateTime: string;
+    /** Tom do ponto de cada semana (carga da turma). */
+    weekTone: (week: number) => WeekTone;
     onSelectDate: (dateIso: string) => void;
     onChangeTime: (time: string) => void;
   }
 
-  let { currentDate, candidateDate, candidateTime, onSelectDate, onChangeTime }: Props = $props();
+  let { currentDate, candidateDate, candidateTime, weekTone, onSelectDate, onChangeTime }: Props =
+    $props();
 
   let visibleMonth = $state<CalendarMonth>({ year: 2025, month: 11 });
 
@@ -30,276 +34,318 @@
   const monthTitle = $derived(formatMonthTitle(visibleMonth));
   const canPrev = $derived(canStepMonth(visibleMonth, -1));
   const canNext = $derived(canStepMonth(visibleMonth, 1));
-  const gridCells = $derived(buildMonthGrid(visibleMonth));
-  const currentDay = $derived(getDayNumber(currentDate));
-  const candidateDay = $derived(getDayNumber(candidateDate));
-  const selectedDisplay = $derived(formatSelectedDateDisplay(candidateDate));
+
+  // Divide a grelha do mês em linhas de 7 dias (segunda a domingo)
+  const rows = $derived.by(() => {
+    const cells = buildMonthGrid(visibleMonth);
+    const result: (typeof cells)[] = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      const row = cells.slice(i, i + 7);
+      while (row.length < 7) row.push(null);
+      result.push(row);
+    }
+    return result;
+  });
+
+  function rowWeek(row: ReturnType<typeof buildMonthGrid>): number | null {
+    const first = row.find((cell) => cell?.inSemester);
+    return first ? getSemesterWeekFromDate(first.dateIso) : null;
+  }
 </script>
 
-<section class="card" aria-labelledby="candidate-date-heading">
-  <h2 id="candidate-date-heading" class="card-title">Data candidata</h2>
-
-  <div class="calendar">
-    <div class="calendar-header">
-      <button
-        type="button"
-        class="month-nav"
-        aria-label="Mês anterior"
-        disabled={!canPrev}
-        onclick={() => {
-          visibleMonth = stepCalendarMonth(visibleMonth, -1);
-        }}
-      >
-        ‹
-      </button>
-      <strong class="month-title">{monthTitle}</strong>
-      <button
-        type="button"
-        class="month-nav"
-        aria-label="Mês seguinte"
-        disabled={!canNext}
-        onclick={() => {
-          visibleMonth = stepCalendarMonth(visibleMonth, 1);
-        }}
-      >
-        ›
-      </button>
+<div class="candidate">
+  <h2>Data candidata</h2>
+  <div class="month">
+    <div class="month-h">
+      <strong>{monthTitle}</strong>
+      <div>
+        <button
+          type="button"
+          aria-label="Mês anterior"
+          disabled={!canPrev}
+          onclick={() => {
+            visibleMonth = stepCalendarMonth(visibleMonth, -1);
+          }}
+        >
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="m10 4-4 4 4 4"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button
+          type="button"
+          aria-label="Mês seguinte"
+          disabled={!canNext}
+          onclick={() => {
+            visibleMonth = stepCalendarMonth(visibleMonth, 1);
+          }}
+        >
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="m6 4 4 4-4 4"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
     </div>
 
-    <div class="weekday-row" aria-hidden="true">
-      {#each CALENDAR_WEEKDAYS as dayLabel, index (index)}
-        <span class="weekday-cell">{dayLabel}</span>
+    <div class="grid num">
+      <span class="wd"></span>
+      {#each CALENDAR_WEEKDAYS as weekday, index (index)}
+        <span class="wd">{weekday}</span>
+      {/each}
+
+      {#each rows as row, rowIndex (rowIndex)}
+        {@const week = rowWeek(row)}
+        <span class="wn">
+          {#if week}
+            <i class="tone-{weekTone(week)}"></i>{week}
+          {/if}
+        </span>
+        {#each row as cell, cellIndex (cellIndex)}
+          {#if cell}
+            <button
+              type="button"
+              class:we={cellIndex >= 5}
+              class:cur={cell.dateIso === currentDate}
+              class:cand={cell.dateIso === candidateDate}
+              disabled={!cell.inSemester}
+              aria-pressed={cell.dateIso === candidateDate}
+              aria-label={cell.dateIso}
+              onclick={() => onSelectDate(cell.dateIso)}
+            >
+              {cell.day}
+            </button>
+          {:else}
+            <span></span>
+          {/if}
+        {/each}
       {/each}
     </div>
 
-    <div class="days-grid">
-      {#each gridCells as cell, index (cell ? cell.dateIso : `empty-${index}`)}
-        {#if cell}
-          {@const isCandidate = cell.dateIso === candidateDate}
-          {@const isCurrent = cell.dateIso === currentDate}
-          <button
-            type="button"
-            class="day-cell"
-            class:is-current={isCurrent && !isCandidate}
-            class:is-candidate={isCandidate}
-            disabled={!cell.inSemester}
-            aria-pressed={isCandidate}
-            aria-label={`Dia ${cell.day} de ${monthTitle}`}
-            onclick={() => onSelectDate(cell.dateIso)}
-          >
-            {cell.day}
-          </button>
-        {:else}
-          <span class="day-spacer" aria-hidden="true"></span>
-        {/if}
-      {/each}
-    </div>
-
-    <div class="calendar-legend">
-      <span class="legend-current">{currentDay} · Data atual</span>
-      <span class="legend-candidate">{candidateDay} · Candidata</span>
+    <div class="keys">
+      <span><i class="key-cur"></i>Data atual</span>
+      <span><i class="key-cand"></i>Candidata</span>
     </div>
   </div>
 
-  <div class="field-group">
-    <span class="field-label">Data selecionada</span>
-    <div class="readonly-box" aria-live="polite">{selectedDisplay}</div>
-  </div>
-
-  <div class="field-group">
-    <label class="field-label" for="teacher-candidate-time">Hora</label>
+  <div class="time">
+    <label class="lbl" for="candidate-time">Hora</label>
     <input
-      id="teacher-candidate-time"
+      id="candidate-time"
       type="time"
-      class="time-input"
       value={candidateTime}
-      oninput={(event) => onChangeTime((event.currentTarget as HTMLInputElement).value)}
+      oninput={(event) => onChangeTime(event.currentTarget.value)}
     >
   </div>
-
-  <p class="helper-note">Apenas uma simulação. A data ainda não foi comunicada à turma.</p>
-</section>
+</div>
 
 <style>
-  .card {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    box-shadow: var(--shadow-tactile-md);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .card-title {
+  h2 {
     margin: 0;
     font-size: var(--text-base);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--color-text);
+    font-weight: 750;
+    letter-spacing: -0.01em;
   }
 
-  .calendar {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+  .month {
+    margin-top: var(--space-4);
   }
 
-  .calendar-header {
+  .month-h {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2);
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid var(--color-border);
   }
 
-  .month-title {
+  .month-h strong {
     font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text);
+    font-weight: 750;
   }
 
-  .month-nav {
+  .month-h div {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .month-h button {
     width: 1.75rem;
     height: 1.75rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background-color: var(--color-surface);
+    display: grid;
+    place-items: center;
     color: var(--color-text-secondary);
-    font-size: var(--text-base);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
+    transition: transform var(--transition-press);
   }
 
-  .month-nav:hover:not(:disabled) {
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text);
+  .month-h button:active:not(:disabled) {
+    transform: var(--press-scale);
   }
 
-  .month-nav:disabled {
-    opacity: 0.35;
+  .month-h button:disabled {
+    color: var(--color-text-decor);
     cursor: not-allowed;
   }
 
-  .weekday-row,
-  .days-grid {
+  .month-h svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .grid {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 0.25rem;
+    grid-template-columns: 1.875rem repeat(7, minmax(0, 1fr));
+    row-gap: 2px;
+    margin-top: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: 0.78125rem;
     text-align: center;
   }
 
-  .weekday-cell {
-    font-size: var(--text-eyebrow);
-    font-weight: 600;
+  .wd {
+    padding: var(--space-1) 0 6px;
+    font-size: var(--text-2xs);
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
     color: var(--color-text-muted);
-    padding: 0.25rem 0;
   }
 
-  .day-cell {
-    height: 1.85rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    font-size: var(--text-xs);
-    font-weight: 500;
-    color: var(--color-text-secondary);
-    display: inline-flex;
+  .wn {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
+    gap: var(--space-1);
+    font-size: var(--text-2xs);
+    color: var(--color-text-muted);
   }
 
-  .day-cell:hover:not(:disabled):not(.is-candidate) {
-    background-color: var(--color-bg-subtle);
+  .wn i {
+    width: 5px;
+    height: 5px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-bar-future);
+  }
+
+  .wn .tone-mid {
+    background-color: var(--color-load-medium);
+  }
+
+  .wn .tone-heavy {
+    background-color: var(--color-load-high);
+  }
+
+  .wn .tone-calm {
+    background-color: var(--color-load-low);
+  }
+
+  .grid button {
+    height: 2rem;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    font: inherit;
     color: var(--color-text);
+    transition: background-color var(--transition-fast);
   }
 
-  .day-cell:disabled {
-    color: var(--color-border-strong);
+  .grid button.we,
+  .grid button:disabled {
+    color: var(--color-text-decor);
+  }
+
+  .grid button:disabled {
     cursor: not-allowed;
   }
 
-  .day-cell.is-current {
-    background-color: var(--color-tint-rose-bg);
-    color: var(--color-tint-rose-text);
+  .grid button.cur {
+    box-shadow: inset 0 0 0 1.5px var(--color-text);
     font-weight: 700;
   }
 
-  .day-cell.is-candidate {
-    background-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
+  .grid button.cand {
+    background-color: var(--color-primary);
+    color: var(--color-primary-text);
     font-weight: 700;
   }
 
-  .day-spacer {
-    height: 1.85rem;
-  }
-
-  .calendar-legend {
+  .keys {
     display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-    font-size: var(--text-eyebrow);
-    padding-top: var(--space-1);
-  }
-
-  .legend-current {
-    color: var(--color-tint-rose-text);
-    font-weight: 600;
-  }
-
-  .legend-candidate {
-    color: var(--color-text);
-    font-weight: 700;
-  }
-
-  .field-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .field-label {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-text);
-  }
-
-  .readonly-box,
-  .time-input {
-    width: 100%;
-    height: 2.5rem;
-    padding: 0 0.8rem;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    display: flex;
-    align-items: center;
-  }
-
-  .time-input {
-    outline: none;
-    transition: border-color var(--transition-fast);
-  }
-
-  .time-input:focus {
-    border-color: var(--color-border-focus);
-  }
-
-  .helper-note {
-    margin: 0;
-    font-size: var(--text-xs);
-    line-height: 1.45;
+    gap: var(--space-4);
+    margin-top: var(--space-3);
+    font-size: 0.78125rem;
     color: var(--color-text-muted);
+  }
+
+  .keys span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+  }
+
+  .keys i {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: var(--radius-xs);
+  }
+
+  .key-cur {
+    box-shadow: inset 0 0 0 1.5px var(--color-text);
+  }
+
+  .key-cand {
+    background-color: var(--color-primary);
+  }
+
+  .time {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: var(--space-4);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .lbl {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .time input {
+    width: 6.5rem;
+    height: 2.25rem;
+    padding: 0 0.625rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .grid button:not(.cand):not(:disabled):hover {
+      background-color: var(--color-bg-subtle);
+    }
+
+    .month-h button:hover:not(:disabled) {
+      background-color: var(--color-bg-subtle);
+    }
   }
 </style>

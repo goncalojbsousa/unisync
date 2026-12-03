@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { formatWeekdayDate } from "$lib/calendar/week";
   import Button from "$lib/components/ui/Button.svelte";
   import type { AssessmentType } from "$lib/dashboard/data";
-  import { formatLongDayMonth, formatShortDayMonth } from "$lib/teacher/calendar";
+  import { formatLongDayMonth } from "$lib/teacher/calendar";
   import { type CandidateComparisonItem, getAssessmentWithArticle } from "$lib/teacher/load";
 
   interface Props {
@@ -9,6 +10,7 @@
     candidateDate: string;
     unitAcronym: string;
     assessmentType: AssessmentType;
+    totalStudents: number;
     saving?: boolean;
     feedbackMessage?: string | null;
     errorMessage?: string | null;
@@ -21,6 +23,7 @@
     candidateDate,
     unitAcronym,
     assessmentType,
+    totalStudents,
     saving = false,
     feedbackMessage = null,
     errorMessage = null,
@@ -30,168 +33,247 @@
 
   const withArticle = $derived(getAssessmentWithArticle(assessmentType));
   const ctaDateLabel = $derived(formatLongDayMonth(candidateDate));
+  const pct = (value: number) => `${totalStudents > 0 ? (value / totalStudents) * 100 : 0}%`;
+
+  function tagFor(item: CandidateComparisonItem): string {
+    if (item.badge === "selected") return item.badgeLabel.includes("atual") ? "Atual" : "Candidata";
+    return item.badgeLabel;
+  }
 </script>
 
-<section class="card" aria-labelledby="compare-dates-heading">
-  <h2 id="compare-dates-heading" class="card-title">Comparar datas candidatas</h2>
+<div class="compare">
+  <div class="blk-h">
+    <h2>Comparar datas</h2>
+    <span class="lbl num">Sobrecarregados de {totalStudents}</span>
+  </div>
 
-  <div class="comparison-list">
+  <div class="cmp">
     {#each items as item (item.dateIso)}
       <button
         type="button"
-        class="comparison-row"
-        class:is-selected={item.isSelected}
+        class="opt"
+        class:sel={item.isSelected}
+        aria-pressed={item.isSelected}
         onclick={() => onSelectDate(item.dateIso)}
       >
-        <div class="row-info">
-          <strong class="row-title">
-            {formatShortDayMonth(item.dateIso)} · Semana {item.week}
-          </strong>
-          <span class="row-meta">
-            Sobrecarregados: {item.beforeOverloaded} / {item.totalStudents} agora →
-            {item.afterOverloaded} / {item.totalStudents} com {withArticle}
-          </span>
+        <div>
+          <strong>{formatWeekdayDate(item.dateIso)}</strong>
+          <small class="num">SEMANA {item.week}</small>
         </div>
-
-        <span class="row-badge" class:is-selected={item.badge === "selected"}>
-          {item.badgeLabel}
-        </span>
+        <div>
+          <div class="meter">
+            <span class="b" style={`width: ${pct(item.beforeOverloaded)};`}></span>
+            <span
+              class="a"
+              style={`width: ${pct(item.afterOverloaded - item.beforeOverloaded)};`}
+            ></span>
+          </div>
+          <div class="nums num">{item.beforeOverloaded} → <b>{item.afterOverloaded}</b></div>
+        </div>
+        <span class="tag">{tagFor(item)}</span>
       </button>
     {/each}
   </div>
 
-  <p class="equivalence-note">
-    Na data atual, "agora" exclui {withArticle} de {unitAcronym}, para uma comparação equivalente
-    entre cenários.
+  <p class="note">
+    A parte tracejada são os estudantes que passam a ter 4 ou mais avaliações com {withArticle}
+    de {unitAcronym}.
   </p>
 
-  <Button fullWidth loading={saving} onclick={onConfirmOfficial}>
-    Definir {ctaDateLabel} como data oficial
-  </Button>
-
-  {#if feedbackMessage}
-    <p class="status-feedback is-success" role="status">{feedbackMessage}</p>
-  {:else if errorMessage}
-    <p class="status-feedback is-error" role="alert">{errorMessage}</p>
-  {/if}
-
-  <p class="cta-helper">
-    Ao comunicar a data, a avaliação passa a Oficial. Os estudantes recebem uma notificação.
-  </p>
-</section>
+  <div class="confirm">
+    <Button size="lg" loading={saving} onclick={onConfirmOfficial}>
+      Definir {ctaDateLabel} como oficial
+    </Button>
+    {#if errorMessage}
+      <p class="msg error" role="alert">{errorMessage}</p>
+    {:else if feedbackMessage}
+      <p class="msg ok" role="status">{feedbackMessage}</p>
+    {:else}
+      <p>A avaliação passa a Oficial e a turma recebe uma notificação.</p>
+    {/if}
+  </div>
+</div>
 
 <style>
-  .card {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    box-shadow: var(--shadow-tactile-md);
+  .blk-h {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
   }
 
-  .card-title {
+  h2 {
     margin: 0;
     font-size: var(--text-base);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--color-text);
+    font-weight: 750;
+    letter-spacing: -0.01em;
   }
 
-  .comparison-list {
-    display: flex;
-    flex-direction: column;
+  .lbl {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-text-muted);
   }
 
-  .comparison-row {
+  .cmp {
+    margin-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .opt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) 1.125rem;
+    align-items: center;
     width: 100%;
-    padding: 0.6rem var(--space-2);
-    border: none;
+    padding: 0.9375rem 0;
+    border: 0;
     border-bottom: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-sm);
-    background: transparent;
+    background: none;
     text-align: left;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
+    color: var(--color-text);
     transition: background-color var(--transition-fast);
   }
 
-  .comparison-row:last-child {
-    border-bottom: none;
+  .opt > div:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 
-  .comparison-row:hover {
-    background-color: var(--color-surface-card);
-  }
-
-  .row-info {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .row-title {
-    font-size: var(--text-sm);
+  .opt strong {
+    display: block;
+    font-size: 0.9375rem;
     font-weight: 700;
+  }
+
+  .opt small {
+    display: block;
+    margin-top: var(--space-1);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+  }
+
+  .meter {
+    display: flex;
+    gap: 1px;
+    height: 6px;
+    border-radius: 2px;
+    background-color: var(--color-border);
+  }
+
+  .meter span {
+    display: block;
+    height: 100%;
+    transition: width 300ms var(--ease-out);
+  }
+
+  .meter .b {
+    border-radius: 2px 0 0 2px;
+    background-color: var(--color-load-high);
+  }
+
+  .meter .a {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--color-load-high) 0 2px,
+      var(--color-load-high-bg) 2px 4px
+    );
+  }
+
+  .nums {
+    margin-top: 7px;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+
+  .nums b {
     color: var(--color-text);
   }
 
-  .row-meta {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    line-height: 1.45;
-  }
-
-  .row-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.28rem 0.65rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-    font-size: var(--text-eyebrow);
+  .tag {
+    justify-self: end;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
     font-weight: 700;
-    flex-shrink: 0;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
   }
 
-  .row-badge.is-selected {
-    background-color: var(--color-tint-blue-bg);
-    color: var(--color-tint-blue-text);
+  .opt.sel {
+    margin: 0 -0.75rem;
+    width: calc(100% + 1.5rem);
+    padding-left: 0.5625rem;
+    padding-right: 0.75rem;
+    border-left: 3px solid var(--color-primary);
+    border-bottom-color: transparent;
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    background-color: var(--color-primary-soft);
   }
 
-  .equivalence-note,
-  .cta-helper {
+  .opt.sel .tag {
+    color: var(--color-primary-ink);
+  }
+
+  .note {
+    margin: 0.875rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+    margin-top: 1.125rem;
+  }
+
+  .confirm p {
     margin: 0;
-    font-size: var(--text-xs);
+    font-size: 0.8125rem;
     line-height: 1.45;
     color: var(--color-text-muted);
   }
 
-  .status-feedback {
-    margin: 0;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    line-height: 1.4;
-  }
-
-  .status-feedback.is-success {
+  .confirm .msg.ok {
     color: var(--color-success);
+    font-weight: 600;
   }
 
-  .status-feedback.is-error {
+  .confirm .msg.error {
     color: var(--color-danger);
+    font-weight: 600;
   }
 
-  @media (min-width: 640px) {
-    .comparison-row {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
+  @media (hover: hover) and (pointer: fine) {
+    .opt:not(.sel):hover {
+      background-color: var(--color-bg-subtle);
+    }
+  }
+
+  @media (min-width: 960px) {
+    .opt {
+      grid-template-columns: minmax(0, 1fr) 9.375rem 6.5rem;
+    }
+
+    .opt > div:nth-child(2) {
+      grid-column: auto;
+      grid-row: auto;
+    }
+
+    .opt.sel {
+      margin: 0 -1rem;
+      width: calc(100% + 2rem);
+      padding-left: 0.8125rem;
+      padding-right: var(--space-4);
     }
   }
 </style>
