@@ -1,6 +1,9 @@
 <script lang="ts">
+  import ProfileSection from "$lib/components/profile/ProfileSection.svelte";
   import Button from "$lib/components/ui/Button.svelte";
-  import { getAcronymTint, getTrackColorVar } from "$lib/dashboard/timeline";
+  import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
+  import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
+  import { getUcColors } from "$lib/dashboard/timeline";
   import {
     getClassesForUnit as getCatalogClasses,
     type SelectedUnit,
@@ -10,28 +13,31 @@
   interface Props {
     courseId: string;
     units: SelectedUnit[];
+    assessmentsCount: number;
     onChangeClass: (unitId: string, className: string) => void;
     onRemoveUnit: (unitId: string) => void;
     onOpenAddUnit: () => void;
   }
 
-  let { courseId, units, onChangeClass, onRemoveUnit, onOpenAddUnit }: Props = $props();
+  let { units, assessmentsCount, onChangeClass, onRemoveUnit, onOpenAddUnit }: Props = $props();
 
   let searchQuery = $state("");
-  let selectedYear = $state<number | "all">("all");
+  let selectedYear = $state("all");
 
   const availableYears = $derived(
     Array.from(new Set(units.map((unit) => unit.curricularYear))).sort((a, b) => a - b)
   );
-
-  const showFilters = $derived(units.length > 5 || availableYears.length > 1);
+  const yearOptions = $derived([
+    { value: "all", label: "Todas" },
+    ...availableYears.map((year) => ({ value: String(year), label: `${year}.º ano` })),
+  ]);
+  const retakeUnits = $derived(units.filter((unit) => unit.isRetake));
+  const baseClass = $derived(units.find((unit) => !unit.isRetake)?.className || "—");
 
   const filteredUnits = $derived.by(() => {
     const query = normalizeSearchText(searchQuery.trim());
     return units.filter((unit) => {
-      if (selectedYear !== "all" && unit.curricularYear !== selectedYear) {
-        return false;
-      }
+      if (selectedYear !== "all" && String(unit.curricularYear) !== selectedYear) return false;
       if (!query) return true;
       return (
         normalizeSearchText(unit.name).includes(query) ||
@@ -42,7 +48,7 @@
   });
 
   $effect(() => {
-    if (selectedYear !== "all" && !availableYears.includes(selectedYear)) {
+    if (selectedYear !== "all" && !availableYears.includes(Number(selectedYear))) {
       selectedYear = "all";
     }
   });
@@ -51,176 +57,130 @@
     const fromCatalog = getCatalogClasses(unit.unitId);
     return fromCatalog.includes(unit.className) ? fromCatalog : [unit.className, ...fromCatalog];
   }
+
+  function colorFor(unit: SelectedUnit): string {
+    return getUcColors(units.findIndex((u) => u.unitId === unit.unitId)).color;
+  }
 </script>
 
-<section class="units-card" aria-label="As minhas unidades curriculares">
-  <div class="header-row">
-    <div class="header-block">
-      <div class="title-line">
-        <h2 class="card-title">As minhas UCs</h2>
-        <span class="count-pill">{units.length} {units.length === 1 ? "UC" : "UCs"}</span>
-      </div>
-      <p class="card-subtitle">
-        1.º semestre · As tuas turmas definem o calendário que acompanhas.
-      </p>
-    </div>
-
-    <Button size="sm" onclick={onOpenAddUnit}>
-      <span aria-hidden="true">+</span>
-      <span>Adicionar UC</span>
-    </Button>
-  </div>
-
-  {#if units.length === 0}
-    <div class="empty-state">
-      <span class="empty-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none">
+<ProfileSection
+  label="01 · Inscrição"
+  title="As minhas UCs"
+  description="A turma de cada unidade curricular define o calendário e as avaliações que vês."
+>
+  {#snippet intro()}
+    <div class="add">
+      <Button variant="dark" size="lg" onclick={onOpenAddUnit}>
+        <svg class="plus" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path
-            d="M4 6.5A2.5 2.5 0 0 1 6.5 4H11v16H6.5A2.5 2.5 0 0 1 4 17.5v-11ZM20 6.5A2.5 2.5 0 0 0 17.5 4H13v16h4.5a2.5 2.5 0 0 0 2.5-2.5v-11Z"
+            d="M8 3.5v9M3.5 8h9"
             stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linejoin="round"
+            stroke-width="1.8"
+            stroke-linecap="round"
           />
         </svg>
-      </span>
-      <strong class="empty-title">Ainda não tens unidades curriculares associadas</strong>
-      <p class="empty-desc">
+        Adicionar UC
+      </Button>
+    </div>
+    <dl class="stats">
+      <div>
+        <MonoLabel as="dt">Inscritas</MonoLabel>
+        <dd>{units.length} {units.length === 1 ? "UC" : "UCs"} · 1.º sem.</dd>
+      </div>
+      <div>
+        <MonoLabel as="dt">Em atraso</MonoLabel>
+        <dd class:late={retakeUnits.length > 0}>
+          {retakeUnits.length === 0
+            ? "Nenhuma"
+            : `${retakeUnits.length} ${retakeUnits.length === 1 ? "UC" : "UCs"} (${retakeUnits.map((u) => u.acronym).join(", ")})`}
+        </dd>
+      </div>
+      <div>
+        <MonoLabel as="dt">Avaliações</MonoLabel>
+        <dd class="num">{assessmentsCount} no semestre</dd>
+      </div>
+      <div>
+        <MonoLabel as="dt">Turma base</MonoLabel>
+        <dd>{baseClass}</dd>
+      </div>
+    </dl>
+  {/snippet}
+
+  {#if units.length === 0}
+    <div class="empty">
+      <strong>Ainda não tens unidades curriculares associadas</strong>
+      <p>
         Adiciona as UCs que estás a frequentar este semestre para personalizares o teu calendário e
         acompanhares a tua carga semanal.
       </p>
     </div>
   {:else}
-    {#if showFilters}
+    {#if units.length > 4 || availableYears.length > 1}
       <div class="toolbar">
         {#if availableYears.length > 1}
-          <div class="year-tabs" role="tablist" aria-label="Filtrar por ano curricular">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedYear === "all"}
-              class="year-tab"
-              class:active={selectedYear === "all"}
-              onclick={() => {
-                selectedYear = "all";
-              }}
-            >
-              Todas
-            </button>
-            {#each availableYears as year (year)}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedYear === year}
-                class="year-tab"
-                class:active={selectedYear === year}
-                onclick={() => {
-                  selectedYear = year;
-                }}
-              >
-                {year}.º ano
-              </button>
-            {/each}
-          </div>
+          <SegmentedControl
+            options={yearOptions}
+            bind:value={selectedYear}
+            label="Ano curricular"
+          />
         {/if}
-
-        {#if units.length > 5}
-          <div class="search-box">
-            <svg class="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.4" />
-              <path
-                d="M10.75 10.75L14 14"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-              />
-            </svg>
-            <input
-              type="text"
-              class="search-input"
-              placeholder="Pesquisar UC ou sigla..."
-              aria-label="Pesquisar unidade curricular"
-              bind:value={searchQuery}
-            >
-          </div>
+        {#if units.length > 4}
+          <input
+            type="search"
+            class="search"
+            placeholder="Pesquisar UC ou sigla…"
+            aria-label="Pesquisar unidade curricular"
+            bind:value={searchQuery}
+          >
         {/if}
       </div>
     {/if}
 
     {#if filteredUnits.length === 0}
-      <div class="no-match">Nenhuma UC encontrada para "{searchQuery.trim()}".</div>
+      <p class="no-match">Nenhuma UC encontrada para "{searchQuery.trim()}".</p>
     {:else}
-      <ul class="units-list">
-        {#each filteredUnits as unit, index (unit.unitId)}
+      <ul class="ucs">
+        {#each filteredUnits as unit (unit.unitId)}
           {@const classOptions = getClassesForUnit(unit)}
-          {@const acronymTint = getAcronymTint(index)}
-          <li class="unit-row">
-            <div class="unit-info">
-              <div class="unit-title-row">
-                <span
-                  class="unit-dot"
-                  style={`background-color: ${getTrackColorVar(index)};`}
-                  aria-hidden="true"
-                ></span>
-                <strong class="unit-title">{unit.name}</strong>
-              </div>
-              <div class="unit-meta-row">
-                <span
-                  class="acronym-pill"
-                  style={`background-color: ${acronymTint.bg}; color: ${acronymTint.text};`}
-                >
-                  {unit.acronym}
-                </span>
-                <span class="unit-year">{unit.curricularYear}.º ano</span>
-                {#if unit.isRetake}
-                  <span class="retake-pill">Em atraso</span>
-                {/if}
-              </div>
+          <li class="uc-c">
+            <div class="uc-top">
+              <span class="code">
+                <i style={`background-color: ${colorFor(unit)};`} aria-hidden="true"></i>
+                {unit.acronym}
+              </span>
+              <span class="yr" class:late={unit.isRetake}>
+                {unit.curricularYear}.º ano · {unit.isRetake ? "em atraso" : "1.º sem."}
+              </span>
             </div>
-
-            <div class="unit-controls">
-              <div class="class-field">
-                <label class="class-label" for="unit-class-{unit.unitId}">A tua turma</label>
-                <div class="select-wrap">
-                  <select
-                    id="unit-class-{unit.unitId}"
-                    class="class-select"
-                    value={unit.className}
-                    onchange={(event) => {
-                      onChangeClass(unit.unitId, event.currentTarget.value);
-                    }}
-                  >
-                    {#each classOptions as className (className)}
-                      <option value={className}>{className}</option>
-                    {/each}
-                  </select>
-                  <svg class="select-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path
-                      d="M5.5 7.5L10 12L14.5 7.5"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                class="remove-btn"
-                title="Remover {unit.acronym}"
-                onclick={() => onRemoveUnit(unit.unitId)}
-              >
+            <h3>{unit.name}</h3>
+            <div class="uc-act">
+              <label class="sel">
+                <span class="visually-hidden">Turma de {unit.acronym}</span>
+                <select
+                  value={unit.className}
+                  onchange={(event) => onChangeClass(unit.unitId, event.currentTarget.value)}
+                >
+                  {#each classOptions as option (option)}
+                    <option value={option}>{option}</option>
+                  {/each}
+                </select>
                 <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path
-                    d="M3.5 4.5H12.5M6 4.5V3.25C6 2.84 6.34 2.5 6.75 2.5H9.25C9.66 2.5 10 2.84 10 3.25V4.5M5 4.5V12.25C5 12.94 5.56 13.5 6.25 13.5H9.75C10.44 13.5 11 12.94 11 12.25V4.5"
+                    d="M4.5 6.5L8 10l3.5-3.5"
                     stroke="currentColor"
-                    stroke-width="1.3"
+                    stroke-width="1.5"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                   />
                 </svg>
-                <span>Remover</span>
+              </label>
+              <button
+                type="button"
+                class="rm"
+                aria-label={`Remover ${unit.acronym}`}
+                onclick={() => onRemoveUnit(unit.unitId)}
+              >
+                Remover
               </button>
             </div>
           </li>
@@ -228,412 +188,227 @@
       </ul>
     {/if}
   {/if}
-
-  <div class="footer-note">
-    <span>Usa a mesma seleção de UC e turma da configuração inicial.</span>
-    {#if showFilters && filteredUnits.length !== units.length}
-      <span class="showing-count">A mostrar {filteredUnits.length} de {units.length}</span>
-    {/if}
-  </div>
-</section>
+</ProfileSection>
 
 <style>
-  .units-card {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-tactile-md);
-    padding: var(--space-4) var(--space-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    height: 100%;
+  .add {
+    margin-top: 1.375rem;
   }
 
-  .header-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
-    flex-wrap: wrap;
+  .plus {
+    color: var(--color-primary);
   }
 
-  .header-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-5) var(--space-6);
+    margin: 1.75rem 0 0;
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border);
   }
 
-  .title-line {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+  .stats dd {
+    margin: 5px 0 0;
+    font-size: 1.0625rem;
+    font-weight: 750;
+    letter-spacing: -0.01em;
   }
 
-  .card-title {
-    margin: 0;
-    font-size: var(--text-base);
-    font-weight: 800;
-    color: var(--color-text);
-  }
-
-  .count-pill {
-    padding: 0.14rem 0.55rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-tint-blue-bg);
-    color: var(--color-tint-blue-text);
-    font-size: 0.6875rem;
-    font-weight: 700;
-  }
-
-  .card-subtitle {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    line-height: 1.45;
+  .stats .late {
+    color: var(--color-danger);
   }
 
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    flex-wrap: wrap;
-    padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--color-border-hairline);
+    margin-bottom: var(--space-4);
   }
 
-  .year-tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.2rem;
+  .search {
+    height: var(--button-height);
+    min-width: 14rem;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    background-color: var(--color-bg-subtle);
+    background-color: var(--color-surface);
+    font-size: var(--text-sm);
   }
 
-  .year-tab {
-    border: none;
-    background: transparent;
-    padding: 0.35rem 0.7rem;
-    border-radius: var(--radius-sm);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--color-text-secondary);
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
+  .ucs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-top: 1px solid var(--color-rule);
   }
 
-  .year-tab:hover {
-    color: var(--color-text);
+  .uc-c {
+    padding: var(--space-5) 0;
+    border-bottom: 1px solid var(--color-border);
   }
 
-  .year-tab.active {
-    background-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
-  }
-
-  .search-box {
-    position: relative;
+  .uc-top {
     display: flex;
     align-items: center;
-    flex: 1;
-    min-width: 11rem;
-    max-width: 16rem;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
 
-  .search-icon {
+  .code {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5625rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+
+  .code i {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: var(--radius-pill);
+  }
+
+  .yr {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+
+  .yr.late {
+    color: var(--color-danger);
+    font-weight: 700;
+  }
+
+  h3 {
+    margin: var(--space-3) 0 0;
+    font-size: 1.25rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    font-weight: 750;
+  }
+
+  .uc-act {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1.125rem;
+  }
+
+  .sel {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 8.25rem;
+    height: var(--button-height);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    transition: border-color var(--transition-fast);
+  }
+
+  .sel:has(select:focus-visible) {
+    box-shadow: var(--focus-ring);
+  }
+
+  .sel select {
+    appearance: none;
+    width: 100%;
+    height: 100%;
+    padding: 0 2.25rem 0 0.875rem;
+    border: 0;
+    background: none;
+    font-size: 0.90625rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .sel select:focus-visible {
+    box-shadow: none;
+  }
+
+  .sel svg {
     position: absolute;
-    left: 0.65rem;
-    width: 0.85rem;
-    height: 0.85rem;
+    right: var(--space-3);
+    width: 0.9375rem;
+    height: 0.9375rem;
     color: var(--color-text-muted);
     pointer-events: none;
   }
 
-  .search-input {
-    width: 100%;
-    height: 2rem;
-    padding: 0 var(--space-3) 0 1.85rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    font-size: var(--text-xs);
-    outline: none;
-    transition: border-color var(--transition-fast);
+  .rm {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.90625rem;
+    font-weight: 600;
+    color: var(--color-danger);
   }
 
-  .search-input::placeholder {
+  .empty,
+  .no-match {
+    padding: var(--space-6) 0;
+    border-top: 1px solid var(--color-rule);
     color: var(--color-text-muted);
-  }
-
-  .search-input:focus {
-    border-color: var(--color-border-focus);
-  }
-
-  .empty-state {
-    padding: var(--space-8) var(--space-6);
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface-card);
-    border: 1px dashed var(--color-border-strong);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 0.4rem;
-  }
-
-  .empty-icon {
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-load-medium-bg);
-    color: var(--color-load-medium-text);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 0.25rem;
-  }
-
-  .empty-icon svg {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-
-  .empty-title {
     font-size: var(--text-sm);
-    color: var(--color-text);
-  }
-
-  .empty-desc {
-    margin: 0;
-    max-width: 26rem;
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    line-height: 1.5;
   }
 
   .no-match {
-    padding: var(--space-6);
-    text-align: center;
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    background-color: var(--color-surface-card);
-    border-radius: var(--radius-md);
-  }
-
-  .units-list {
-    list-style: none;
     margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
   }
 
-  .unit-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: 0.75rem 0.9rem;
-    background-color: var(--color-surface-card);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    transition:
-      border-color var(--transition-fast),
-      background-color var(--transition-fast);
-  }
-
-  .unit-row:hover {
-    background-color: var(--color-surface);
-    border-color: var(--color-border-strong);
-  }
-
-  .unit-info {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    min-width: 0;
-  }
-
-  .unit-title-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .unit-dot {
-    width: 0.55rem;
-    height: 0.55rem;
-    border-radius: var(--radius-pill);
-    flex-shrink: 0;
-  }
-
-  .unit-title {
-    font-size: 0.84rem;
-    font-weight: 700;
+  .empty strong {
     color: var(--color-text);
-    line-height: 1.3;
+    font-size: var(--text-base);
   }
 
-  .unit-meta-row {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    padding-left: 1.05rem;
+  .empty p {
+    margin: var(--space-2) 0 0;
+    line-height: 1.55;
   }
 
-  .acronym-pill {
-    padding: 0.1rem 0.45rem;
-    border-radius: var(--radius-sm);
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-  }
-
-  .unit-year {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-  }
-
-  .retake-pill {
-    padding: 0.1rem 0.45rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-load-medium-bg);
-    color: var(--color-load-medium-text);
-    font-size: 0.65rem;
-    font-weight: 700;
-  }
-
-  .unit-controls {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  .class-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    flex: 1;
-    max-width: 11rem;
-  }
-
-  .class-label {
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: var(--color-text-muted);
-  }
-
-  .select-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  .class-select {
-    width: 100%;
-    height: 2rem;
-    padding: 0 1.85rem 0 0.65rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    appearance: none;
-    cursor: pointer;
-    transition: border-color var(--transition-fast);
-  }
-
-  .class-select:focus {
-    outline: none;
-    border-color: var(--color-border-focus);
-  }
-
-  .select-chevron {
+  .visually-hidden {
     position: absolute;
-    right: 0.55rem;
-    width: 0.85rem;
-    height: 0.85rem;
-    color: var(--color-text-secondary);
-    pointer-events: none;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  .remove-btn {
-    height: 2rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    padding: 0 0.55rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--color-danger);
-    flex-shrink: 0;
-    transition:
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .remove-btn:hover {
-    background-color: var(--color-danger-bg);
-    border-color: var(--color-danger-border);
-  }
-
-  .remove-btn svg {
-    width: 0.85rem;
-    height: 0.85rem;
-  }
-
-  .footer-note {
-    margin-top: auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-border-hairline);
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-  }
-
-  .showing-count {
-    font-weight: 700;
-    color: var(--color-text-secondary);
-  }
-
-  @media (min-width: 720px) {
-    .unit-row {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
+  @media (hover: hover) and (pointer: fine) {
+    .rm:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
-    .unit-controls {
-      justify-content: flex-end;
-      flex-shrink: 0;
-    }
-
-    .class-field {
-      width: 10.5rem;
+    .sel:hover {
+      border-color: var(--color-border-strong);
     }
   }
 
   @media (min-width: 960px) {
-    .units-list {
-      max-height: clamp(12rem, calc(100dvh - 27.5rem), 22rem);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      padding-right: 0.25rem;
+    .ucs {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .uc-c {
+      padding: var(--space-6) 2.25rem var(--space-6) 0;
+    }
+
+    .uc-c:nth-child(even) {
+      padding: var(--space-6) 0 var(--space-6) 2.25rem;
+      border-left: 1px solid var(--color-border);
+    }
+
+    .uc-c:nth-last-child(-n + 2):nth-child(odd),
+    .uc-c:last-child {
+      border-bottom: 0;
     }
   }
 </style>

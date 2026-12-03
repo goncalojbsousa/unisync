@@ -6,6 +6,7 @@
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
   import AddUnitModal from "$lib/components/onboarding/AddUnitModal.svelte";
+  import NotificationPrefsSection from "$lib/components/profile/NotificationPrefsSection.svelte";
   import PersonalInfoCard from "$lib/components/profile/PersonalInfoCard.svelte";
   import ProfileUnitsCard from "$lib/components/profile/ProfileUnitsCard.svelte";
   import { buildSemesterWeeks, type DashboardAssessment } from "$lib/dashboard/data";
@@ -116,20 +117,14 @@
   courseLabel={courseHeader}
   userName={profile.userName}
   {unitsCount}
+  assessmentsCount={assessments.length}
   notificationsCount={0}
+  bleed
   onAddAssessment={() => {
     isAddAssessmentOpen = true;
   }}
 >
-  <header class="hero">
-    <p class="eyebrow">A TUA CONTA</p>
-    <h1 class="heading">O teu perfil.</h1>
-    <p class="subtitle">
-      Gere os teus dados, as unidades curriculares e os avisos do teu semestre.
-    </p>
-  </header>
-
-  <div class="profile-grid">
+  <div class="profile">
     <PersonalInfoCard
       userName={profile.userName}
       studentNumber={profile.studentNumber}
@@ -137,6 +132,7 @@
       courseId={profile.courseId}
       curricularYear={profile.curricularYear}
       isWorkingStudent={profile.isWorkingStudent}
+      {unitsCount}
       {isLoggingOut}
       onSavePersonalInfo={handleSavePersonalInfo}
       onToggleWorkingStudent={handleToggleWorkingStudent}
@@ -146,12 +142,15 @@
     <ProfileUnitsCard
       courseId={profile.courseId}
       units={profile.units}
+      assessmentsCount={assessments.length}
       onChangeClass={handleChangeUnitClass}
       onRemoveUnit={handleRemoveUnit}
       onOpenAddUnit={() => {
         isAddUnitOpen = true;
       }}
     />
+
+    <NotificationPrefsSection />
   </div>
 </AppShell>
 
@@ -178,45 +177,8 @@
 />
 
 <style>
-  .hero {
+  .profile {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .eyebrow {
-    margin: 0;
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--color-text-muted);
-  }
-
-  .heading {
-    margin: 0;
-    font-size: var(--text-page-title);
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    color: var(--color-text);
-    line-height: 1.15;
-  }
-
-  .subtitle {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-
-  .profile-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-5);
-    align-items: stretch;
-  }
-
-  @media (min-width: 960px) {
-    .profile-grid {
-      grid-template-columns: minmax(17.5rem, 21.5rem) minmax(0, 1fr);
-    }
   }
 </style>
