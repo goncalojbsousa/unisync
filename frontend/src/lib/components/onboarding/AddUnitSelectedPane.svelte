@@ -124,7 +124,8 @@
   .selected-kicker {
     font-size: var(--text-eyebrow);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 
@@ -221,7 +222,7 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-hero-bg);
     color: var(--color-primary);
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 800;
     flex-shrink: 0;
     margin-top: 0.1rem;

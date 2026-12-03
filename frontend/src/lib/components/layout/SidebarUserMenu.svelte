@@ -7,9 +7,10 @@
     userName: string;
     userRoleLabel: string;
     profileHref: string;
+    active?: boolean;
   }
 
-  let { userName, userRoleLabel, profileHref }: Props = $props();
+  let { userName, userRoleLabel, profileHref, active = false }: Props = $props();
 
   let isOpen = $state(false);
   let isLoggingOut = $state(false);
@@ -97,6 +98,7 @@
     type="button"
     class="user-card"
     class:open={isOpen}
+    class:active
     aria-haspopup="menu"
     aria-expanded={isOpen}
     onclick={() => {
@@ -106,7 +108,7 @@
     <span class="user-avatar" aria-hidden="true">{userInitials}</span>
     <span class="user-copy">
       <strong class="user-name">{userName}</strong>
-      <span class="user-role">{userRoleLabel}</span>
+      <span class="user-role">{active ? "Perfil e preferências" : userRoleLabel}</span>
     </span>
     <svg class="user-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
@@ -123,9 +125,6 @@
 <style>
   .user-menu-anchor {
     position: relative;
-    margin: 0 var(--space-1);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-hero-border);
   }
 
   .user-card {
@@ -133,48 +132,57 @@
     text-align: left;
     display: flex;
     align-items: center;
-    gap: 0.625rem;
-    padding: 0.45rem 0.55rem;
-    border-radius: var(--radius-sm);
+    gap: var(--space-3);
+    padding: 1.125rem var(--space-6) 1.125rem 1.3125rem;
+    border: 0;
+    border-top: 1px solid var(--color-hero-border);
+    border-left: 3px solid transparent;
     background-color: transparent;
-    border: 1px solid transparent;
     color: var(--color-hero-text);
-    transition:
-      border-color var(--transition-fast),
-      background-color var(--transition-fast);
+    transition: background-color var(--transition-fast);
   }
 
-  .user-card:hover,
   .user-card.open {
-    background-color: var(--color-hero-card);
-    border-color: var(--color-hero-border);
+    background-color: var(--color-hero-hover);
+  }
+
+  .user-card.active {
+    background-color: var(--orange-wash);
+    border-left-color: var(--color-primary);
   }
 
   .user-avatar {
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-hero-card);
-    border: 1px solid var(--color-hero-border);
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-primary-border);
+    background-color: var(--orange-wash);
     color: var(--color-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.72rem;
-    font-weight: 800;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
     flex-shrink: 0;
+  }
+
+  .user-card.active .user-avatar {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   .user-copy {
     display: flex;
     flex-direction: column;
-    gap: 0.05rem;
+    gap: 0.125rem;
     min-width: 0;
     flex: 1;
   }
 
   .user-name {
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     font-weight: 700;
     color: var(--color-hero-text);
     white-space: nowrap;
@@ -183,11 +191,15 @@
   }
 
   .user-role {
-    font-size: var(--text-eyebrow);
+    font-size: 0.78125rem;
     color: var(--color-hero-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .user-card.active .user-role {
+    color: var(--color-primary);
   }
 
   .user-chevron {
@@ -195,7 +207,7 @@
     height: 1rem;
     color: var(--color-hero-muted);
     flex-shrink: 0;
-    transition: transform var(--transition-fast);
+    transition: transform 200ms var(--ease-out);
   }
 
   .user-card.open .user-chevron {
@@ -203,43 +215,45 @@
     color: var(--color-primary);
   }
 
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+
   .user-menu {
     position: absolute;
-    left: 0;
-    right: 0;
+    left: var(--space-3);
+    right: var(--space-3);
     bottom: calc(100% + 0.5rem);
     z-index: 30;
-    padding: 0.35rem;
+    padding: 0.375rem;
     border-radius: var(--radius-md);
     background-color: var(--color-hero-card);
     border: 1px solid var(--color-hero-border);
     box-shadow: var(--shadow-popover-dark);
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.125rem;
+    transform-origin: bottom center;
+    animation: menu-in 180ms var(--ease-out);
   }
 
   .user-menu-item {
     width: 100%;
     border: none;
     background: transparent;
-    padding: 0.55rem 0.65rem;
+    padding: 0.5625rem 0.625rem;
     border-radius: var(--radius-sm);
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--text-xs);
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--color-hero-text);
-    text-decoration: none;
     text-align: left;
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  .user-menu-item:hover:not(:disabled) {
-    background-color: var(--color-hero-bg);
+    transition: background-color var(--transition-fast);
   }
 
   .user-menu-item svg {
@@ -249,26 +263,28 @@
     flex-shrink: 0;
   }
 
-  .user-menu-item:hover svg {
-    color: var(--color-primary);
-  }
-
-  .user-menu-item.danger {
-    color: var(--color-load-high-bg);
-  }
-
+  .user-menu-item.danger,
   .user-menu-item.danger svg {
-    color: var(--color-load-high-border);
-  }
-
-  .user-menu-item.danger:hover:not(:disabled) {
-    background-color: var(--color-hero-bg);
-    color: var(--color-load-high-border);
+    color: var(--color-load-high);
   }
 
   .user-menu-divider {
     height: 1px;
     background-color: var(--color-hero-border);
-    margin: 0.1rem 0.25rem;
+    margin: 0.125rem 0.25rem;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .user-card:not(.active):hover {
+      background-color: var(--color-hero-hover);
+    }
+
+    .user-menu-item:hover:not(:disabled) {
+      background-color: var(--color-hero-bg);
+    }
+
+    .user-menu-item:not(.danger):hover svg {
+      color: var(--color-primary);
+    }
   }
 </style>

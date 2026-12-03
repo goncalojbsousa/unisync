@@ -121,8 +121,8 @@
 
   .notifications-trigger {
     position: relative;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: var(--button-height);
+    height: var(--button-height);
     padding: 0;
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
@@ -134,14 +134,34 @@
     transition:
       background-color var(--transition-fast),
       border-color var(--transition-fast),
-      color var(--transition-fast);
+      color var(--transition-fast),
+      transform var(--transition-press);
   }
 
-  .notifications-trigger:hover,
+  .notifications-trigger:active {
+    transform: var(--press-scale);
+  }
+
   .notifications-trigger.open {
     background-color: var(--color-bg-subtle);
-    border-color: var(--color-border-strong);
     color: var(--color-text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .notifications-trigger:hover {
+      background-color: var(--color-bg-subtle);
+      color: var(--color-text);
+    }
+
+    .dark .notifications-trigger:hover {
+      background-color: var(--color-hero-card);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+  }
+
+  .dark .notifications-trigger:focus-visible {
+    box-shadow: var(--focus-ring-dark);
   }
 
   .dark .notifications-trigger {
@@ -151,7 +171,6 @@
     color: var(--color-hero-text);
   }
 
-  .dark .notifications-trigger:hover,
   .dark .notifications-trigger.open {
     border-color: var(--color-primary);
     background-color: var(--color-hero-card);
@@ -167,19 +186,20 @@
     position: absolute;
     top: -0.25rem;
     right: -0.25rem;
-    min-width: 1.1rem;
-    height: 1.1rem;
+    min-width: 1.125rem;
+    height: 1.125rem;
     padding: 0 0.25rem;
     border-radius: var(--radius-pill);
     background-color: var(--color-primary);
     color: var(--color-primary-text);
-    font-size: 0.625rem;
-    font-weight: 800;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 700;
     line-height: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1.5px solid var(--color-surface);
+    border: 2px solid var(--color-surface);
   }
 
   .dark .badge {
@@ -281,7 +301,7 @@
   }
 
   .item-time {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     color: var(--color-text-muted);
     flex-shrink: 0;
   }

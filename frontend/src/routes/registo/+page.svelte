@@ -414,7 +414,7 @@
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    font-size: 0.65rem;
+    font-size: var(--text-2xs);
     font-weight: 500;
     line-height: 1.2;
   }
@@ -435,7 +435,7 @@
 
   .inline-error {
     margin: 0.2rem 0 0;
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     color: var(--color-danger);
     font-weight: 500;
   }

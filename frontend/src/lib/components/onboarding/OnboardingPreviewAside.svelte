@@ -133,9 +133,10 @@
   }
 
   .brand-caption {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-hero-muted);
   }
 
@@ -144,9 +145,10 @@
     border-radius: var(--radius-pill);
     border: 1px solid var(--color-hero-border);
     background-color: var(--color-hero-card);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.04em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-hero-text);
   }
 
@@ -165,9 +167,10 @@
   }
 
   .eyebrow {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-primary);
   }
 
@@ -227,7 +230,7 @@
   }
 
   .stat-label {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     color: var(--color-hero-muted);
   }
 
@@ -257,7 +260,7 @@
   }
 
   .units-label {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     color: var(--color-hero-muted);
   }
@@ -267,7 +270,7 @@
     border-radius: var(--radius-pill);
     border: 1px solid var(--color-primary);
     color: var(--color-primary);
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 
@@ -289,7 +292,7 @@
 
   .units-empty-desc {
     margin: 0;
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     color: var(--color-hero-muted);
     line-height: 1.45;
   }

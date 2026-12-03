@@ -10,14 +10,17 @@
 
 <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
   {#if id === "calendario"}
-    <rect x="3" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-    <rect x="11" y="3" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-    <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-    <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="1.6" />
-  {:else if id === "avaliacoes"}
-    <rect x="4" y="3" width="12" height="14" rx="2" stroke="currentColor" stroke-width="1.6" />
+    <rect x="3" y="4" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.6" />
     <path
-      d="M7.5 10L9.2 11.7L12.8 8.1"
+      d="M3 8h14M7 2.5v3M13 2.5v3"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+    />
+  {:else if id === "avaliacoes"}
+    <rect x="3.5" y="3.5" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.6" />
+    <path
+      d="M7 10.2L9 12.2L13.2 8"
       stroke="currentColor"
       stroke-width="1.6"
       stroke-linecap="round"

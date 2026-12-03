@@ -53,7 +53,7 @@ export function getSidebarSections(visibleItems: NavItem[]): NavSection[] {
   const sections: NavSection[] = [
     {
       id: "geral",
-      title: "GERAL",
+      title: "NAVEGAÇÃO",
       items: visibleItems.filter((item) => item.section === "geral"),
     },
   ];

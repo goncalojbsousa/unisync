@@ -198,7 +198,8 @@
   .preview-meta {
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-hero-muted);
   }
 
@@ -246,7 +247,7 @@
   }
 
   .group-caption {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     color: var(--color-hero-muted);
     white-space: nowrap;
@@ -307,7 +308,7 @@
   }
 
   .load-tag {
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
     padding: 0.125rem 0.4rem;
     border-radius: var(--radius-pill);
@@ -436,7 +437,7 @@
     background-color: var(--color-hero-bg);
     border: 1px solid var(--color-primary);
     color: var(--color-primary);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 </style>

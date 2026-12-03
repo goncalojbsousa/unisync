@@ -319,9 +319,10 @@
   }
 
   .mobile-caption {
-    font-size: 0.5625rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-hero-muted);
   }
 
@@ -330,7 +331,7 @@
     border-radius: var(--radius-pill);
     border: 1px solid var(--color-hero-border);
     background-color: var(--color-hero-card);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
     color: var(--color-hero-text);
   }
@@ -384,7 +385,8 @@
     margin: 0;
     font-size: var(--text-xs);
     font-weight: 700;
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-text-muted);
   }
 

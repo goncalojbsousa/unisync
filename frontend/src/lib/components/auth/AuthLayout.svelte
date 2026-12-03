@@ -117,7 +117,8 @@
     border-radius: var(--radius-sm);
     font-size: var(--text-xs);
     font-weight: 700;
-    letter-spacing: 0.04em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
   }
 
   .hero-badge {
@@ -135,7 +136,8 @@
     margin: 0;
     font-size: var(--text-xs);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     color: var(--color-primary);
   }
 
@@ -191,9 +193,10 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-surface-muted);
     color: var(--color-text);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
   }
 
   .heading-group {
@@ -275,7 +278,7 @@
 
   .form-panel.compact .community-pill {
     padding: 0.25rem 0.6rem;
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
   }
 
   .form-panel.compact :global(.field) {
@@ -293,7 +296,7 @@
   }
 
   .form-panel.compact :global(.message) {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
   }
 
   @media (min-width: 960px) {

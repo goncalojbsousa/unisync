@@ -20,8 +20,14 @@
     userName: string;
     userRoleLabel?: string;
     unitsCount: number;
+    /** Número mostrado ao lado de "Avaliações" na sidebar (0 esconde). */
+    assessmentsCount?: number;
     notificationsCount?: number;
     profileHref?: string;
+    /** A página gere as próprias margens (ex.: painel lateral a toda a altura). */
+    bleed?: boolean;
+    /** Sem largura máxima (ex.: calendário). */
+    wide?: boolean;
     onAddAssessment?: () => void;
     onOpenProposal?: () => void;
     children: Snippet;
@@ -33,8 +39,11 @@
     userName,
     userRoleLabel = "Estudante · UNIPVC",
     unitsCount,
+    assessmentsCount = 0,
     notificationsCount = 0,
     profileHref = "/perfil",
+    bleed = false,
+    wide = false,
     onAddAssessment,
     onOpenProposal,
     children,
@@ -46,77 +55,66 @@
   const sidebarSections = $derived(getSidebarSections(visibleNavItems));
 
   const activePath = $derived(page.url.pathname);
+  const isProfileActive = $derived(isNavItemActive("perfil", activePath));
   const userInitials = $derived(getUserInitials(userName));
   const mobileRolePrefix = $derived(userRoleLabel.split("·")[0]?.trim() || "Estudante");
+  const unitsLabel = $derived(`${unitsCount} ${unitsCount === 1 ? "UC ativa" : "UCs ativas"}`);
 </script>
 
-{#snippet openProposalButton()}
-  {#if onOpenProposal}
-    <Button variant="ghost" size="sm" onclick={onOpenProposal}>
-      <svg class="topbar-btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <rect
-          x="2.5"
-          y="2.5"
-          width="11"
-          height="11"
-          rx="2"
-          stroke="currentColor"
-          stroke-width="1.4"
-        />
+{#snippet plusIcon()}
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+  </svg>
+{/snippet}
+
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="sidebar-brand" href="/">
+      <BrandLogo theme="dark" />
+      <span class="brand-caption">CALENDÁRIO COLABORATIVO</span>
+    </a>
+
+    <button type="button" class="institution" aria-label="Instituição: UNIPVC, ESTG">
+      <span class="institution-dot" aria-hidden="true"></span>
+      <span>UNIPVC · ESTG</span>
+      <svg class="institution-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <path
-          d="M5.5 8.25L7.25 10L10.75 6.25"
+          d="M4.5 6.5L8 10l3.5-3.5"
           stroke="currentColor"
           stroke-width="1.5"
           stroke-linecap="round"
           stroke-linejoin="round"
         />
       </svg>
-      <span>Abrir votação</span>
-    </Button>
-  {/if}
-{/snippet}
+    </button>
 
-<div class="app-shell">
-  <aside class="sidebar">
-    <div class="sidebar-top">
-      <a class="sidebar-brand" href="/">
-        <BrandLogo theme="dark" />
-        <span class="brand-caption">CALENDÁRIO COLABORATIVO</span>
-      </a>
-
-      <div class="institution-badge">
-        <span>UNIPVC · ESTG</span>
-        <span class="institution-dot" aria-hidden="true"></span>
-      </div>
-
-      <nav class="side-nav" aria-label="Navegação principal">
-        {#each sidebarSections as section (section.id)}
-          <div class="nav-section">
-            <span class="nav-section-title">{section.title}</span>
-            <div class="nav-section-links">
-              {#each section.items as item (item.id)}
-                {@const isActive = isNavItemActive(item.id, activePath)}
-                <a class="nav-link" class:active={isActive} href={item.href}>
-                  <span class="nav-icon" aria-hidden="true"> <NavIcon id={item.id} /> </span>
-                  <span>{item.label}</span>
-                </a>
-              {/each}
-            </div>
-          </div>
+    {#each sidebarSections as section (section.id)}
+      <nav class="nav-section" aria-label={section.title}>
+        <span class="nav-section-title">{section.title}</span>
+        {#each section.items as item (item.id)}
+          {@const isActive = isNavItemActive(item.id, activePath)}
+          <a
+            class="nav-link"
+            class:active={isActive}
+            href={item.href}
+            aria-current={isActive ? "page" : undefined}
+          >
+            <span class="nav-icon" aria-hidden="true"> <NavIcon id={item.id} /> </span>
+            <span>{item.label}</span>
+            {#if item.id === "avaliacoes" && assessmentsCount > 0}
+              <span class="nav-count num">{assessmentsCount}</span>
+            {/if}
+          </a>
         {/each}
       </nav>
-    </div>
+    {/each}
 
     <div class="sidebar-bottom">
-      <div class="term-card">
-        <span class="term-eyebrow">ANO LETIVO 2025/26</span>
-        <strong class="term-title">1.º semestre</strong>
-        <span class="term-meta">
-          15 semanas · {unitsCount} {unitsCount === 1 ? "UC ativa" : "UCs ativas"}
-        </span>
+      <SidebarUserMenu {userName} {userRoleLabel} {profileHref} active={isProfileActive} />
+      <div class="sidebar-foot" title={`1.º semestre · 15 semanas · ${unitsLabel}`}>
+        <span>ANO 2025/26</span>
+        <span class="foot-dot" role="img" aria-label="Semestre a decorrer"></span>
       </div>
-
-      <SidebarUserMenu {userName} {userRoleLabel} {profileHref} />
     </div>
   </aside>
 
@@ -124,37 +122,66 @@
     <header class="mobile-header">
       <div class="mobile-brand">
         <BrandLogo theme="dark" />
-        <span class="mobile-sub">{mobileRolePrefix} · 1.º semestre</span>
+        <span class="mobile-sub">{mobileRolePrefix}, 1.º semestre</span>
       </div>
       <div class="mobile-actions">
-        {@render openProposalButton()}
         <NotificationsMenu count={notificationsCount} theme="dark" />
-        <span class="avatar-initials" title={userName}>{userInitials}</span>
+        <a class="mobile-avatar" href={profileHref} title={userName} aria-label="Perfil">
+          {userInitials}
+        </a>
       </div>
     </header>
 
     <header class="desktop-topbar">
-      <div class="course-info">
-        <strong class="course-name">{courseLabel}</strong>
-        <span class="school-name">{schoolLabel}</span>
+      <div class="crumb">
+        <strong>{courseLabel}</strong>
+        <span class="crumb-sep" aria-hidden="true">/</span>
+        <span class="crumb-school">{schoolLabel}</span>
       </div>
 
       <div class="topbar-actions">
         <NotificationsMenu count={notificationsCount} theme="light" />
-        {@render openProposalButton()}
-        <Button size="sm" onclick={onAddAssessment}>
-          <span aria-hidden="true">+</span>
+        {#if onOpenProposal}
+          <Button variant="ghost" onclick={onOpenProposal}>
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect
+                x="2.5"
+                y="2.5"
+                width="11"
+                height="11"
+                rx="2"
+                stroke="currentColor"
+                stroke-width="1.4"
+              />
+              <path
+                d="M5.5 8.25L7.25 10L10.75 6.25"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>Abrir votação</span>
+          </Button>
+        {/if}
+        <Button onclick={onAddAssessment}>
+          {@render plusIcon()}
           <span>Adicionar avaliação</span>
         </Button>
       </div>
     </header>
 
-    <main class="page-content">
+    <main class="page-content" class:bleed class:wide>
       <div class="mobile-cta">
-        <Button fullWidth onclick={onAddAssessment}>
-          <span aria-hidden="true">+</span>
+        <Button size="lg" fullWidth onclick={onAddAssessment}>
+          {@render plusIcon()}
           <span>Adicionar avaliação</span>
         </Button>
+        {#if onOpenProposal}
+          <Button variant="ghost" size="lg" fullWidth onclick={onOpenProposal}>
+            Abrir votação
+          </Button>
+        {/if}
       </div>
 
       {@render children()}
@@ -164,7 +191,12 @@
   <nav class="bottom-nav" aria-label="Navegação inferior">
     {#each visibleNavItems as item (item.id)}
       {@const isActive = isNavItemActive(item.id, activePath)}
-      <a class="bottom-link" class:active={isActive} href={item.href}>
+      <a
+        class="bottom-link"
+        class:active={isActive}
+        href={item.href}
+        aria-current={isActive ? "page" : undefined}
+      >
         <span class="bottom-icon" aria-hidden="true"> <NavIcon id={item.id} /> </span>
         <span>{item.shortLabel ?? item.label}</span>
       </a>
@@ -180,161 +212,147 @@
     flex-direction: column;
   }
 
+  /* ---------- Sidebar grafite ---------- */
   .sidebar {
     display: none;
+    flex-direction: column;
     background-color: var(--color-hero-bg);
     color: var(--color-hero-text);
-    padding: var(--space-6) var(--space-4);
-    flex-direction: column;
-    justify-content: space-between;
-    gap: var(--space-6);
   }
 
-  .sidebar-top {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
+  .sidebar :focus-visible,
+  .mobile-header :focus-visible,
+  .bottom-nav :focus-visible {
+    box-shadow: var(--focus-ring-dark);
   }
 
   .sidebar-brand {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    padding: 0 var(--space-2);
+    gap: 0.5625rem;
+    padding: 1.75rem var(--space-6) 1.375rem;
+    border-bottom: 1px solid var(--color-hero-border);
   }
 
   .sidebar-brand :global(.logo) {
-    height: 1.95rem;
+    height: 1.875rem;
   }
 
-  .brand-caption {
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
+  .brand-caption,
+  .nav-section-title,
+  .sidebar-foot {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    letter-spacing: 0.14em;
     color: var(--color-hero-muted);
   }
 
-  .institution-badge {
-    margin: 0 var(--space-1);
-    padding: 0.45rem 0.7rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-hero-card);
-    border: 1px solid var(--color-hero-border);
+  .institution {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+    gap: 0.625rem;
+    width: 100%;
+    padding: var(--space-4) var(--space-6);
+    border: 0;
+    border-bottom: 1px solid var(--color-hero-border);
+    background: none;
     color: var(--color-hero-text);
+    font-size: 0.84375rem;
+    font-weight: 700;
+    text-align: left;
+    transition: background-color var(--transition-fast);
   }
 
-  .institution-dot {
-    width: 0.4rem;
-    height: 0.4rem;
+  .institution-dot,
+  .foot-dot {
+    width: 0.375rem;
+    height: 0.375rem;
     border-radius: var(--radius-pill);
     background-color: var(--color-primary);
     flex-shrink: 0;
   }
 
-  .side-nav {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+  .institution-chevron {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    margin-left: auto;
+    color: var(--color-hero-muted);
   }
 
   .nav-section {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    padding-top: 1.625rem;
   }
 
   .nav-section-title {
-    padding: 0 0.75rem;
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--color-hero-muted);
-    opacity: 0.85;
-  }
-
-  .nav-section-links {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+    padding: 0 var(--space-6) var(--space-3);
   }
 
   .nav-link {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
-    padding: 0.5625rem 0.75rem;
-    border-radius: var(--radius-sm);
-    font-size: 0.84rem;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-6) var(--space-3) 1.3125rem;
+    border-left: 3px solid transparent;
+    font-size: 0.90625rem;
     font-weight: 600;
-    color: var(--color-hero-muted);
+    color: var(--color-hero-link);
     transition:
       background-color var(--transition-fast),
       color var(--transition-fast);
   }
 
-  .nav-link:hover {
-    color: var(--color-hero-text);
-    background-color: var(--color-hero-card);
-  }
-
   .nav-link.active {
-    background-color: var(--color-primary);
-    color: var(--color-primary-text);
-    font-weight: 700;
-  }
-
-  .nav-link.active .nav-icon {
-    color: var(--color-primary-text);
+    background-color: var(--color-hero-card);
+    border-left-color: var(--color-primary);
+    color: var(--color-hero-text);
+    font-weight: 750;
   }
 
   .nav-icon {
-    width: 1.05rem;
-    height: 1.05rem;
+    width: 1.125rem;
+    height: 1.125rem;
     display: inline-flex;
     flex-shrink: 0;
   }
 
+  .nav-count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-primary);
+  }
+
   .sidebar-bottom {
+    margin-top: auto;
+    padding-top: var(--space-8);
+  }
+
+  .sidebar-foot {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9375rem var(--space-6);
+    border-top: 1px solid var(--color-hero-border);
+    letter-spacing: var(--tracking-label);
   }
 
-  .term-card {
-    margin: 0 var(--space-1);
-    padding: 0.75rem 0.85rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-hero-card);
-    border: 1px solid var(--color-hero-border);
-    display: flex;
-    flex-direction: column;
-    gap: 0.18rem;
+  .foot-dot {
+    background-color: var(--color-load-low);
   }
 
-  .term-eyebrow {
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--color-hero-muted);
+  @media (hover: hover) and (pointer: fine) {
+    .nav-link:not(.active):hover,
+    .institution:hover {
+      background-color: var(--color-hero-hover);
+      color: var(--color-hero-text);
+    }
   }
 
-  .term-title {
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-hero-text);
-  }
-
-  .term-meta {
-    font-size: 0.7rem;
-    color: var(--color-hero-muted);
-  }
-
+  /* ---------- Coluna principal ---------- */
   .main-column {
     flex: 1;
     display: flex;
@@ -346,7 +364,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-4) var(--space-5);
+    padding: 0.875rem var(--space-5);
     background-color: var(--color-hero-bg);
     color: var(--color-hero-text);
   }
@@ -354,11 +372,11 @@
   .mobile-brand {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: var(--space-1);
   }
 
   .mobile-brand :global(.logo) {
-    height: 1.65rem;
+    height: 1.625rem;
   }
 
   .mobile-sub {
@@ -369,10 +387,14 @@
   .mobile-actions {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 0.625rem;
   }
 
-  .avatar-initials {
+  .mobile-actions :global(.notifications-trigger) {
+    border-radius: var(--radius-pill);
+  }
+
+  .mobile-avatar {
     width: 2.25rem;
     height: 2.25rem;
     border-radius: var(--radius-pill);
@@ -390,52 +412,67 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    padding: var(--space-4) var(--space-8);
+    min-height: var(--topbar-height);
+    padding: 0 var(--space-10);
     background-color: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
   }
 
-  .course-info {
+  .crumb {
     display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
+    align-items: baseline;
+    gap: var(--space-3);
+    min-width: 0;
+    white-space: nowrap;
   }
 
-  .course-name {
-    font-size: var(--text-sm);
+  .crumb strong {
+    font-size: 0.9375rem;
     font-weight: 700;
-    color: var(--color-text);
   }
 
-  .school-name {
-    font-size: var(--text-xs);
+  .crumb-sep {
+    color: var(--color-text-decor);
+  }
+
+  .crumb-school {
+    font-size: 0.90625rem;
     color: var(--color-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .topbar-actions {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-  }
-
-  .topbar-btn-icon {
-    width: 0.95rem;
-    height: 0.95rem;
+    gap: 0.625rem;
     flex-shrink: 0;
   }
 
   .page-content {
     width: 100%;
-    padding: var(--space-5) var(--space-4) 5.5rem;
+    padding: var(--space-6) var(--space-5) 6.5rem;
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
   }
 
-  .mobile-cta {
-    display: block;
+  .page-content.bleed {
+    padding: 0;
+    gap: 0;
   }
 
+  .mobile-cta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .page-content.bleed .mobile-cta {
+    padding: var(--space-6) var(--space-5) 0;
+  }
+
+  /* ---------- Navegação inferior (telemóvel) ---------- */
   .bottom-nav {
     position: fixed;
     left: 0;
@@ -447,16 +484,19 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    padding: 0.5rem 0.25rem;
+    padding: var(--space-2) var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom));
   }
 
   .bottom-link {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.2rem;
-    font-size: var(--text-eyebrow);
+    gap: var(--space-1);
+    padding: var(--space-1) 0;
+    font-size: var(--text-2xs);
+    font-weight: 600;
     color: var(--color-hero-muted);
+    transition: color var(--transition-fast);
   }
 
   .bottom-link.active {
@@ -477,7 +517,7 @@
   @media (min-width: 960px) {
     .app-shell {
       display: grid;
-      grid-template-columns: 14.5rem minmax(0, 1fr);
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
       height: 100vh;
       height: 100dvh;
       overflow: hidden;
@@ -507,7 +547,19 @@
     }
 
     .page-content {
-      padding: var(--space-8);
+      padding: 2.75rem var(--space-12) 5rem;
+      max-width: 80rem;
+    }
+
+    .page-content.wide {
+      max-width: none;
+      padding-top: 2.25rem;
+    }
+
+    .page-content.bleed {
+      padding: 0;
+      max-width: none;
+      flex: 1;
     }
   }
 </style>

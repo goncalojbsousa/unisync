@@ -74,9 +74,10 @@
 <style>
   .card {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-6);
+    border: 0;
+    border-top: 1px solid var(--color-rule);
+    border-radius: 0;
+    padding: var(--space-5) 0 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
@@ -124,7 +125,7 @@
     border-radius: var(--radius-pill);
     background-color: var(--color-surface-muted);
     color: var(--color-text-secondary);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 
@@ -166,7 +167,7 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-hero-bg);
     color: var(--color-primary);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 800;
     text-align: center;
     flex-shrink: 0;
@@ -204,7 +205,7 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-load-medium-bg);
     color: var(--color-load-medium-text);
-    font-size: 0.625rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 

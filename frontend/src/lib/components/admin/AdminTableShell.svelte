@@ -81,14 +81,12 @@
 <style>
   .table-card {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-tactile-xs);
+    border-top: 1px solid var(--color-rule);
     overflow: hidden;
   }
 
   .table-toolbar {
-    padding: 0.7rem var(--space-4);
+    padding: 0.7rem 0;
     border-bottom: 1px solid var(--color-border-subtle);
     display: flex;
     align-items: center;
@@ -179,9 +177,10 @@
     padding: 0.6rem var(--space-4);
     border-bottom: 1px solid var(--color-border-subtle);
     background-color: var(--color-surface-card);
-    font-size: 0.65rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
     text-transform: uppercase;
     color: var(--color-text-muted);
     white-space: nowrap;

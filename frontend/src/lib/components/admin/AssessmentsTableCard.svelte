@@ -236,7 +236,7 @@
   }
 
   .date-month {
-    font-size: 0.56rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
     color: var(--color-text-muted);
   }
@@ -276,7 +276,7 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-primary-soft);
     color: var(--color-primary-text);
-    font-size: 0.65rem;
+    font-size: var(--text-2xs);
     font-weight: 800;
     flex-shrink: 0;
   }

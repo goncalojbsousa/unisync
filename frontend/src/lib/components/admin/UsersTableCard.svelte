@@ -241,7 +241,7 @@
     border-radius: var(--radius-pill);
     background-color: var(--color-primary-soft);
     color: var(--color-primary-text);
-    font-size: 0.62rem;
+    font-size: var(--text-2xs);
     font-weight: 700;
   }
 
