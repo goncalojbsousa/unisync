@@ -37,7 +37,7 @@ button {
 }
 
 ::selection {
-  background-color: var(--orange-selection);
+  background-color: var(--color-selection);
 }
 
 /* Anel de foco laranja, só para navegação por teclado */

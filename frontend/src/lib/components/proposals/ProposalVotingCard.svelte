@@ -71,7 +71,7 @@
   <div class="vote-section">
     <p class="your-vote">O teu voto: <strong>{getVoteChoiceLabel(proposal.userVote)}</strong></p>
 
-    <div class="vote-actions" role="group" aria-label="Escolher voto">
+    <div class="vote-actions">
       {#each voteOptions as option (option.choice)}
         {@const isSelected = proposal.userVote === option.choice}
         <button
@@ -214,7 +214,7 @@
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
     background-color: var(--color-surface-card);
-    box-shadow: var(--shadow-tactile-xs);
+    box-shadow: none;
     color: var(--color-text);
     font-size: var(--text-xs);
     font-weight: 600;
@@ -233,13 +233,13 @@
     background-color: var(--color-surface);
     border-color: var(--color-border-strong);
     transform: translateY(-1px);
-    box-shadow: var(--shadow-tactile-sm);
+    box-shadow: none;
   }
 
   .vote-btn.selected {
     background-color: var(--color-primary);
     border-color: var(--color-primary-border);
-    box-shadow: var(--shadow-tactile-cta);
+    box-shadow: none;
     color: var(--color-primary-text);
   }
 

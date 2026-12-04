@@ -192,6 +192,11 @@
 </script>
 
 <svelte:window
+  onkeydown={(event) => {
+    if (isOpen && menuEl?.contains(event.target as Node | null)) {
+      handleMenuKeydown(event);
+    }
+  }}
   onpointerdown={handleWindowPointerDown}
   onresize={() => {
     if (isOpen) updateMenuPosition();
@@ -251,8 +256,8 @@
       bind:this={menuEl}
       class="dropdown-menu"
       style={menuStyle}
-      onkeydown={handleMenuKeydown}
-      role="presentation"
+      role="dialog"
+      aria-label={label}
     >
       {#if showSearch}
         <div class="search-wrap">
@@ -401,7 +406,7 @@
 
   .dropdown-menu {
     position: fixed;
-    z-index: 60;
+    z-index: var(--z-dropdown);
     background-color: var(--color-surface);
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-md);

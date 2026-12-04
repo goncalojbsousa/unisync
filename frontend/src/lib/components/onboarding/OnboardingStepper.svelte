@@ -48,7 +48,7 @@
       <div class="badge-track">
         <span class="step-badge" aria-hidden="true">
           {#if isDone}
-            <svg viewBox="0 0 12 12" fill="none">
+            <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
               <path
                 d="M2.5 6.2L5 8.7L9.5 3.6"
                 stroke="currentColor"

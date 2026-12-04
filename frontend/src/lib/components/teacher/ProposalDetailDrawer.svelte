@@ -1,5 +1,6 @@
 <script lang="ts">
   import Button from "$lib/components/ui/Button.svelte";
+  import Drawer from "$lib/components/ui/Drawer.svelte";
   import {
     formatShortProposalDate,
     getProposalMinQuorumVotes,
@@ -27,12 +28,6 @@
       teacherNote = "";
     }
   });
-
-  function handleKeydown(event: KeyboardEvent) {
-    if (proposal && event.key === "Escape") {
-      onClose();
-    }
-  }
 
   const canDecide = $derived(
     proposal !== null && (proposal.status === "open" || proposal.status === "approved")
@@ -70,33 +65,16 @@
   });
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
 {#if proposal}
-  <button
-    type="button"
-    class="drawer-backdrop"
-    aria-label="Fechar detalhes da proposta"
-    onclick={onClose}
-  ></button>
-
-  <div class="drawer" role="dialog" aria-modal="true" aria-label={`Detalhes de ${proposal.title}`}>
-    <header class="drawer-header">
-      <div class="header-top">
-        <span class="header-kicker">DETALHES DA PROPOSTA</span>
-
-        <button type="button" class="close-btn" aria-label="Fechar" onclick={onClose}>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M4 4L12 12M12 4L4 12"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-      </div>
-
+  <Drawer
+    open={true}
+    kicker="DETALHES DA PROPOSTA"
+    ariaLabel={`Detalhes de ${proposal.title}`}
+    closeAriaLabel="Fechar detalhes da proposta"
+    width="md"
+    {onClose}
+  >
+    {#snippet header()}
       <div class="header-identity">
         <span class="unit-badge">{proposal.unitAcronym}</span>
         <div class="header-copy">
@@ -104,199 +82,123 @@
           <p class="drawer-sub">{proposal.unitName} · {proposal.classScope}</p>
         </div>
       </div>
-    </header>
+    {/snippet}
 
-    <div class="drawer-body">
-      <div class="status-banner status-{proposal.status}">
-        <strong class="status-title">{getProposalStatusLabel(proposal.status)}</strong>
-        <p class="status-desc">{statusDescription}</p>
-      </div>
-
-      <div class="move-strip">
-        <div class="move-col">
-          <span class="move-label">Data atual · Sem. {proposal.currentWeek}</span>
-          <strong class="move-val">
-            {formatShortProposalDate(proposal.currentDate, proposal.currentTime)}
-          </strong>
-        </div>
-        <span class="move-arrow" aria-hidden="true">→</span>
-        <div class="move-col">
-          <span class="move-label">Proposta · Sem. {proposal.proposedWeek}</span>
-          <strong class="move-val">
-            {formatShortProposalDate(proposal.proposedDate, proposal.proposedTime)}
-          </strong>
-        </div>
-      </div>
-
-      <section class="info-block" aria-labelledby="proposal-justification-label">
-        <span id="proposal-justification-label" class="section-kicker">JUSTIFICAÇÃO DA TURMA</span>
-        <p class="justification-quote">“{proposal.justification}”</p>
-      </section>
-
-      <section class="info-block" aria-labelledby="proposal-votes-label">
-        <div class="votes-head">
-          <span id="proposal-votes-label" class="section-kicker">RESULTADO DA VOTAÇÃO</span>
-          <span class="quorum-pill">
-            {quorumReached ? "Quórum atingido" : `Mín. ${minQuorum} votos`}
-          </span>
-        </div>
-
-        <strong class="votes-total"
-          >{totalVotes} de {proposal.eligibleVotersCount} estudantes</strong
-        >
-
-        <div class="vote-bar" role="img" aria-label={`${forPercent}% a favor`}>
-          {#if forPercent > 0}
-            <div class="vb-for" style={`width: ${forPercent}%;`}></div>
-          {/if}
-          {#if againstPercent > 0}
-            <div class="vb-against" style={`width: ${againstPercent}%;`}></div>
-          {/if}
-          {#if abstainPercent > 0}
-            <div class="vb-abstain" style={`width: ${abstainPercent}%;`}></div>
-          {/if}
-        </div>
-
-        <p class="votes-breakdown">
-          {proposal.votesFor} a favor ({forPercent}%) · {proposal.votesAgainst} contra ·
-          {proposal.votesAbstain} abstenções
-        </p>
-      </section>
-
-      <dl class="meta-grid">
-        <div class="meta-item">
-          <dt class="meta-label">APRESENTADA POR</dt>
-          <dd class="meta-value">{proposal.authorName} · {proposal.authorRole}</dd>
-        </div>
-        <div class="meta-item">
-          <dt class="meta-label">PRAZO DA VOTAÇÃO</dt>
-          <dd class="meta-value">
-            {formatShortProposalDate(proposal.deadlineDate, proposal.deadlineTime)}
-          </dd>
-        </div>
-      </dl>
-
-      {#if proposal.teacherDecisionNote}
-        <section class="info-block" aria-labelledby="proposal-note-label">
-          <span id="proposal-note-label" class="section-kicker">NOTA DO DOCENTE</span>
-          <p class="teacher-note-saved">{proposal.teacherDecisionNote}</p>
-        </section>
-      {/if}
-
-      {#if canDecide}
-        <div class="note-field">
-          <label class="section-kicker" for="teacher-decision-note">
-            NOTA PARA A TURMA (OPCIONAL)
-          </label>
-          <textarea
-            id="teacher-decision-note"
-            class="note-textarea"
-            rows="3"
-            placeholder="Ex.: Nova data confirmada no Moodle para aliviar a semana 9."
-            bind:value={teacherNote}
-          ></textarea>
-        </div>
-      {/if}
+    <div class="status-banner status-{proposal.status}">
+      <strong class="status-title">{getProposalStatusLabel(proposal.status)}</strong>
+      <p class="status-desc">{statusDescription}</p>
     </div>
 
-    {#if canDecide}
-      <footer class="drawer-footer">
-        <Button
-          variant="danger"
-          size="sm"
-          loading={deciding}
-          onclick={() => onDecide(proposal.id, false, teacherNote)}
-        >
-          Rejeitar
-        </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          loading={deciding}
-          onclick={() => onDecide(proposal.id, true, teacherNote)}
-        >
-          Aceitar proposta
-        </Button>
-      </footer>
+    <div class="move-strip">
+      <div class="move-col">
+        <span class="move-label">Data atual · Sem. {proposal.currentWeek}</span>
+        <strong class="move-val">
+          {formatShortProposalDate(proposal.currentDate, proposal.currentTime)}
+        </strong>
+      </div>
+      <span class="move-arrow" aria-hidden="true">→</span>
+      <div class="move-col">
+        <span class="move-label">Proposta · Sem. {proposal.proposedWeek}</span>
+        <strong class="move-val">
+          {formatShortProposalDate(proposal.proposedDate, proposal.proposedTime)}
+        </strong>
+      </div>
+    </div>
+
+    <section class="info-block" aria-labelledby="proposal-justification-label">
+      <span id="proposal-justification-label" class="section-kicker">JUSTIFICAÇÃO DA TURMA</span>
+      <p class="justification-quote">“{proposal.justification}”</p>
+    </section>
+
+    <section class="info-block" aria-labelledby="proposal-votes-label">
+      <div class="votes-head">
+        <span id="proposal-votes-label" class="section-kicker">RESULTADO DA VOTAÇÃO</span>
+        <span class="quorum-pill">
+          {quorumReached ? "Quórum atingido" : `Mín. ${minQuorum} votos`}
+        </span>
+      </div>
+
+      <strong class="votes-total">{totalVotes} de {proposal.eligibleVotersCount} estudantes</strong>
+
+      <div class="vote-bar" role="img" aria-label={`${forPercent}% a favor`}>
+        {#if forPercent > 0}
+          <div class="vb-for" style={`width: ${forPercent}%;`}></div>
+        {/if}
+        {#if againstPercent > 0}
+          <div class="vb-against" style={`width: ${againstPercent}%;`}></div>
+        {/if}
+        {#if abstainPercent > 0}
+          <div class="vb-abstain" style={`width: ${abstainPercent}%;`}></div>
+        {/if}
+      </div>
+
+      <p class="votes-breakdown">
+        {proposal.votesFor} a favor ({forPercent}%) · {proposal.votesAgainst} contra ·
+        {proposal.votesAbstain} abstenções
+      </p>
+    </section>
+
+    <dl class="meta-grid">
+      <div class="meta-item">
+        <dt class="meta-label">APRESENTADA POR</dt>
+        <dd class="meta-value">{proposal.authorName} · {proposal.authorRole}</dd>
+      </div>
+      <div class="meta-item">
+        <dt class="meta-label">PRAZO DA VOTAÇÃO</dt>
+        <dd class="meta-value">
+          {formatShortProposalDate(proposal.deadlineDate, proposal.deadlineTime)}
+        </dd>
+      </div>
+    </dl>
+
+    {#if proposal.teacherDecisionNote}
+      <section class="info-block" aria-labelledby="proposal-note-label">
+        <span id="proposal-note-label" class="section-kicker">NOTA DO DOCENTE</span>
+        <p class="teacher-note-saved">{proposal.teacherDecisionNote}</p>
+      </section>
     {/if}
-  </div>
+
+    {#if canDecide}
+      <div class="note-field">
+        <label class="section-kicker" for="teacher-decision-note">
+          NOTA PARA A TURMA (OPCIONAL)
+        </label>
+        <textarea
+          id="teacher-decision-note"
+          class="note-textarea"
+          rows="3"
+          placeholder="Ex.: Nova data confirmada no Moodle para aliviar a semana 9."
+          bind:value={teacherNote}
+        ></textarea>
+      </div>
+    {/if}
+
+    {#snippet footer()}
+      {#if canDecide}
+        <div class="footer-grid">
+          <Button
+            variant="danger"
+            size="sm"
+            loading={deciding}
+            onclick={() => onDecide(proposal.id, false, teacherNote)}
+          >
+            Rejeitar
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={deciding}
+            onclick={() => onDecide(proposal.id, true, teacherNote)}
+          >
+            Aceitar proposta
+          </Button>
+        </div>
+      {/if}
+    {/snippet}
+  </Drawer>
 {/if}
 
 <style>
-  .drawer-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    border: none;
-    background-color: var(--color-backdrop);
-    backdrop-filter: blur(2px);
-    padding: 0;
-  }
-
-  .drawer {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 50;
-    max-height: 90vh;
-    background-color: var(--color-surface);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    box-shadow: var(--shadow-modal);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .drawer-header {
-    padding: var(--space-5);
-    border-bottom: 1px solid var(--color-border-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .header-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .header-kicker,
-  .section-kicker {
-    font-size: var(--text-eyebrow);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
-  }
-
-  .close-btn {
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-surface);
-    color: var(--color-text-secondary);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  .close-btn:hover {
-    background-color: var(--color-surface-card);
-    color: var(--color-text);
-  }
-
-  .close-btn svg {
-    width: 0.95rem;
-    height: 0.95rem;
-  }
-
   .header-identity {
     display: flex;
     align-items: flex-start;
@@ -334,13 +236,13 @@
     color: var(--color-text-muted);
   }
 
-  .drawer-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: var(--space-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+  .section-kicker,
+  .meta-label {
+    font-size: var(--text-eyebrow);
+    font-weight: 700;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
+    color: var(--color-text-muted);
   }
 
   .status-banner {
@@ -499,14 +401,6 @@
     gap: 0.2rem;
   }
 
-  .meta-label {
-    font-size: var(--text-eyebrow);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
-  }
-
   .meta-value {
     margin: 0;
     font-size: var(--text-xs);
@@ -538,23 +432,9 @@
     border-color: var(--color-border-focus);
   }
 
-  .drawer-footer {
-    padding: var(--space-4) var(--space-5);
-    border-top: 1px solid var(--color-border-subtle);
+  .footer-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
-    background-color: var(--color-surface);
-  }
-
-  @media (min-width: 720px) {
-    .drawer {
-      top: 0;
-      left: auto;
-      bottom: 0;
-      width: min(29rem, 100vw);
-      max-height: 100vh;
-      border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-    }
   }
 </style>

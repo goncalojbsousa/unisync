@@ -14,7 +14,7 @@
   <div class="toolbar-left">
     <h2 class="toolbar-title">Timeline do semestre</h2>
 
-    <div class="segmented" role="group" aria-label="Âmbito de carga">
+    <div class="segmented">
       <button
         type="button"
         class="seg-btn"

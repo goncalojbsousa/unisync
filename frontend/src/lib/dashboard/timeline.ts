@@ -1,6 +1,7 @@
 import type { DashboardAssessment } from "$lib/dashboard/data";
 import type { SelectedUnit } from "$lib/onboarding/catalog";
 import type { ProposalItem } from "$lib/proposals/data";
+import { formatDateIsoUtc } from "$lib/utils/dates";
 
 export interface SemesterWeekMeta {
   week: number;
@@ -58,10 +59,8 @@ export function ucStyle(colors: UcColors): string {
 export const SEMESTER_START_UTC = Date.UTC(2025, 8, 15);
 export const SEMESTER_MIN_DATE = "2025-09-15";
 export const SEMESTER_MAX_DATE = "2025-12-28";
-
-export function getTrackColorVar(index: number): string {
-  return getUcColors(index).color;
-}
+export const DEFAULT_ASSESSMENT_DATE = "2025-11-28";
+export const DEFAULT_PROPOSAL_DATE = "2025-11-24";
 
 export function getSemesterWeekMeta(week: number): SemesterWeekMeta {
   return (
@@ -75,11 +74,7 @@ export function getSemesterWeekMeta(week: number): SemesterWeekMeta {
 
 export function getSemesterWeekStartDate(week: number): string {
   const clamped = Math.max(1, Math.min(15, Math.floor(week)));
-  const date = new Date(SEMESTER_START_UTC + (clamped - 1) * 7 * 24 * 60 * 60 * 1000);
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return formatDateIsoUtc(new Date(SEMESTER_START_UTC + (clamped - 1) * 7 * 86_400_000));
 }
 
 export function buildTimelineTracks(
@@ -98,7 +93,7 @@ export function buildTimelineTracks(
       name: unit.name,
       classLabel: unit.className || `${unit.curricularYear}.º ano`,
       isRetake: unit.isRetake,
-      colorVar: getTrackColorVar(index),
+      colorVar: getUcColors(index).color,
       colors: getUcColors(index),
     });
   }
@@ -113,7 +108,7 @@ export function buildTimelineTracks(
       name: item.unitName,
       classLabel: item.classScope,
       isRetake: false,
-      colorVar: getTrackColorVar(index),
+      colorVar: getUcColors(index).color,
       colors: getUcColors(index),
     });
   }

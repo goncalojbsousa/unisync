@@ -235,7 +235,7 @@
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-tactile-md);
+    box-shadow: none;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -272,7 +272,7 @@
     position: sticky;
     top: 0;
     left: 0;
-    z-index: 20;
+    z-index: var(--z-nav);
     background-color: var(--color-surface);
     border-right: 1px solid var(--color-border);
     border-bottom: 1px solid var(--color-border-subtle);
@@ -298,7 +298,7 @@
   .week-header {
     position: sticky;
     top: 0;
-    z-index: 15;
+    z-index: calc(var(--z-sticky) + 5);
     border: none;
     border-right: 1px solid var(--color-border-hairline);
     border-bottom: 1px solid var(--color-border-subtle);
@@ -386,7 +386,7 @@
   .track-header {
     position: sticky;
     left: 0;
-    z-index: 10;
+    z-index: var(--z-sticky);
     background-color: var(--color-surface);
     border-right: 1px solid var(--color-border);
     border-bottom: 1px solid var(--color-border-subtle);

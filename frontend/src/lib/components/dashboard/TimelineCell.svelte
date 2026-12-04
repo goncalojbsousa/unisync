@@ -191,12 +191,11 @@
   .track-cell.is-critical .ev-block {
     background-color: var(--color-surface);
     border-color: var(--color-critical-card-border);
-    box-shadow: var(--shadow-tactile-critical);
   }
 
   .track-cell.is-proposal-origin {
     overflow: visible;
-    z-index: 4;
+    z-index: var(--z-base);
   }
 
   .track-cell.has-quick-add:hover {
@@ -210,7 +209,7 @@
     height: 1.75rem;
     pointer-events: none;
     overflow: visible;
-    z-index: 6;
+    z-index: calc(var(--z-base) + 2);
   }
 
   .proposal-arc.is-reverse {
@@ -313,7 +312,7 @@
     background-color: var(--color-surface-card);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    box-shadow: var(--shadow-tactile-xs);
+    box-shadow: none;
     padding: 0.5rem 0.625rem;
     display: flex;
     flex-direction: column;
@@ -335,7 +334,7 @@
     background-color: var(--color-surface);
     transform: translateY(-1px);
     border-color: var(--color-border-strong);
-    box-shadow: var(--shadow-tactile-sm);
+    box-shadow: none;
   }
 
   .ev-block:active {
@@ -353,7 +352,7 @@
   .ev-block.is-proposed {
     background-color: var(--color-primary-soft);
     border: 1px solid var(--color-primary);
-    box-shadow: var(--shadow-tactile-xs);
+    box-shadow: none;
   }
 
   .ev-title {

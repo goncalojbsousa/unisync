@@ -57,7 +57,7 @@
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: var(--z-backdrop);
     border: none;
     background-color: var(--color-backdrop);
     backdrop-filter: blur(2px);
@@ -69,7 +69,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    z-index: 50;
+    z-index: var(--z-modal);
     max-height: calc(100vh - 2rem);
     overflow-y: auto;
     background-color: var(--color-surface);

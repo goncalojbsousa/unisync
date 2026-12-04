@@ -1,0 +1,418 @@
+import type { SelectOption } from "$lib/components/ui/SelectInput.svelte";
+import {
+  buildSemesterWeeks,
+  type DashboardAssessment,
+  getReferenceWeek,
+  getSemesterWeekFromDate,
+} from "$lib/dashboard/data";
+import {
+  createAssessmentApi,
+  fetchAssessments,
+  setAssessmentOfficialApi,
+} from "$lib/dashboard/service";
+import { DEFAULT_PROPOSAL_DATE } from "$lib/dashboard/timeline";
+import type { ProposalItem } from "$lib/proposals/data";
+import { applyVotesUpdate, type ProposalVotesUpdate } from "$lib/proposals/live";
+import { decideProposalApi, fetchProposals } from "$lib/proposals/service";
+import { formatLongDayMonth, shiftDateByWeeks } from "$lib/teacher/calendar";
+import {
+  buildCandidateComparisons,
+  buildWeekRangeDistributions,
+  formatCurrentTime,
+  getClassSizeForScope,
+  orderProposalsForTeacher,
+  simulateWeekLoad,
+} from "$lib/teacher/load";
+
+export function createTeacherPageState() {
+  let assessments = $state<DashboardAssessment[]>([]);
+  let proposals = $state<ProposalItem[]>([]);
+  let isLoading = $state(true);
+  let loadFailed = $state(false);
+
+  let selectedUnitAcronym = $state("");
+  let selectedClassScope = $state("");
+  let selectedAssessmentId = $state("");
+  let candidateDate = $state(DEFAULT_PROPOSAL_DATE);
+  let candidateTime = $state("10:00");
+
+  let isSavingOfficial = $state(false);
+  let isDecidingProposal = $state(false);
+  let selectedProposalId = $state<string | null>(null);
+  let drawerProposalId = $state<string | null>(null);
+  let feedbackMessage = $state<string | null>(null);
+  let errorMessage = $state<string | null>(null);
+  let lastUpdatedAt = $state(formatCurrentTime());
+
+  const personalWeeks = $derived(buildSemesterWeeks(assessments));
+  const todayWeek = $derived(getReferenceWeek(personalWeeks));
+
+  const unitOptions = $derived.by((): SelectOption[] => {
+    const seen = new Map<string, string>();
+    for (const item of assessments) {
+      if (!seen.has(item.unitAcronym)) seen.set(item.unitAcronym, item.unitName);
+    }
+    return Array.from(seen.entries()).map(([acronym, name]) => ({
+      value: acronym,
+      label: `${acronym} · ${name}`,
+    }));
+  });
+
+  const activeUnitAcronym = $derived.by(() => {
+    if (unitOptions.some((o) => o.value === selectedUnitAcronym)) return selectedUnitAcronym;
+    const withOpen = proposals.find((p) => p.status === "open");
+    if (withOpen && unitOptions.some((o) => o.value === withOpen.unitAcronym)) {
+      return withOpen.unitAcronym;
+    }
+    return unitOptions[0]?.value ?? "";
+  });
+
+  const assessmentsInUnit = $derived(
+    assessments.filter((item) => item.unitAcronym === activeUnitAcronym)
+  );
+
+  const classOptions = $derived.by((): SelectOption[] => {
+    const scopes = Array.from(new Set(assessmentsInUnit.map((item) => item.classScope)));
+    return scopes.map((scope) => ({
+      value: scope,
+      label: `${scope} · ${getClassSizeForScope(scope)} estudantes`,
+    }));
+  });
+
+  const activeClassScope = $derived(
+    classOptions.some((o) => o.value === selectedClassScope)
+      ? selectedClassScope
+      : (classOptions[0]?.value ?? "")
+  );
+
+  const assessmentsInClass = $derived(
+    assessmentsInUnit.filter((item) => item.classScope === activeClassScope)
+  );
+
+  const assessmentOptions = $derived<SelectOption[]>(
+    assessmentsInClass.map((item) => ({
+      value: item.id,
+      label: `${item.type} · ${item.weight}%`,
+    }))
+  );
+
+  const selectedAssessment = $derived(
+    assessmentsInClass.find((item) => item.id === selectedAssessmentId) ??
+      assessmentsInClass[0] ??
+      null
+  );
+
+  const orderedProposals = $derived(orderProposalsForTeacher(proposals, selectedAssessment));
+  const activeProposalIndex = $derived.by(() => {
+    if (orderedProposals.length === 0) return 0;
+    const idx = orderedProposals.findIndex((item) => item.id === selectedProposalId);
+    return Math.max(idx, 0);
+  });
+  const activeProposal = $derived(orderedProposals[activeProposalIndex] ?? null);
+  const drawerProposal = $derived(
+    drawerProposalId ? (proposals.find((item) => item.id === drawerProposalId) ?? null) : null
+  );
+
+  function suggestCandidateFor(assessment: DashboardAssessment | null) {
+    if (!assessment) return;
+    feedbackMessage = null;
+    errorMessage = null;
+    const matching = proposals.find(
+      (item) =>
+        item.status === "open" &&
+        (item.assessmentId === assessment.id ||
+          (item.unitAcronym === assessment.unitAcronym &&
+            item.classScope === assessment.classScope))
+    );
+    candidateDate = matching ? matching.proposedDate : shiftDateByWeeks(assessment.date, 2);
+    candidateTime = matching?.proposedTime || assessment.time || "10:00";
+  }
+
+  const totalStudents = $derived(
+    selectedAssessment ? getClassSizeForScope(selectedAssessment.classScope) : 42
+  );
+  const candidateWeek = $derived(getSemesterWeekFromDate(candidateDate));
+  const comparisonItems = $derived(
+    selectedAssessment
+      ? buildCandidateComparisons(assessments, selectedAssessment, candidateDate, totalStudents)
+      : []
+  );
+
+  const distributions = $derived.by(() => {
+    if (!selectedAssessment) return [];
+    const from = Math.max(1, Math.min(8, todayWeek, selectedAssessment.week));
+    return buildWeekRangeDistributions(
+      assessments,
+      selectedAssessment,
+      from,
+      Math.min(15, from + 7),
+      totalStudents
+    );
+  });
+
+  const unitAssessments = $derived(
+    [...assessmentsInClass].sort((a, b) => a.date.localeCompare(b.date))
+  );
+
+  const proposalEffect = $derived.by(() => {
+    if (!activeProposal) return null;
+    const target =
+      assessments.find((item) => item.id === activeProposal.assessmentId) ?? selectedAssessment;
+    if (!target) return null;
+    const size = getClassSizeForScope(activeProposal.classScope);
+    return {
+      before: simulateWeekLoad(assessments, target, activeProposal.currentWeek, size)
+        .afterOverloadedCount,
+      after: simulateWeekLoad(assessments, target, activeProposal.proposedWeek, size)
+        .afterOverloadedCount,
+    };
+  });
+
+  const pickFields = $derived([
+    {
+      id: "unit",
+      label: "Unidade curricular",
+      options: unitOptions,
+      main: activeUnitAcronym || "—",
+      sub: assessmentsInUnit[0]?.unitName,
+    },
+    {
+      id: "class",
+      label: "Turma",
+      options: classOptions,
+      main: activeClassScope || "—",
+      sub: activeClassScope ? String(getClassSizeForScope(activeClassScope)) : undefined,
+    },
+    {
+      id: "assessment",
+      label: "Avaliação",
+      options: assessmentOptions,
+      main: selectedAssessment?.type ?? "—",
+      sub: selectedAssessment ? `${selectedAssessment.weight}%` : undefined,
+    },
+  ]);
+
+  function weekTone(week: number): "calm" | "mid" | "heavy" | "none" {
+    if (week === candidateWeek) return "calm";
+    const item = distributions.find((d) => d.week === week);
+    if (!item || item.totalStudents === 0) return "none";
+    const share = item.overloadedCount / item.totalStudents;
+    if (share >= 0.5) return "heavy";
+    if (share >= 0.25) return "mid";
+    return "none";
+  }
+
+  function handlePick(id: string, value: string) {
+    if (id === "unit") {
+      selectedUnitAcronym = value;
+      selectedClassScope = "";
+      selectedAssessmentId = "";
+    } else if (id === "class") {
+      selectedClassScope = value;
+      selectedAssessmentId = "";
+    } else {
+      selectedAssessmentId = value;
+    }
+    suggestCandidateFor(selectedAssessment);
+  }
+
+  function stepProposal(delta: -1 | 1) {
+    if (orderedProposals.length <= 1) return;
+    const next =
+      orderedProposals[
+        (activeProposalIndex + delta + orderedProposals.length) % orderedProposals.length
+      ];
+    if (next) selectedProposalId = next.id;
+  }
+
+  async function load() {
+    isLoading = true;
+    loadFailed = false;
+    try {
+      const [loadedAssessments, loadedProposals] = await Promise.all([
+        fetchAssessments(),
+        fetchProposals(),
+      ]);
+      assessments = loadedAssessments;
+      proposals = loadedProposals;
+      lastUpdatedAt = formatCurrentTime();
+      suggestCandidateFor(selectedAssessment);
+    } catch (err) {
+      console.error("[docente] Erro ao carregar dados da API:", err);
+      loadFailed = true;
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  async function confirmOfficial() {
+    if (!selectedAssessment || isSavingOfficial) return;
+    isSavingOfficial = true;
+    feedbackMessage = null;
+    errorMessage = null;
+    try {
+      const updated = await setAssessmentOfficialApi(selectedAssessment.id, {
+        date: candidateDate,
+        time: candidateTime || undefined,
+      });
+      assessments = assessments
+        .map((item) => (item.id === updated.id ? updated : item))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      lastUpdatedAt = formatCurrentTime();
+      feedbackMessage = `Data oficial definida para ${formatLongDayMonth(updated.date)}.`;
+    } catch (err) {
+      console.error("[docente] Erro ao definir data oficial:", err);
+      errorMessage = "Não foi possível definir a data oficial. Tenta novamente.";
+    } finally {
+      isSavingOfficial = false;
+    }
+  }
+
+  async function decideProposal(id: string, approved: boolean, note?: string) {
+    if (isDecidingProposal) return;
+    isDecidingProposal = true;
+    feedbackMessage = null;
+    errorMessage = null;
+    try {
+      const updated = await decideProposalApi(id, approved, note);
+      proposals = proposals.map((item) => (item.id === updated.id ? updated : item));
+      if (approved) {
+        assessments = await fetchAssessments();
+        if (selectedAssessment && updated.assessmentId === selectedAssessment.id) {
+          candidateDate = updated.proposedDate;
+          candidateTime = updated.proposedTime || candidateTime;
+        }
+        feedbackMessage = `Proposta aceite e data oficial atualizada para ${formatLongDayMonth(updated.proposedDate)}.`;
+      } else {
+        feedbackMessage = "Proposta rejeitada pelo docente.";
+      }
+      lastUpdatedAt = formatCurrentTime();
+      drawerProposalId = null;
+    } catch (err) {
+      console.error("[docente] Erro ao decidir proposta:", err);
+      errorMessage = "Não foi possível registar a decisão sobre a proposta.";
+    } finally {
+      isDecidingProposal = false;
+    }
+  }
+
+  async function addAssessment(assessment: DashboardAssessment) {
+    try {
+      const created = await createAssessmentApi(assessment);
+      assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+      selectedUnitAcronym = created.unitAcronym;
+      selectedClassScope = created.classScope;
+      selectedAssessmentId = created.id;
+      lastUpdatedAt = formatCurrentTime();
+      suggestCandidateFor(created);
+    } catch (err) {
+      console.error("[docente] Erro ao criar avaliação:", err);
+      errorMessage = "Não foi possível criar a avaliação.";
+    }
+  }
+
+  return {
+    get assessments() {
+      return assessments;
+    },
+    get isLoading() {
+      return isLoading;
+    },
+    get loadFailed() {
+      return loadFailed;
+    },
+    get personalWeeks() {
+      return personalWeeks;
+    },
+    get todayWeek() {
+      return todayWeek;
+    },
+    get activeUnitAcronym() {
+      return activeUnitAcronym;
+    },
+    get activeClassScope() {
+      return activeClassScope;
+    },
+    get selectedAssessment() {
+      return selectedAssessment;
+    },
+    get orderedProposals() {
+      return orderedProposals;
+    },
+    get activeProposalIndex() {
+      return activeProposalIndex;
+    },
+    get activeProposal() {
+      return activeProposal;
+    },
+    get drawerProposal() {
+      return drawerProposal;
+    },
+    get candidateDate() {
+      return candidateDate;
+    },
+    set candidateDate(v: string) {
+      candidateDate = v;
+      feedbackMessage = null;
+    },
+    get candidateTime() {
+      return candidateTime;
+    },
+    set candidateTime(v: string) {
+      candidateTime = v;
+      feedbackMessage = null;
+    },
+    get candidateWeek() {
+      return candidateWeek;
+    },
+    get totalStudents() {
+      return totalStudents;
+    },
+    get comparisonItems() {
+      return comparisonItems;
+    },
+    get distributions() {
+      return distributions;
+    },
+    get unitAssessments() {
+      return unitAssessments;
+    },
+    get proposalEffect() {
+      return proposalEffect;
+    },
+    get pickFields() {
+      return pickFields;
+    },
+    get isSavingOfficial() {
+      return isSavingOfficial;
+    },
+    get isDecidingProposal() {
+      return isDecidingProposal;
+    },
+    get feedbackMessage() {
+      return feedbackMessage;
+    },
+    get errorMessage() {
+      return errorMessage;
+    },
+    get lastUpdatedAt() {
+      return lastUpdatedAt;
+    },
+    openDrawer(id: string) {
+      drawerProposalId = id;
+    },
+    closeDrawer() {
+      drawerProposalId = null;
+    },
+    applyVotes(update: ProposalVotesUpdate) {
+      proposals = applyVotesUpdate(proposals, update);
+    },
+    weekTone,
+    handlePick,
+    stepProposal,
+    load,
+    confirmOfficial,
+    decideProposal,
+    addAssessment,
+  };
+}

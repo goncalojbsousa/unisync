@@ -25,7 +25,7 @@
   const barSlots = [0, 1, 2, 3] as const;
 </script>
 
-<div
+<section
   class="preview-card"
   aria-label="Exemplo de proposta de alteração de avaliação em votação ao vivo"
 >
@@ -41,7 +41,7 @@
     <div class="group-block">
       <div class="avatar-stack">
         {#each studentAvatars as student, index (index)}
-          <svg class="avatar avatar-student" viewBox="0 0 40 40" fill="none">
+          <svg class="avatar avatar-student" viewBox="0 0 40 40" fill="none" aria-hidden="true">
             <circle
               cx="20"
               cy="20"
@@ -61,7 +61,7 @@
       <span class="group-caption">Turma · 42 alunos</span>
     </div>
 
-    <svg class="sync-connector" viewBox="0 0 88 28" fill="none">
+    <svg class="sync-connector" viewBox="0 0 88 28" fill="none" aria-hidden="true">
       <path
         d="M4 14H22V7H36V21H52V7H66V14H80"
         stroke="var(--color-primary)"
@@ -79,7 +79,7 @@
     </svg>
 
     <div class="group-block align-end">
-      <svg class="avatar avatar-teacher" viewBox="0 0 44 44" fill="none">
+      <svg class="avatar avatar-teacher" viewBox="0 0 44 44" fill="none" aria-hidden="true">
         <circle
           cx="22"
           cy="22"
@@ -155,7 +155,7 @@
     <p class="preview-footer">38 / 42 votos · Quórum atingido</p>
     <span class="quorum-pill">74% a favor</span>
   </div>
-</div>
+</section>
 
 <style>
   .preview-card {

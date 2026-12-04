@@ -27,7 +27,7 @@
 <section class="card">
   <div class="card-header">
     <span class="card-icon" aria-hidden="true">
-      <svg viewBox="0 0 20 20" fill="none">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
         <path
           d="M10 3.5L17.5 7.2L10 11L2.5 7.2L10 3.5Z"
           stroke="currentColor"

@@ -1,5 +1,6 @@
 import type { AssessmentType, DashboardAssessment } from "$lib/dashboard/data";
 import { createNewProposal, formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
+import { getFutureDateIso } from "$lib/utils/dates";
 
 export interface AssessmentCandidate {
   id: string;
@@ -67,10 +68,10 @@ export function validateAndBuildProposal(input: {
       proposedDate: input.proposedDate,
       proposedTime: input.selectedCandidate.time,
       justification: input.justification,
-      deadlineDate: input.deadlineDate || "2025-11-07",
+      deadlineDate: input.deadlineDate || getFutureDateIso(3),
       deadlineTime: input.deadlineTime || "18:00",
       quorumPercent: parsedQuorum,
-      authorName: input.authorName || "Delegada",
+      authorName: input.authorName || "Delegado(a)",
     }),
   };
 }

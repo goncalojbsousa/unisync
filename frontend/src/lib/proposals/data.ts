@@ -1,5 +1,5 @@
 import { type AssessmentType, getSemesterWeekFromDate } from "$lib/dashboard/data";
-import { MONTHS_LONG_PT, MONTHS_SHORT_PT } from "$lib/utils/months";
+import { formatLongDayMonth, formatShortDayMonth } from "$lib/utils/dates";
 
 export type ProposalStatus =
   "open" | "approved" | "rejected" | "expired" | "confirmed_by_teacher" | "declined_by_teacher";
@@ -39,17 +39,11 @@ export interface ProposalItem {
 }
 
 export function formatShortProposalDate(dateIso: string, time?: string): string {
-  const [, month, day] = dateIso.split("-").map(Number);
-  const monthLabel = `${MONTHS_SHORT_PT[(month || 1) - 1] ?? "nov"}.`;
-  const base = `${day || 1} ${monthLabel}`;
-  return time ? `${base} · ${time}` : base;
+  return formatShortDayMonth(dateIso, time);
 }
 
 export function formatLongProposalDate(dateIso: string, time?: string): string {
-  const [, month, day] = dateIso.split("-").map(Number);
-  const monthLabel = MONTHS_LONG_PT[(month || 1) - 1] ?? "novembro";
-  const base = `${day || 1} ${monthLabel}`;
-  return time ? `${base} · ${time}` : base;
+  return formatLongDayMonth(dateIso, time);
 }
 
 export function getShortAssessmentTypeLabel(type: AssessmentType): string {
@@ -120,7 +114,7 @@ export function createNewProposal(input: {
     title: `Mover ${typeShort} de ${input.unitAcronym} da semana ${currentWeek} para a ${proposedWeek}`,
     justification: input.justification.trim(),
     authorName: input.authorName,
-    authorRole: "Delegada",
+    authorRole: "Delegado(a)",
     currentDate: input.currentDate,
     currentTime: input.currentTime,
     currentWeek,
@@ -138,6 +132,6 @@ export function createNewProposal(input: {
     userVote: "for",
     status: "open",
     lastUpdatedLabel: "agora mesmo",
-    nextStepText: `A delegada reúne o resultado e leva a proposta ao docente de ${input.unitAcronym}.`,
+    nextStepText: `A delegação da turma reúne o resultado e leva a proposta ao docente de ${input.unitAcronym}.`,
   };
 }

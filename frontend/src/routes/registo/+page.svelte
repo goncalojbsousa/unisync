@@ -459,7 +459,7 @@
 
   .alert-desc {
     margin: 0;
-    font-size: 0.72rem;
+    font-size: var(--text-xs);
     line-height: 1.4;
   }
 

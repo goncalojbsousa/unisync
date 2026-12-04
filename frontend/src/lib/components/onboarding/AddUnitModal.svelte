@@ -174,13 +174,12 @@
         </p>
       </div>
     {:else}
-      <div class="results-list" role="group" aria-label="Unidades curriculares disponíveis">
+      <div class="results-list">
         {#each filteredUnits as unit (unit.id)}
           {@const isSelected = Boolean(selectedMap[unit.id])}
           <button
             type="button"
-            role="checkbox"
-            aria-checked={isSelected}
+            aria-pressed={isSelected}
             class="unit-option"
             class:selected={isSelected}
             onclick={() => toggleUnit(unit)}
@@ -197,7 +196,7 @@
             </span>
             <span class="check-box" class:checked={isSelected} aria-hidden="true">
               {#if isSelected}
-                <svg viewBox="0 0 12 12" fill="none">
+                <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
                   <path
                     d="M2.5 6.2L5 8.7L9.5 3.6"
                     stroke="currentColor"

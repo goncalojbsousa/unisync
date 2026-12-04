@@ -454,7 +454,7 @@
 
   @media (min-width: 960px) {
     .panel {
-      padding: 1.875rem var(--space-8) var(--space-8);
+      padding: 1.875rem var(--space-8) 4.5rem;
       border-top: 0;
       border-left: 1px solid var(--color-border);
     }

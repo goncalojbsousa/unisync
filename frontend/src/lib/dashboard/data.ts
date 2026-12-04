@@ -1,6 +1,13 @@
-import type { PreviewWeek, WeekLoadLevel } from "$lib/auth/constants";
 import { SEMESTER_START_UTC } from "$lib/dashboard/timeline";
-import { MONTHS_SHORT_PT } from "$lib/utils/months";
+import type { PreviewWeek, WeekLoadLevel } from "$lib/dashboard/types";
+import {
+  MONTHS_SHORT_PT,
+  parseDateIsoUtc,
+  WEEKDAYS_SUN_PT,
+  WEEKDAYS_SUN_SHORT_PT,
+} from "$lib/utils/dates";
+
+export type { PreviewWeek, WeekLoadLevel };
 
 export type AssessmentStatus = "confirmed" | "official" | "pending" | "contested";
 
@@ -44,8 +51,6 @@ export interface DashboardAssessment {
   statusLabel: string;
 }
 
-const WEEKDAYS_PT = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-
 export function getLoadLevel(count: number): WeekLoadLevel {
   if (count >= 4) return "high";
   if (count >= 2) return "medium";
@@ -72,12 +77,11 @@ export function formatAssessmentDateParts(dateIso: string): {
   month: string;
   weekday: string;
 } {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const dateObj = new Date(Date.UTC(year, (month || 1) - 1, day || 1));
+  const dateObj = parseDateIsoUtc(dateIso);
   return {
-    day: String(day || 1).padStart(2, "0"),
+    day: String(dateObj.getUTCDate()).padStart(2, "0"),
     month: MONTHS_SHORT_PT[dateObj.getUTCMonth()]?.toUpperCase() ?? "SET",
-    weekday: WEEKDAYS_PT[dateObj.getUTCDay()] ?? "Segunda",
+    weekday: WEEKDAYS_SUN_PT[dateObj.getUTCDay()] ?? "Segunda",
   };
 }
 
@@ -119,12 +123,9 @@ export function getReferenceWeek(weeks: PreviewWeek[], today: Date = new Date())
   return Math.max(1, pickInitialWeek(weeks) - 1);
 }
 
-const WEEKDAYS_SHORT_PT = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
-
 export function getWeekdayShort(dateIso: string): string {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const dateObj = new Date(Date.UTC(year, (month || 1) - 1, day || 1));
-  return WEEKDAYS_SHORT_PT[dateObj.getUTCDay()] ?? "SEG";
+  const dateObj = parseDateIsoUtc(dateIso);
+  return WEEKDAYS_SUN_SHORT_PT[dateObj.getUTCDay()] ?? "SEG";
 }
 
 export function getAssessmentSourceLabel(assessment: DashboardAssessment): string {

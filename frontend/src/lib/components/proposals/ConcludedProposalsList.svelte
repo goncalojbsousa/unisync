@@ -114,7 +114,7 @@
   .concluded-card:hover {
     transform: translateY(-1px);
     border-color: var(--color-border-strong);
-    box-shadow: var(--shadow-tactile-sm);
+    box-shadow: none;
     background-color: var(--color-surface-card);
   }
 

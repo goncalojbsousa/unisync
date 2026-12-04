@@ -65,7 +65,7 @@
         <span>Página do perfil</span>
       </a>
 
-      <div class="user-menu-divider" role="separator"></div>
+      <hr class="user-menu-divider">
 
       <button
         type="button"
@@ -147,7 +147,7 @@
   }
 
   .user-card.active {
-    background-color: var(--orange-wash);
+    background-color: var(--color-primary-wash);
     border-left-color: var(--color-primary);
   }
 
@@ -156,7 +156,7 @@
     height: 2.25rem;
     border-radius: var(--radius-md);
     border: 1px solid var(--color-primary-border);
-    background-color: var(--orange-wash);
+    background-color: var(--color-primary-wash);
     color: var(--color-primary);
     display: inline-flex;
     align-items: center;
@@ -227,7 +227,7 @@
     left: var(--space-3);
     right: var(--space-3);
     bottom: calc(100% + 0.5rem);
-    z-index: 30;
+    z-index: var(--z-popover);
     padding: 0.375rem;
     border-radius: var(--radius-md);
     background-color: var(--color-hero-card);
@@ -269,6 +269,7 @@
   }
 
   .user-menu-divider {
+    border: 0;
     height: 1px;
     background-color: var(--color-hero-border);
     margin: 0.125rem 0.25rem;

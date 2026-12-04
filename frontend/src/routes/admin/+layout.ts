@@ -1,8 +1,8 @@
 import { redirect } from "@sveltejs/kit";
 import { userHasRole } from "$lib/auth/roles";
-import type { PageLoad } from "./$types";
+import type { LayoutLoad } from "./$types";
 
-export const load: PageLoad = async ({ parent }) => {
+export const load: LayoutLoad = async ({ parent }) => {
   const { user } = await parent();
   if (!userHasRole(user, "admin")) {
     redirect(307, "/");

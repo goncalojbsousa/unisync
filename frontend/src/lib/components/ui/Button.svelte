@@ -128,8 +128,8 @@
 
     .btn-dark:hover:not(:disabled),
     .btn-secondary:hover:not(:disabled) {
-      background-color: var(--ink-hover);
-      border-color: var(--ink-hover);
+      background-color: var(--color-ink-hover);
+      border-color: var(--color-ink-hover);
     }
 
     .btn-danger:hover:not(:disabled) {

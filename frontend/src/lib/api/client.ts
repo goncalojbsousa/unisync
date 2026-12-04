@@ -25,10 +25,18 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     credentials: "include",
   });
 
-  const payload = (await response.json()) as ApiResponse<T> | ApiErrorResponse;
+  const text = await response.text();
+  let payload: ApiResponse<T> | ApiErrorResponse | null = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text) as ApiResponse<T> | ApiErrorResponse;
+    } catch {
+      payload = null;
+    }
+  }
 
-  if (!response.ok || "error" in payload) {
-    const err = "error" in payload ? payload.error : undefined;
+  if (!response.ok || !payload || "error" in payload) {
+    const err = payload && "error" in payload ? payload.error : undefined;
     throw new ApiClientError(
       response.status,
       err?.code ?? "REQUEST_FAILED",

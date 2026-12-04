@@ -25,8 +25,8 @@
   } from "$lib/onboarding/storage";
 
   let step = $state<1 | 2 | 3>(1);
-  let userName = $state("Inês Martins");
-  let studentNumber = $state("202312345");
+  let userName = $state("");
+  let studentNumber = $state("");
   let courseId = $state(COURSE_OPTIONS[0].value);
   let curricularYear = $state("3");
   let units = $state<SelectedUnit[]>([]);

@@ -112,7 +112,7 @@
     height: 8.125rem;
     margin-top: 1.625rem;
     align-items: end;
-    border-bottom: 1px solid var(--line-axis);
+    border-bottom: 1px solid var(--color-axis);
     background: repeating-linear-gradient(
       to top,
       transparent 0 37px,

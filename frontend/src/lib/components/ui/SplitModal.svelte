@@ -37,14 +37,13 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if open}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="backdrop"
-    onclick={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}
-  >
+  <div class="backdrop">
+    <button
+      type="button"
+      class="backdrop-dismiss"
+      aria-label="Fechar janela"
+      onclick={onClose}
+    ></button>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div class="sheet-handle" aria-hidden="true"></div>
 
@@ -100,7 +99,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    z-index: 60;
+    z-index: var(--z-modal);
     background-color: var(--color-backdrop);
     backdrop-filter: blur(3px);
     display: flex;
@@ -109,7 +108,17 @@
     padding: 0;
   }
 
+  .backdrop-dismiss {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+
   .modal {
+    position: relative;
+    z-index: 1;
     width: 100%;
     max-width: 56rem;
     max-height: 92vh;

@@ -36,7 +36,7 @@ export function getClassSizeForScope(classScope: string): number {
   return 42;
 }
 
-export function getAssessmentNoun(type: AssessmentType): string {
+function getAssessmentNoun(type: AssessmentType): string {
   if (type === "Entrega de projeto") return "projeto";
   if (type === "Apresentação") return "apresentação";
   if (type === "Exame") return "exame";

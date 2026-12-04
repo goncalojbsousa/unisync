@@ -13,7 +13,7 @@
   <input {id} type="checkbox" class="checkbox-input" {required} bind:checked>
   <span class="checkbox-box" aria-hidden="true">
     {#if checked}
-      <svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <path
           d="M2.5 6.25L5 8.75L9.5 3.75"
           stroke="currentColor"

@@ -2,7 +2,10 @@
   import { SEMESTER_PREVIEW_WEEKS } from "$lib/auth/constants";
 </script>
 
-<div class="preview-card" aria-label="Exemplo de distribuição de avaliações ao longo de 15 semanas">
+<section
+  class="preview-card"
+  aria-label="Exemplo de distribuição de avaliações ao longo de 15 semanas"
+>
   <div class="preview-header">
     <h2 class="preview-title">Uma visão partilhada</h2>
     <span class="preview-meta">15 SEMANAS</span>
@@ -19,7 +22,7 @@
   </div>
 
   <p class="preview-footer">Identifica semanas exigentes antes de lá chegares.</p>
-</div>
+</section>
 
 <style>
   .preview-card {

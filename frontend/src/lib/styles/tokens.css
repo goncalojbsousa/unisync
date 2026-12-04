@@ -89,9 +89,12 @@
   --color-primary-hover: var(--orange-hover);
   --color-primary-active: var(--orange-hover);
   --color-primary-soft: var(--orange-soft);
+  --color-primary-soft-hover: var(--orange-soft-hover);
+  --color-primary-wash: var(--orange-wash);
   --color-primary-text: var(--side-bg);
   --color-primary-ink: var(--orange-ink);
   --color-primary-border: var(--orange-ring);
+  --color-selection: var(--orange-selection);
 
   /* Superfícies */
   --color-bg: var(--page);
@@ -100,6 +103,7 @@
   --color-surface: var(--page);
   --color-surface-card: var(--tint);
   --color-surface-muted: var(--line-soft);
+  --color-tint-weekend: var(--tint-weekend);
 
   /* Superfícies escuras (sidebar, cabeçalho móvel) */
   --color-hero-bg: var(--side-bg);
@@ -112,6 +116,7 @@
 
   /* Texto */
   --color-text: var(--ink);
+  --color-ink-hover: var(--ink-hover);
   --color-text-secondary: var(--ink-2);
   --color-text-muted: var(--ink-3);
   --color-text-decor: var(--ink-4);
@@ -122,6 +127,7 @@
   --color-border-subtle: var(--line-soft);
   --color-border-hairline: var(--line-soft);
   --color-border-strong: var(--line-strong);
+  --color-axis: var(--line-axis);
   --color-border-focus: var(--ink);
   --color-rule: var(--ink);
 
@@ -162,18 +168,12 @@
   --color-tint-blue-text: var(--uc-1-ink);
   --color-tint-teal-bg: var(--uc-2-soft);
   --color-tint-teal-text: var(--uc-2-ink);
-  --color-tint-rose-bg: var(--uc-3-soft);
-  --color-tint-rose-text: var(--uc-3-ink);
   --color-tint-purple-bg: var(--uc-4-soft);
   --color-tint-purple-text: var(--uc-4-ink);
-  --color-tint-copper-bg: var(--uc-5-soft);
-  --color-tint-copper-text: var(--uc-5-ink);
   --color-tint-amber-bg: var(--uc-6-soft);
   --color-tint-amber-text: var(--uc-6-ink);
   --color-tint-green-bg: var(--uc-7-soft);
   --color-tint-green-text: var(--uc-7-ink);
-  --color-tint-plum-bg: var(--uc-8-soft);
-  --color-tint-plum-text: var(--uc-8-ink);
 
   /* Pontos de estado */
   --color-dot-official: var(--ink-4);
@@ -192,7 +192,8 @@
   --text-2xl: 2rem;
   --text-3xl: 2.75rem;
   --text-eyebrow: 0.6875rem;
-  --text-page-title: clamp(1.75rem, 2.6vw, 2.125rem);
+  --text-page-title: clamp(1.75rem, 2.6vw, 2.25rem);
+  --text-page-subtitle: 0.9375rem;
   --tracking-label: 0.12em;
   --tracking-title: -0.025em;
 
@@ -224,14 +225,17 @@
   --button-height: 2.5rem;
   --button-height-sm: 2.125rem;
 
-  /* Overlays e sombras */
+  /* Overlays, camadas e sombras */
   --color-backdrop: rgba(16, 24, 40, 0.42);
   --color-surface-glass: rgba(255, 255, 255, 0.72);
-  --shadow-tactile-xs: none;
-  --shadow-tactile-sm: none;
-  --shadow-tactile-md: none;
-  --shadow-tactile-cta: none;
-  --shadow-tactile-critical: none;
+  --z-base: 5;
+  --z-sticky: 10;
+  --z-nav: 20;
+  --z-popover: 30;
+  --z-backdrop: 40;
+  --z-drawer: 50;
+  --z-modal: 60;
+  --z-dropdown: 70;
   --shadow-popover: 0 16px 40px -8px rgba(16, 24, 40, 0.18), 0 0 0 1px rgba(16, 24, 40, 0.06);
   --shadow-popover-dark: 0 16px 40px -8px rgba(0, 0, 0, 0.45);
   --shadow-modal: 0 24px 48px -12px rgba(16, 24, 40, 0.28), 0 0 0 1px rgba(16, 24, 40, 0.06);

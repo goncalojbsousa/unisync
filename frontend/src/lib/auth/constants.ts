@@ -1,4 +1,7 @@
 import type { SelectOption } from "$lib/components/ui/SelectInput.svelte";
+import type { PreviewWeek, WeekLoadLevel } from "$lib/dashboard/types";
+
+export type { PreviewWeek, WeekLoadLevel };
 
 export const INSTITUTIONAL_EMAIL_DOMAIN = "@ipvc.pt";
 export const MIN_PASSWORD_LENGTH = 8;
@@ -15,14 +18,6 @@ export const CURRICULAR_YEAR_OPTIONS: SelectOption[] = [
   { value: "2", label: "2.º ano" },
   { value: "3", label: "3.º ano" },
 ];
-
-export type WeekLoadLevel = "low" | "medium" | "high";
-
-export interface PreviewWeek {
-  week: number;
-  count: number;
-  level: WeekLoadLevel;
-}
 
 /** Dados ilustrativos das 15 semanas do semestre (alinhados com os mockups). */
 export const SEMESTER_PREVIEW_WEEKS: PreviewWeek[] = [

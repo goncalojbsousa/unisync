@@ -335,7 +335,7 @@
     }
 
     .it.flag:hover {
-      background-color: var(--orange-soft-hover);
+      background-color: var(--color-primary-soft-hover);
     }
 
     .more:hover {

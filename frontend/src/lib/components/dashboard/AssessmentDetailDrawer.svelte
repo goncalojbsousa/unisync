@@ -1,10 +1,11 @@
 <script lang="ts">
+  import AssessmentLoadMeter from "$lib/components/dashboard/AssessmentLoadMeter.svelte";
   import Button from "$lib/components/ui/Button.svelte";
+  import Drawer from "$lib/components/ui/Drawer.svelte";
   import {
     type DashboardAssessment,
     formatAssessmentDateParts,
-    getLoadLevel,
-    getLoadLevelLabel,
+    getAssessmentSourceLabel,
   } from "$lib/dashboard/data";
   import { getSemesterWeekMeta } from "$lib/dashboard/timeline";
 
@@ -18,23 +19,13 @@
 
   let { assessment, weekCount = 1, onClose, onConfirm, onContest }: Props = $props();
 
-  function handleKeydown(event: KeyboardEvent) {
-    if (assessment && event.key === "Escape") {
-      onClose();
-    }
-  }
-
   const weekMeta = $derived(assessment ? getSemesterWeekMeta(assessment.week) : null);
   const dateParts = $derived(assessment ? formatAssessmentDateParts(assessment.date) : null);
-  const loadLevel = $derived(getLoadLevel(weekCount));
-  const loadLabel = $derived(getLoadLevelLabel(loadLevel));
 
   const sourceLabel = $derived.by(() => {
     if (!assessment) return "";
     if (assessment.status === "official") return "Oficial (docente)";
-    if (assessment.sourceKind === "moodle") return "Link Moodle";
-    if (assessment.sourceKind === "photo") return "Foto do slide";
-    return "Dito na aula";
+    return getAssessmentSourceLabel(assessment);
   });
 
   const statusDescription = $derived.by(() => {
@@ -60,38 +51,16 @@
   );
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
 {#if assessment}
-  <button
-    type="button"
-    class="drawer-backdrop"
-    aria-label="Fechar detalhes da avaliação"
-    onclick={onClose}
-  ></button>
-
-  <div
-    class="drawer"
-    role="dialog"
-    aria-modal="true"
-    aria-label={`Detalhes de ${assessment.title}`}
+  <Drawer
+    open={true}
+    kicker="DETALHES DA AVALIAÇÃO"
+    ariaLabel={`Detalhes de ${assessment.title}`}
+    closeAriaLabel="Fechar detalhes da avaliação"
+    subtleHeader={true}
+    {onClose}
   >
-    <header class="drawer-header">
-      <div class="header-top">
-        <span class="header-kicker">DETALHES DA AVALIAÇÃO</span>
-
-        <button type="button" class="close-btn" aria-label="Fechar" onclick={onClose}>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M4 4L12 12M12 4L4 12"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-      </div>
-
+    {#snippet header()}
       <div class="header-identity">
         <div class="date-box" aria-hidden="true">
           <span class="date-day">{assessment.day}</span>
@@ -103,36 +72,106 @@
           <p class="drawer-sub">{assessment.unitName}</p>
         </div>
       </div>
-    </header>
+    {/snippet}
 
-    <div class="drawer-body">
-      <div class="status-banner status-{assessment.status}">
-        <div class="status-title-row">
-          <span class="status-dot" aria-hidden="true"></span>
-          <strong class="status-title">{assessment.statusLabel}</strong>
-        </div>
-        <p class="status-desc">{statusDescription}</p>
+    <div class="status-banner status-{assessment.status}">
+      <div class="status-title-row">
+        <span class="status-dot" aria-hidden="true"></span>
+        <strong class="status-title">{assessment.statusLabel}</strong>
       </div>
+      <p class="status-desc">{statusDescription}</p>
+    </div>
 
-      <section class="info-section" aria-label="Informação geral">
-        <span class="section-kicker">INFORMAÇÃO GERAL</span>
+    <section class="info-section" aria-label="Informação geral">
+      <span class="section-kicker">INFORMAÇÃO GERAL</span>
 
-        <dl class="details-list">
+      <dl class="details-list">
+        <div class="detail-row">
+          <span class="detail-icon icon-blue" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <rect
+                x="2.5"
+                y="3.75"
+                width="13"
+                height="11.5"
+                rx="2"
+                stroke="currentColor"
+                stroke-width="1.4"
+              />
+              <path d="M2.5 7.25H15.5" stroke="currentColor" stroke-width="1.4" />
+              <path
+                d="M6 2.25V4.75M12 2.25V4.75"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <div class="detail-copy">
+            <dt class="detail-label">DATA E PERÍODO</dt>
+            <dd class="detail-value strong">
+              {dateParts ? `${dateParts.weekday}, ` : ""}{assessment.day}
+              {assessment.month.toLowerCase()}{assessment.time ? ` · ${assessment.time}` : ""}
+            </dd>
+            {#if weekMeta}
+              <dd class="detail-sub">Semana {weekMeta.week} · {weekMeta.label}</dd>
+            {/if}
+          </div>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-icon icon-amber" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <rect
+                x="3.25"
+                y="2.75"
+                width="11.5"
+                height="12.5"
+                rx="2"
+                stroke="currentColor"
+                stroke-width="1.4"
+              />
+              <path
+                d="M6 6.75H12M6 9.5H12M6 12.25H9.5"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <div class="detail-copy">
+            <dt class="detail-label">TIPO E AVALIAÇÃO</dt>
+            <dd class="detail-value strong">{assessment.type}</dd>
+            <dd class="detail-sub">
+              {assessment.weight}% na classificação final de {assessment.unitAcronym}
+            </dd>
+          </div>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-icon icon-teal" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <circle cx="9" cy="6.25" r="2.25" stroke="currentColor" stroke-width="1.4" />
+              <path
+                d="M4.25 14.5C5 12.2 6.8 11 9 11C11.2 11 13 12.2 13.75 14.5"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <div class="detail-copy">
+            <dt class="detail-label">TURMA ABRANGIDA</dt>
+            <dd class="detail-value strong">{assessment.classScope}</dd>
+          </div>
+        </div>
+
+        {#if assessment.sourceValue}
           <div class="detail-row">
-            <span class="detail-icon icon-blue" aria-hidden="true">
-              <svg viewBox="0 0 18 18" fill="none">
-                <rect
-                  x="2.5"
-                  y="3.75"
-                  width="13"
-                  height="11.5"
-                  rx="2"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                />
-                <path d="M2.5 7.25H15.5" stroke="currentColor" stroke-width="1.4" />
+            <span class="detail-icon icon-purple" aria-hidden="true">
+              <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
                 <path
-                  d="M6 2.25V4.75M12 2.25V4.75"
+                  d="M7.5 10.5L10.5 7.5M6.25 13.25L4.75 14.75A2.12 2.12 0 0 1 1.75 11.75L3.25 10.25M11.75 4.75L13.25 3.25A2.12 2.12 0 1 1 16.25 6.25L14.75 7.75"
                   stroke="currentColor"
                   stroke-width="1.4"
                   stroke-linecap="round"
@@ -140,233 +179,62 @@
               </svg>
             </span>
             <div class="detail-copy">
-              <dt class="detail-label">DATA E PERÍODO</dt>
-              <dd class="detail-value strong">
-                {dateParts ? `${dateParts.weekday}, ` : ""}{assessment.day}
-                {assessment.month.toLowerCase()}{assessment.time ? ` · ${assessment.time}` : ""}
-              </dd>
-              {#if weekMeta}
-                <dd class="detail-sub">Semana {weekMeta.week} · {weekMeta.label}</dd>
+              <dt class="detail-label">FONTE · {sourceLabel.toUpperCase()}</dt>
+              {#if isSourceUrl}
+                <dd class="detail-value">
+                  <a
+                    class="source-link"
+                    href={assessment.sourceValue}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {assessment.sourceValue}
+                  </a>
+                </dd>
+              {:else}
+                <dd class="detail-value">{assessment.sourceValue}</dd>
               {/if}
             </div>
           </div>
+        {/if}
+      </dl>
+    </section>
 
-          <div class="detail-row">
-            <span class="detail-icon icon-amber" aria-hidden="true">
-              <svg viewBox="0 0 18 18" fill="none">
-                <rect
-                  x="3.25"
-                  y="2.75"
-                  width="11.5"
-                  height="12.5"
-                  rx="2"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                />
-                <path
-                  d="M6 6.75H12M6 9.5H12M6 12.25H9.5"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </span>
-            <div class="detail-copy">
-              <dt class="detail-label">TIPO E AVALIAÇÃO</dt>
-              <dd class="detail-value strong">{assessment.type}</dd>
-              <dd class="detail-sub">
-                {assessment.weight}% na classificação final de {assessment.unitAcronym}
-              </dd>
-            </div>
-          </div>
+    <AssessmentLoadMeter week={assessment.week} {weekCount} />
 
-          <div class="detail-row">
-            <span class="detail-icon icon-teal" aria-hidden="true">
-              <svg viewBox="0 0 18 18" fill="none">
-                <circle cx="9" cy="6.25" r="2.25" stroke="currentColor" stroke-width="1.4" />
-                <path
-                  d="M4.25 14.5C5 12.2 6.8 11 9 11C11.2 11 13 12.2 13.75 14.5"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </span>
-            <div class="detail-copy">
-              <dt class="detail-label">TURMA ABRANGIDA</dt>
-              <dd class="detail-value strong">{assessment.classScope}</dd>
-            </div>
-          </div>
+    {#snippet footer()}
+      <div class="drawer-actions">
+        <Button size="sm" fullWidth onclick={() => onConfirm(assessment.id)}>
+          <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M3.5 8.5L6.5 11.5L12.5 4.5"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>Confirmar data</span>
+        </Button>
 
-          {#if assessment.sourceValue}
-            <div class="detail-row">
-              <span class="detail-icon icon-purple" aria-hidden="true">
-                <svg viewBox="0 0 18 18" fill="none">
-                  <path
-                    d="M7.5 10.5L10.5 7.5M6.25 13.25L4.75 14.75A2.12 2.12 0 0 1 1.75 11.75L3.25 10.25M11.75 4.75L13.25 3.25A2.12 2.12 0 1 1 16.25 6.25L14.75 7.75"
-                    stroke="currentColor"
-                    stroke-width="1.4"
-                    stroke-linecap="round"
-                  />
-                </svg>
-              </span>
-              <div class="detail-copy">
-                <dt class="detail-label">FONTE · {sourceLabel.toUpperCase()}</dt>
-                {#if isSourceUrl}
-                  <dd class="detail-value">
-                    <a
-                      class="source-link"
-                      href={assessment.sourceValue}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {assessment.sourceValue}
-                    </a>
-                  </dd>
-                {:else}
-                  <dd class="detail-value">{assessment.sourceValue}</dd>
-                {/if}
-              </div>
-            </div>
-          {/if}
-        </dl>
-      </section>
-
-      <div class="week-load-card load-{loadLevel}">
-        <div class="week-load-top">
-          <span class="week-load-kicker">CARGA DA SEMANA {assessment.week}</span>
-          <span class="week-load-badge">
-            {weekCount} {weekCount === 1 ? "aval." : "aval."} · {loadLabel}
-          </span>
-        </div>
-
-        <div class="load-segments" aria-hidden="true">
-          {#each [1, 2, 3, 4] as step (step)}
-            <span class="load-seg" class:is-filled={weekCount >= step}></span>
-          {/each}
-        </div>
-
-        <p class="week-load-desc">
-          {#if weekCount <= 1}
-            Esta é a única avaliação registada na semana {assessment.week}.
-          {:else}
-            Existem {weekCount} avaliações registadas na semana {assessment.week}.
-          {/if}
-        </p>
+        <Button variant="danger" size="sm" fullWidth onclick={() => onContest(assessment.id)}>
+          <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4" />
+            <path
+              d="M8 5.25V8.5M8 10.75H8.01"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span>Contestar data</span>
+        </Button>
       </div>
-    </div>
-
-    <footer class="drawer-actions">
-      <Button size="sm" fullWidth onclick={() => onConfirm(assessment.id)}>
-        <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path
-            d="M3.5 8.5L6.5 11.5L12.5 4.5"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-        <span>Confirmar data</span>
-      </Button>
-
-      <Button variant="danger" size="sm" fullWidth onclick={() => onContest(assessment.id)}>
-        <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4" />
-          <path
-            d="M8 5.25V8.5M8 10.75H8.01"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          />
-        </svg>
-        <span>Contestar data</span>
-      </Button>
-    </footer>
-  </div>
+    {/snippet}
+  </Drawer>
 {/if}
 
 <style>
-  .drawer-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    border: none;
-    background-color: var(--color-backdrop);
-    backdrop-filter: blur(2px);
-    padding: 0;
-  }
-
-  .drawer {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    height: 100vh;
-    height: 100dvh;
-    width: min(25rem, 100vw);
-    z-index: 60;
-    background-color: var(--color-surface);
-    border-left: 1px solid var(--color-border);
-    box-shadow: var(--shadow-modal);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .drawer-header {
-    padding: var(--space-5);
-    background-color: var(--color-bg-subtle);
-    border-bottom: 1px solid var(--color-border);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .header-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  .header-kicker,
-  .section-kicker {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
-  }
-
-  .close-btn {
-    width: 1.9rem;
-    height: 1.9rem;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    color: var(--color-text-secondary);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition:
-      background-color var(--transition-fast),
-      border-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  .close-btn:hover {
-    background-color: var(--color-surface-card);
-    border-color: var(--color-border-strong);
-    color: var(--color-text);
-  }
-
-  .close-btn svg {
-    width: 0.85rem;
-    height: 0.85rem;
-  }
-
   .header-identity {
     display: flex;
     align-items: center;
@@ -423,13 +291,13 @@
     line-height: 1.35;
   }
 
-  .drawer-body {
-    flex: 1;
-    padding: var(--space-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-    overflow-y: auto;
+  .section-kicker,
+  .detail-label {
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
+    color: var(--color-text-muted);
   }
 
   .status-banner {
@@ -557,14 +425,6 @@
     min-width: 0;
   }
 
-  .detail-label {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
-  }
-
   .detail-value {
     margin: 0;
     font-size: 0.84rem;
@@ -588,86 +448,7 @@
     word-break: break-all;
   }
 
-  .week-load-card {
-    margin-top: auto;
-    padding: 0.85rem 1rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface-card);
-    border: 1px solid var(--color-border-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-  }
-
-  .week-load-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  .week-load-kicker {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
-  }
-
-  .week-load-badge {
-    padding: 0.14rem 0.55rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-    font-size: var(--text-2xs);
-    font-weight: 700;
-  }
-
-  .week-load-card.load-medium .week-load-badge {
-    background-color: var(--color-load-medium-bg);
-    color: var(--color-load-medium-text);
-  }
-
-  .week-load-card.load-high .week-load-badge {
-    background-color: var(--color-load-high-bg);
-    color: var(--color-load-high-text);
-  }
-
-  .load-segments {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.3rem;
-  }
-
-  .load-seg {
-    height: 0.3rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-border);
-  }
-
-  .week-load-card.load-low .load-seg.is-filled {
-    background-color: var(--color-text);
-  }
-
-  .week-load-card.load-medium .load-seg.is-filled {
-    background-color: var(--color-primary);
-  }
-
-  .week-load-card.load-high .load-seg.is-filled {
-    background-color: var(--color-danger);
-  }
-
-  .week-load-desc {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    line-height: 1.4;
-  }
-
   .drawer-actions {
-    padding: var(--space-4) var(--space-5);
-    border-top: 1px solid var(--color-border-hairline);
-    background-color: var(--color-surface);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);

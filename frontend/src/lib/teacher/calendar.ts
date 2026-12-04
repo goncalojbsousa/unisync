@@ -1,5 +1,12 @@
 import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
-import { MONTHS_LONG_PT } from "$lib/utils/months";
+import {
+  addDaysIso,
+  formatLongDayMonth,
+  MONTHS_LONG_PT,
+  WEEKDAYS_MON_INITIAL_PT,
+} from "$lib/utils/dates";
+
+export { formatLongDayMonth };
 
 export interface CalendarMonth {
   year: number;
@@ -12,7 +19,7 @@ interface CalendarDayCell {
   inSemester: boolean;
 }
 
-export const CALENDAR_WEEKDAYS = ["S", "T", "Q", "Q", "S", "S", "D"] as const;
+export const CALENDAR_WEEKDAYS = WEEKDAYS_MON_INITIAL_PT;
 
 export function parseDateMonth(dateIso: string): CalendarMonth {
   const [year, month] = dateIso.split("-").map(Number);
@@ -68,16 +75,8 @@ export function buildMonthGrid(target: CalendarMonth): Array<CalendarDayCell | n
   return cells;
 }
 
-export function formatLongDayMonth(dateIso: string): string {
-  const [, month, day] = dateIso.split("-").map(Number);
-  const monthLabel = MONTHS_LONG_PT[(month || 1) - 1] ?? "novembro";
-  return `${day || 1} ${monthLabel}`;
-}
-
 export function shiftDateByWeeks(dateIso: string, deltaWeeks: number): string {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year || 2025, (month || 1) - 1, (day || 1) + deltaWeeks * 7));
-  const iso = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
+  const iso = addDaysIso(dateIso, deltaWeeks * 7);
   if (iso < SEMESTER_MIN_DATE) return SEMESTER_MIN_DATE;
   if (iso > SEMESTER_MAX_DATE) return SEMESTER_MAX_DATE;
   return iso;
