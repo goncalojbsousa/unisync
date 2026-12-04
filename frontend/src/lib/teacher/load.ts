@@ -43,10 +43,6 @@ export function getAssessmentNoun(type: AssessmentType): string {
   return "teste";
 }
 
-export function getAssessmentDemonstrative(type: AssessmentType): string {
-  return type === "Apresentação" ? "desta apresentação" : `deste ${getAssessmentNoun(type)}`;
-}
-
 export function getAssessmentWithArticle(type: AssessmentType): string {
   return type === "Apresentação" ? "a apresentação" : `o ${getAssessmentNoun(type)}`;
 }

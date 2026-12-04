@@ -135,7 +135,6 @@
   --color-danger: var(--heavy-ink);
   --color-danger-bg: var(--heavy-soft);
   --color-danger-border: rgba(240, 68, 56, 0.28);
-  --color-alert-bg: var(--page);
   --color-alert-border: var(--line);
 
   /* Estados desativados */
@@ -157,16 +156,6 @@
   --color-critical-card-border: rgba(240, 68, 56, 0.28);
   --color-bar-future: var(--bar-future);
   --color-bar-past: var(--bar-past);
-
-  /* Cores das UCs (pontos, barras e eventos) */
-  --color-track-1: var(--uc-1);
-  --color-track-2: var(--uc-2);
-  --color-track-3: var(--uc-3);
-  --color-track-4: var(--uc-4);
-  --color-track-5: var(--uc-5);
-  --color-track-6: var(--uc-6);
-  --color-track-7: var(--uc-7);
-  --color-track-8: var(--uc-8);
 
   /* Tons suaves para siglas e badges das UCs */
   --color-tint-blue-bg: var(--uc-1-soft);

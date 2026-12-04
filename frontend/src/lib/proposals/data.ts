@@ -1,5 +1,5 @@
-import { type PreviewWeek, SEMESTER_PREVIEW_WEEKS } from "$lib/auth/constants";
-import { type AssessmentType, getLoadLevel, getSemesterWeekFromDate } from "$lib/dashboard/data";
+import { type AssessmentType, getSemesterWeekFromDate } from "$lib/dashboard/data";
+import { MONTHS_LONG_PT, MONTHS_SHORT_PT } from "$lib/utils/months";
 
 export type ProposalStatus =
   "open" | "approved" | "rejected" | "expired" | "confirmed_by_teacher" | "declined_by_teacher";
@@ -38,39 +38,9 @@ export interface ProposalItem {
   teacherDecisionNote?: string;
 }
 
-const MONTHS_SHORT_PT = [
-  "jan.",
-  "fev.",
-  "mar.",
-  "abr.",
-  "mai.",
-  "jun.",
-  "jul.",
-  "ago.",
-  "set.",
-  "out.",
-  "nov.",
-  "dez.",
-];
-
-const MONTHS_LONG_PT = [
-  "janeiro",
-  "fevereiro",
-  "março",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro",
-];
-
 export function formatShortProposalDate(dateIso: string, time?: string): string {
   const [, month, day] = dateIso.split("-").map(Number);
-  const monthLabel = MONTHS_SHORT_PT[(month || 1) - 1] ?? "nov.";
+  const monthLabel = `${MONTHS_SHORT_PT[(month || 1) - 1] ?? "nov"}.`;
   const base = `${day || 1} ${monthLabel}`;
   return time ? `${base} · ${time}` : base;
 }
@@ -118,45 +88,6 @@ export function getProposalTotalVotes(proposal: ProposalItem): number {
 
 export function getProposalMinQuorumVotes(proposal: ProposalItem): number {
   return Math.ceil((proposal.eligibleVotersCount * proposal.quorumPercent) / 100);
-}
-
-export function simulateProposalWeeks(
-  baseWeeks: PreviewWeek[],
-  fromWeek: number,
-  toWeek: number
-): PreviewWeek[] {
-  if (fromWeek === toWeek) return baseWeeks;
-
-  return baseWeeks.map((week) => {
-    if (week.week === fromWeek) {
-      const nextCount = Math.max(0, week.count - 1);
-      return { ...week, count: nextCount, level: getLoadLevel(nextCount) };
-    }
-    if (week.week === toWeek) {
-      const nextCount = week.count + 1;
-      return { ...week, count: nextCount, level: getLoadLevel(nextCount) };
-    }
-    return week;
-  });
-}
-
-export function buildBaselineSimulatorWeeks(
-  personalWeeks: PreviewWeek[],
-  proposal: ProposalItem
-): PreviewWeek[] {
-  const hasAnyAssessment = personalWeeks.some((w) => w.count > 0);
-  if (hasAnyAssessment) {
-    return personalWeeks;
-  }
-
-  return SEMESTER_PREVIEW_WEEKS.map(({ week, count }) => {
-    const adjusted = week === proposal.currentWeek ? Math.max(1, count) : count;
-    return {
-      week,
-      count: adjusted,
-      level: getLoadLevel(adjusted),
-    };
-  });
 }
 
 export function createNewProposal(input: {

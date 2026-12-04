@@ -59,16 +59,6 @@ export const SEMESTER_START_UTC = Date.UTC(2025, 8, 15);
 export const SEMESTER_MIN_DATE = "2025-09-15";
 export const SEMESTER_MAX_DATE = "2025-12-28";
 
-export interface AcronymTint {
-  bg: string;
-  text: string;
-}
-
-export function getAcronymTint(index: number): AcronymTint {
-  const colors = getUcColors(index);
-  return { bg: colors.soft, text: colors.ink };
-}
-
 export function getTrackColorVar(index: number): string {
   return getUcColors(index).color;
 }

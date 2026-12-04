@@ -1,5 +1,6 @@
 import type { PreviewWeek, WeekLoadLevel } from "$lib/auth/constants";
 import { SEMESTER_START_UTC } from "$lib/dashboard/timeline";
+import { MONTHS_SHORT_PT } from "$lib/utils/months";
 
 export type AssessmentStatus = "confirmed" | "official" | "pending" | "contested";
 
@@ -43,21 +44,6 @@ export interface DashboardAssessment {
   statusLabel: string;
 }
 
-const MONTHS_PT = [
-  "JAN",
-  "FEV",
-  "MAR",
-  "ABR",
-  "MAI",
-  "JUN",
-  "JUL",
-  "AGO",
-  "SET",
-  "OUT",
-  "NOV",
-  "DEZ",
-];
-
 const WEEKDAYS_PT = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
 export function getLoadLevel(count: number): WeekLoadLevel {
@@ -90,7 +76,7 @@ export function formatAssessmentDateParts(dateIso: string): {
   const dateObj = new Date(Date.UTC(year, (month || 1) - 1, day || 1));
   return {
     day: String(day || 1).padStart(2, "0"),
-    month: MONTHS_PT[dateObj.getUTCMonth()] ?? "SET",
+    month: MONTHS_SHORT_PT[dateObj.getUTCMonth()]?.toUpperCase() ?? "SET",
     weekday: WEEKDAYS_PT[dateObj.getUTCDay()] ?? "Segunda",
   };
 }

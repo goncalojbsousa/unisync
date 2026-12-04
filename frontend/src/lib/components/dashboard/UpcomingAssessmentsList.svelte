@@ -9,6 +9,7 @@
     getWeekdayShort,
   } from "$lib/dashboard/data";
   import type { UcColors } from "$lib/dashboard/timeline";
+  import { MONTHS_SHORT_PT } from "$lib/utils/months";
 
   interface Props {
     assessments: DashboardAssessment[];
@@ -21,20 +22,6 @@
 
   let { assessments, currentWeek, colorsFor, highlightId = null, onSelect }: Props = $props();
 
-  const SHORT_MONTHS = [
-    "jan",
-    "fev",
-    "mar",
-    "abr",
-    "mai",
-    "jun",
-    "jul",
-    "ago",
-    "set",
-    "out",
-    "nov",
-    "dez",
-  ];
   const COLLAPSED_WEEKS = 3;
 
   let showAll = $state(false);
@@ -61,8 +48,8 @@
     const last = days[days.length - 1];
     if (!first || !last) return "";
     if (first.month === last.month)
-      return `${first.day} a ${last.day} ${SHORT_MONTHS[last.month - 1]}`;
-    return `${first.day} ${SHORT_MONTHS[first.month - 1]} a ${last.day} ${SHORT_MONTHS[last.month - 1]}`;
+      return `${first.day} a ${last.day} ${MONTHS_SHORT_PT[last.month - 1]}`;
+    return `${first.day} ${MONTHS_SHORT_PT[first.month - 1]} a ${last.day} ${MONTHS_SHORT_PT[last.month - 1]}`;
   }
 
   function loadTone(count: number): "calm" | "mid" | "heavy" {

@@ -1,6 +1,7 @@
 import type { WeekLoadLevel } from "$lib/auth/constants";
 import type { AssessmentType, DashboardAssessment } from "$lib/dashboard/data";
 import { getSemesterWeekStartDate } from "$lib/dashboard/timeline";
+import { MONTHS_LONG_PT, MONTHS_SHORT_PT } from "$lib/utils/months";
 
 /** Primeira e última hora visíveis na grelha semanal. */
 export const DAY_START_HOUR = 8;
@@ -18,35 +19,6 @@ export const WEEKDAY_LABELS = [
   "Domingo",
 ] as const;
 export const WEEKDAY_SHORT = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"] as const;
-
-const MONTHS_LONG = [
-  "janeiro",
-  "fevereiro",
-  "março",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro",
-];
-const MONTHS_SHORT = [
-  "jan",
-  "fev",
-  "mar",
-  "abr",
-  "mai",
-  "jun",
-  "jul",
-  "ago",
-  "set",
-  "out",
-  "nov",
-  "dez",
-];
 
 /** Duração estimada (minutos) de cada tipo de avaliação com hora marcada. */
 const TYPE_DURATION: Record<AssessmentType, number> = {
@@ -95,14 +67,14 @@ export function formatWeekRange(days: WeekDay[]): string {
   const last = days[days.length - 1];
   if (!first || !last) return "";
   if (first.month === last.month) {
-    return `${first.day} a ${last.day} de ${MONTHS_LONG[last.month - 1]}`;
+    return `${first.day} a ${last.day} de ${MONTHS_LONG_PT[last.month - 1]}`;
   }
-  return `${first.day} de ${MONTHS_LONG[first.month - 1]} a ${last.day} de ${MONTHS_LONG[last.month - 1]}`;
+  return `${first.day} de ${MONTHS_LONG_PT[first.month - 1]} a ${last.day} de ${MONTHS_LONG_PT[last.month - 1]}`;
 }
 
 /** "Segunda, 10 nov" */
 export function formatDayLabel(day: WeekDay): string {
-  return `${day.label}, ${day.day} ${MONTHS_SHORT[day.month - 1]}`;
+  return `${day.label}, ${day.day} ${MONTHS_SHORT_PT[day.month - 1]}`;
 }
 
 export function getDayIndex(dateIso: string, days: WeekDay[]): number {
@@ -160,5 +132,5 @@ const WEEKDAY_TITLE = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 export function formatWeekdayDate(dateIso: string): string {
   const [y, m, d] = dateIso.split("-").map(Number);
   const weekday = WEEKDAY_TITLE[new Date(Date.UTC(y, (m || 1) - 1, d || 1)).getUTCDay()];
-  return `${weekday}, ${d || 1} ${MONTHS_SHORT[(m || 1) - 1]}`;
+  return `${weekday}, ${d || 1} ${MONTHS_SHORT_PT[(m || 1) - 1]}`;
 }

@@ -1,5 +1,5 @@
-import { getSemesterWeekFromDate } from "$lib/dashboard/data";
 import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
+import { MONTHS_LONG_PT } from "$lib/utils/months";
 
 export interface CalendarMonth {
   year: number;
@@ -14,62 +14,18 @@ interface CalendarDayCell {
 
 export const CALENDAR_WEEKDAYS = ["S", "T", "Q", "Q", "S", "S", "D"] as const;
 
-const MONTHS_TITLE_PT = [
-  "Janeiro",
-  "Fevereiro",
-  "Março",
-  "Abril",
-  "Maio",
-  "Junho",
-  "Julho",
-  "Agosto",
-  "Setembro",
-  "Outubro",
-  "Novembro",
-  "Dezembro",
-];
-
-const MONTHS_SHORT_PT = [
-  "jan.",
-  "fev.",
-  "mar.",
-  "abr.",
-  "mai.",
-  "jun.",
-  "jul.",
-  "ago.",
-  "set.",
-  "out.",
-  "nov.",
-  "dez.",
-];
-
-const MONTHS_LONG_PT = [
-  "janeiro",
-  "fevereiro",
-  "março",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro",
-];
-
-const MIN_CALENDAR_MONTH: CalendarMonth = { year: 2025, month: 9 };
-const MAX_CALENDAR_MONTH: CalendarMonth = { year: 2025, month: 12 };
-
 export function parseDateMonth(dateIso: string): CalendarMonth {
   const [year, month] = dateIso.split("-").map(Number);
   if (!year || !month) return { year: 2025, month: 11 };
   return { year, month };
 }
 
+const MIN_CALENDAR_MONTH = parseDateMonth(SEMESTER_MIN_DATE);
+const MAX_CALENDAR_MONTH = parseDateMonth(SEMESTER_MAX_DATE);
+
 export function formatMonthTitle(target: CalendarMonth): string {
-  const label = MONTHS_TITLE_PT[target.month - 1] ?? "Novembro";
+  const month = MONTHS_LONG_PT[target.month - 1] ?? "novembro";
+  const label = month.charAt(0).toUpperCase() + month.slice(1);
   return `${label} ${target.year}`;
 }
 
@@ -110,26 +66,6 @@ export function buildMonthGrid(target: CalendarMonth): Array<CalendarDayCell | n
   }
 
   return cells;
-}
-
-export function getDayNumber(dateIso: string): number {
-  const day = Number(dateIso.split("-")[2]);
-  return Number.isNaN(day) ? 1 : day;
-}
-
-export function formatSelectedDateDisplay(dateIso: string): string {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const d = String(day || 1).padStart(2, "0");
-  const m = String(month || 1).padStart(2, "0");
-  const y = year || 2025;
-  const week = getSemesterWeekFromDate(dateIso);
-  return `${d} / ${m} / ${y} · Semana ${week}`;
-}
-
-export function formatShortDayMonth(dateIso: string): string {
-  const [, month, day] = dateIso.split("-").map(Number);
-  const monthLabel = MONTHS_SHORT_PT[(month || 1) - 1] ?? "nov.";
-  return `${day || 1} ${monthLabel}`;
 }
 
 export function formatLongDayMonth(dateIso: string): string {
