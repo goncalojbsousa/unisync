@@ -22,6 +22,7 @@ export interface EnrollmentDto extends EnrollmentInput {
 // lista as ucs e turmas do utilizador no semestre ativo
 export async function listMyEnrollments(userId: string): Promise<EnrollmentDto[]> {
   const enrollments = await getUserEnrollments(userId);
+  if (enrollments.length === 0) return [];
   const unitMap = await getCourseUnitMap(enrollments.map((item) => item.courseUnitId));
   // carrega os cursos para saber a sigla do curso de cada uc
   const courseIds = [...unitMap.values()].map((unit) => unit.courseId);

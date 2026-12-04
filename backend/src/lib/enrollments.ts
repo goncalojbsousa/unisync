@@ -19,7 +19,7 @@ export async function getUserEnrollments(userId: string): Promise<EnrollmentDoc[
 
 // cria o filtro do mongo para avaliacoes ou propostas das ucs e turmas do aluno
 // para cada inscricao aceita a turma do aluno ou all (que vale para todas as turmas)
-// sem inscricoes devolve null, porque nao ha nada para mostrar
+// Sem inscrições devolve null (não há nada para mostrar)
 export function enrolledScopeFilter(enrollments: EnrollmentDoc[]) {
   if (enrollments.length === 0) return null;
   return {
@@ -28,6 +28,17 @@ export function enrolledScopeFilter(enrollments: EnrollmentDoc[]) {
       classScope: { $in: ["all", item.className] },
     })),
   };
+}
+
+// Devolve o filtro de âmbito para o ator atual:
+// - {} para docentes e admin (veem tudo)
+// - filtro $or para alunos inscritos
+// - null para alunos sem inscrições (caller devolve [])
+export async function getActorScopeFilter(
+  actor: RequestActor
+): Promise<Record<string, unknown> | null> {
+  if (seesAllUnits(actor)) return {};
+  return enrolledScopeFilter(await getUserEnrollments(actor.id));
 }
 
 // filtro das inscricoes de uma uc no semestre ativo

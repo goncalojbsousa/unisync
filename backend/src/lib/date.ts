@@ -1,10 +1,12 @@
-// todas as datas sao tratadas em utc para nao haver desvios de fuso horario
+import { badRequest } from "./errors";
 
-// inicio e fim do semestre, usados para calcular a semana de cada data
+// Todas as datas são tratadas em UTC para evitar desvios de fuso horário
+
+// Início e fim do semestre, usados para calcular a semana de cada data
 export const SEMESTER_START_UTC = Date.UTC(2025, 8, 15);
 export const SEMESTER_END_UTC = Date.UTC(2025, 11, 28, 23, 59, 59);
 
-// nomes curtos dos meses e nomes dos dias para mostrar no frontend
+// Nomes curtos dos meses e nomes dos dias para mostrar no frontend
 export const MONTHS_PT = [
   "JAN",
   "FEV",
@@ -30,7 +32,7 @@ export const WEEKDAYS_PT = [
   "Sábado",
 ] as const;
 
-// converte uma data para o formato yyyy-mm-dd
+// Converte uma data para o formato YYYY-MM-DD
 export function toDateIso(date: Date): string {
   const y = date.getUTCFullYear();
   const m = String(date.getUTCMonth() + 1).padStart(2, "0");
@@ -38,44 +40,72 @@ export function toDateIso(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-// converte uma data para a hora no formato hh:mm
+// Converte uma data para a hora no formato HH:MM
 export function toTimeString(date: Date): string {
   const hh = String(date.getUTCHours()).padStart(2, "0");
   const mm = String(date.getUTCMinutes()).padStart(2, "0");
   return `${hh}:${mm}`;
 }
 
-// formatos aceites nos pedidos: data yyyy-mm-dd e hora hh:mm (a hora pode vir vazia)
-// as rotas validam o formato, por isso as funcoes abaixo nao precisam de valores por defeito
+// Formatos aceites nos pedidos: data YYYY-MM-DD e hora HH:MM (a hora pode vir vazia)
 export const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 export const TIME_PATTERN = "^\\d{2}:\\d{2}$";
 export const OPTIONAL_TIME_PATTERN = "^(\\d{2}:\\d{2})?$";
 
-// junta uma data yyyy-mm-dd e uma hora hh:mm numa data utc
+function isValidDateIso(dateIso: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+function isValidTimeString(time: string): boolean {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return false;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
+}
+
+// Junta uma data YYYY-MM-DD e uma hora HH:MM numa data UTC válida
 export function parseUtcDateTime(dateIso: string, time: string): Date {
+  if (!isValidDateIso(dateIso)) {
+    throw badRequest("INVALID_DATE", `Data inválida: "${dateIso}".`);
+  }
+  if (!isValidTimeString(time)) {
+    throw badRequest("INVALID_TIME", `Hora inválida: "${time}".`);
+  }
   return new Date(`${dateIso}T${time}:00.000Z`);
 }
 
-// igual ao anterior mas a hora e opcional
-// sem hora guarda o meio dia e marca hasTime como false
+// Igual ao anterior mas a hora é opcional (sem hora guarda 12:00 e marca hasTime como false)
 export function parseDateAndOptionalTime(
   dateIso: string,
   time?: string
 ): { date: Date; hasTime: boolean } {
-  if (time) return { date: parseUtcDateTime(dateIso, time), hasTime: true };
+  const trimmedTime = time?.trim();
+  if (trimmedTime) return { date: parseUtcDateTime(dateIso, trimmedTime), hasTime: true };
   return { date: parseUtcDateTime(dateIso, "12:00"), hasTime: false };
 }
 
-// calcula a semana do semestre (1 a 15) a partir de uma data yyyy-mm-dd
-// datas fora do semestre ficam presas na semana 1 ou 15
+// Calcula a semana do semestre (1 a 15) a partir de uma data YYYY-MM-DD
 export function getSemesterWeekFromDateIso(dateIso: string): number {
+  if (!isValidDateIso(dateIso)) {
+    throw badRequest("INVALID_DATE", `Data inválida: "${dateIso}".`);
+  }
   const targetUtc = Date.parse(`${dateIso}T00:00:00.000Z`);
   const diffDays = Math.floor((targetUtc - SEMESTER_START_UTC) / 86_400_000);
   const week = Math.floor(diffDays / 7) + 1;
   return Math.min(15, Math.max(1, week));
 }
 
-// texto da ultima atualizacao: hoje, 14:30 ou 12 out, 14:30
+// Texto da última atualização: "hoje, 14:30" ou "12 out, 14:30"
 export function formatUpdatedLabel(date: Date): string {
   const now = new Date();
   const isSameUtcDay =

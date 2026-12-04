@@ -93,7 +93,7 @@ function buildNextStepText(doc: ProposalDoc, unitAcronym: string): string {
   if (doc.status === "expired") {
     return "A votação terminou sem atingir o quórum. A data mantém-se.";
   }
-  return `A delegada reúne o resultado e leva a proposta ao docente de ${unitAcronym}.`;
+  return `A delegação da turma reúne o resultado e leva a proposta ao docente de ${unitAcronym}.`;
 }
 
 // converte a proposta da base de dados no formato do frontend

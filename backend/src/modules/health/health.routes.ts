@@ -4,7 +4,7 @@ import type { ApiResponse, HealthStatus } from "../../types/api";
 
 // health check: diz se a api esta a correr e se o mongo responde
 // e publica, nao precisa de sessao
-export const healthRoutes = new Elysia({ prefix: "/health", tags: ["System"] }).get(
+export const healthRoutes = new Elysia({ prefix: "/health", tags: ["Sistema"] }).get(
   "/",
   async (): Promise<ApiResponse<HealthStatus>> => {
     const dbConnected = await pingMongo();
