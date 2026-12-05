@@ -9,6 +9,7 @@ import type {
   DelegateElectionVoteDoc,
   EnrollmentDoc,
   NotificationDoc,
+  NotificationPrefsDoc,
   ProposalDoc,
   ProposalVoteDoc,
 } from "./models";
@@ -28,6 +29,7 @@ export const COLLECTIONS = {
   delegateElections: "delegate_elections",
   delegateElectionVotes: "delegate_election_votes",
   notifications: "notifications",
+  notificationPreferences: "notification_preferences",
 } as const;
 
 // colecoes ja tipadas com o modelo de cada documento
@@ -43,6 +45,7 @@ export interface UniSyncCollections {
   delegateElections: Collection<DelegateElectionDoc>;
   delegateElectionVotes: Collection<DelegateElectionVoteDoc>;
   notifications: Collection<NotificationDoc>;
+  notificationPreferences: Collection<NotificationPrefsDoc>;
 }
 
 // atalho para aceder a todas as colecoes com tipos
@@ -62,5 +65,8 @@ export function getCollections(db: Db = getDb()): UniSyncCollections {
       COLLECTIONS.delegateElectionVotes
     ),
     notifications: db.collection<NotificationDoc>(COLLECTIONS.notifications),
+    notificationPreferences: db.collection<NotificationPrefsDoc>(
+      COLLECTIONS.notificationPreferences
+    ),
   };
 }

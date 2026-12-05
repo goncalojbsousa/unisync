@@ -1,3 +1,4 @@
+import { notificationsStore } from "$lib/notifications/store.svelte";
 import { authClient } from "./client";
 
 export interface LoginPayload {
@@ -141,6 +142,7 @@ export async function registerWithEmail(payload: RegisterPayload): Promise<AuthA
 }
 
 export async function logoutSession(): Promise<void> {
+  notificationsStore.reset();
   try {
     await authClient.signOut();
   } catch {

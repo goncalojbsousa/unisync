@@ -101,5 +101,9 @@ export async function ensureIndexes(db: Db = getDb()): Promise<void> {
       { userId: 1, createdAt: -1 },
       { name: "notifications_user_created_idx" }
     ),
+    c.notificationPreferences.createIndex(
+      { userId: 1 },
+      { unique: true, name: "notification_preferences_user_uidx" }
+    ),
   ]);
 }

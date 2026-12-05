@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import ProfileSection from "$lib/components/profile/ProfileSection.svelte";
   import Switch from "$lib/components/ui/Switch.svelte";
+  import { fetchNotificationPrefsApi, saveNotificationPrefsApi } from "$lib/notifications/service";
   import {
     loadNotificationPrefs,
     NOTIFICATION_PREFS,
@@ -12,13 +13,24 @@
 
   let prefs = $state<NotificationPrefsState>(loadNotificationPrefs());
 
-  onMount(() => {
+  onMount(async () => {
     prefs = loadNotificationPrefs();
+    try {
+      const serverPrefs = await fetchNotificationPrefsApi();
+      prefs = serverPrefs;
+      saveNotificationPrefs(serverPrefs);
+    } catch (err) {
+      console.error("[perfil] Erro ao carregar preferências de avisos:", err);
+    }
   });
 
   function toggle(id: NotificationPrefId, checked: boolean) {
-    prefs = { ...prefs, [id]: checked };
-    saveNotificationPrefs(prefs);
+    const next = { ...prefs, [id]: checked };
+    prefs = next;
+    saveNotificationPrefs(next);
+    void saveNotificationPrefsApi(next).catch((err) => {
+      console.error("[perfil] Erro ao guardar preferências de avisos:", err);
+    });
   }
 </script>
 

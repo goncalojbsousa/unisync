@@ -1,25 +1,25 @@
 import { Elysia, t } from "elysia";
 import { apiError } from "../../lib/http";
 import { authPlugin } from "../../plugins/auth.plugin";
+import {
+  getUserNotificationPrefs,
+  updateUserNotificationPrefs,
+} from "../notifications/notifications.prefs";
 import { listMyEnrollments, replaceMyEnrollments } from "./profile.service";
 
 // rotas do perfil do utilizador autenticado
 // os dados pessoais (nome, numero de aluno, curso, ano) mudam-se com o updateUser do better auth
 // aqui ficam so as inscricoes nas ucs
-export const profileRoutes = new Elysia({ prefix: "/me" })
+export const profileRoutes = new Elysia({ prefix: "/me", tags: ["Perfil"] })
   .use(authPlugin)
-  // dados do utilizador com sessao iniciada
   .get("/", ({ user }) => ({ data: user }), {
     requireAuth: true,
-    detail: { tags: ["Perfil"], summary: "Utilizador autenticado atual" },
+    detail: { summary: "Utilizador autenticado atual" },
   })
-  // ucs e turmas do utilizador
   .get("/enrollments", async ({ actor }) => ({ data: await listMyEnrollments(actor.id) }), {
     requireAuth: true,
-    detail: { tags: ["Perfil"], summary: "UCs e turmas do utilizador no semestre ativo" },
+    detail: { summary: "UCs e turmas do utilizador no semestre ativo" },
   })
-  // guarda a lista completa de ucs (substitui a anterior)
-  // responde 400 se alguma uc ou turma nao existir
   .put(
     "/enrollments",
     async ({ actor, body, status }) => {
@@ -41,6 +41,29 @@ export const profileRoutes = new Elysia({ prefix: "/me" })
           })
         ),
       }),
-      detail: { tags: ["Perfil"], summary: "Substituir as UCs e turmas do utilizador" },
+      detail: { summary: "Substituir as UCs e turmas do utilizador" },
+    }
+  )
+  .get(
+    "/notification-preferences",
+    async ({ actor }) => ({ data: await getUserNotificationPrefs(actor.id) }),
+    {
+      requireAuth: true,
+      detail: { summary: "Preferências de notificações do utilizador" },
+    }
+  )
+  .put(
+    "/notification-preferences",
+    async ({ actor, body }) => ({
+      data: await updateUserNotificationPrefs(actor.id, body),
+    }),
+    {
+      requireAuth: true,
+      body: t.Object({
+        newAssessments: t.Optional(t.Boolean()),
+        classVotes: t.Optional(t.Boolean()),
+        heavyWeeks: t.Optional(t.Boolean()),
+      }),
+      detail: { summary: "Atualizar preferências de notificações do utilizador" },
     }
   );

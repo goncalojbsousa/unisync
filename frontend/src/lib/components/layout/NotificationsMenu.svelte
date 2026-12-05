@@ -1,26 +1,19 @@
 <script lang="ts">
-  export interface NotificationItem {
-    id: string;
-    title: string;
-    description?: string;
-    time?: string;
-    unread?: boolean;
-  }
+  import { goto } from "$app/navigation";
+  import { type AppNotification, formatNotificationTime } from "$lib/notifications/service";
+  import { notificationsStore } from "$lib/notifications/store.svelte";
 
   interface Props {
-    count?: number;
-    items?: NotificationItem[];
     theme?: "light" | "dark";
   }
 
-  let { count = 0, items = [], theme = "light" }: Props = $props();
+  let { theme = "light" }: Props = $props();
 
   let isOpen = $state(false);
   let menuEl = $state<HTMLDivElement | null>(null);
 
-  const unreadCount = $derived(
-    items.length > 0 ? items.filter((item) => item.unread).length : count
-  );
+  const items = $derived(notificationsStore.items);
+  const unreadCount = $derived(notificationsStore.unreadCount);
 
   const ariaLabel = $derived(
     unreadCount > 0
@@ -40,6 +33,16 @@
       isOpen = false;
     }
   }
+
+  async function handleSelect(item: AppNotification) {
+    if (!item.isRead) {
+      void notificationsStore.markRead(item.id);
+    }
+    if (item.actionUrl) {
+      isOpen = false;
+      await goto(item.actionUrl);
+    }
+  }
 </script>
 
 <svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />
@@ -54,6 +57,7 @@
     aria-expanded={isOpen}
     onclick={() => {
       isOpen = !isOpen;
+      if (isOpen) void notificationsStore.load(true);
     }}
   >
     <svg class="bell-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -79,9 +83,20 @@
   {#if isOpen}
     <div class="notifications-popover" role="dialog" aria-label="Notificações">
       <div class="popover-header">
-        <strong class="popover-title">Notificações</strong>
+        <div class="popover-heading">
+          <strong class="popover-title">Notificações</strong>
+          {#if unreadCount > 0}
+            <span class="popover-count">{unreadCount} por ler</span>
+          {/if}
+        </div>
         {#if unreadCount > 0}
-          <span class="popover-count">{unreadCount} por ler</span>
+          <button
+            type="button"
+            class="mark-all-btn"
+            onclick={() => void notificationsStore.markAllRead()}
+          >
+            Marcar todas
+          </button>
         {/if}
       </div>
 
@@ -95,16 +110,27 @@
       {:else}
         <ul class="notifications-list">
           {#each items as item (item.id)}
-            <li class="notification-item" class:unread={item.unread}>
-              <div class="item-head">
-                <strong class="item-title">{item.title}</strong>
-                {#if item.time}
-                  <span class="item-time">{item.time}</span>
+            <li class="notification-row">
+              <button
+                type="button"
+                class="notification-item"
+                class:unread={!item.isRead}
+                onclick={() => void handleSelect(item)}
+              >
+                <div class="item-head">
+                  <strong class="item-title">
+                    {#if !item.isRead}
+                      <span class="unread-dot" aria-hidden="true"></span>
+                    {/if}
+                    <span>{item.title}</span>
+                  </strong>
+                  <span class="item-time">{formatNotificationTime(item.createdAt)}</span>
+                </div>
+                <p class="item-desc">{item.body}</p>
+                {#if item.actionLabel}
+                  <span class="item-action">{item.actionLabel} →</span>
                 {/if}
-              </div>
-              {#if item.description}
-                <p class="item-desc">{item.description}</p>
-              {/if}
+              </button>
             </li>
           {/each}
         </ul>
@@ -158,6 +184,14 @@
       border-color: var(--color-primary);
       color: var(--color-primary);
     }
+
+    .mark-all-btn:hover {
+      color: var(--color-text);
+    }
+
+    .notification-item:hover {
+      background-color: var(--color-bg-subtle);
+    }
   }
 
   .dark .notifications-trigger:focus-visible {
@@ -210,8 +244,8 @@
     position: absolute;
     top: calc(100% + 0.5rem);
     right: 0;
-    z-index: 40;
-    width: min(20rem, calc(100vw - 2rem));
+    z-index: var(--z-popover);
+    width: min(22rem, calc(100vw - 2rem));
     border-radius: var(--radius-lg);
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -229,6 +263,12 @@
     border-bottom: 1px solid var(--color-border);
   }
 
+  .popover-heading {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
   .popover-title {
     font-size: var(--text-sm);
     font-weight: 700;
@@ -236,9 +276,20 @@
   }
 
   .popover-count {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+
+  .mark-all-btn {
+    padding: 0;
+    border: 0;
+    background: none;
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-text-muted);
+    transition: color var(--transition-fast);
   }
 
   .popover-empty {
@@ -267,24 +318,32 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    max-height: 20rem;
+    max-height: 22rem;
     overflow-y: auto;
   }
 
-  .notification-item {
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--color-border);
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
+  .notification-row {
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
-  .notification-item:last-child {
+  .notification-row:last-child {
     border-bottom: none;
   }
 
+  .notification-item {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    padding: var(--space-3) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transition: background-color var(--transition-fast);
+  }
+
   .notification-item.unread {
-    background-color: var(--color-bg-subtle);
+    background-color: var(--color-primary-wash);
   }
 
   .item-head {
@@ -295,12 +354,24 @@
   }
 
   .item-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
     font-size: var(--text-xs);
     font-weight: 700;
     color: var(--color-text);
   }
 
+  .unread-dot {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-primary);
+    flex-shrink: 0;
+  }
+
   .item-time {
+    font-family: var(--font-mono);
     font-size: var(--text-2xs);
     color: var(--color-text-muted);
     flex-shrink: 0;
@@ -311,5 +382,12 @@
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
     line-height: 1.4;
+  }
+
+  .item-action {
+    margin-top: 0.15rem;
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    color: var(--color-primary-ink);
   }
 </style>
