@@ -26,6 +26,19 @@
       stroke-linecap="round"
       stroke-linejoin="round"
     />
+  {:else if id === "turma"}
+    <path
+      d="M3.5 5.2C3.5 4.54 4.04 4 4.7 4H7.5C8.88 4 10 5.12 10 6.5V16C10 15.17 9.33 14.5 8.5 14.5H4.7C4.04 14.5 3.5 13.96 3.5 13.3V5.2Z"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M16.5 5.2C16.5 4.54 15.96 4 15.3 4H12.5C11.12 4 10 5.12 10 6.5V16C10 15.17 10.67 14.5 11.5 14.5H15.3C15.96 14.5 16.5 13.96 16.5 13.3V5.2Z"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linejoin="round"
+    />
   {:else if id === "docente"}
     <path
       d="M10 4L17 7.5L10 11L3 7.5L10 4Z"

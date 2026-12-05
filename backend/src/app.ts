@@ -3,9 +3,13 @@ import { openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
 import { env } from "./config/env";
 import { auth } from "./lib/auth";
+import { AppError } from "./lib/errors";
 import { apiError } from "./lib/http";
 import { assessmentsRoutes } from "./modules/assessments/assessments.routes";
+import { classRoutes } from "./modules/class/class.routes";
+import { electionsRoutes } from "./modules/elections/elections.routes";
 import { healthRoutes } from "./modules/health/health.routes";
+import { notificationsRoutes } from "./modules/notifications/notifications.routes";
 import { profileRoutes } from "./modules/profile/profile.routes";
 import { proposalsRoutes } from "./modules/proposals/proposals.routes";
 import type { ApiErrorResponse } from "./types/api";
@@ -22,6 +26,11 @@ import { socketEngine } from "./ws/socket";
 export function createApp() {
   return new Elysia({ name: "unisync-api" })
     .onError(({ code, error, set }): ApiErrorResponse => {
+      if (error instanceof AppError) {
+        set.status = error.status;
+        return apiError(error.code, error.message, error.details);
+      }
+
       if (code === "NOT_FOUND") {
         set.status = 404;
         return apiError("NOT_FOUND", "Recurso não encontrado.");
@@ -64,6 +73,13 @@ export function createApp() {
       return socketEngine.handleRequest(request, server);
     })
     .group("/api/v1", (api) =>
-      api.use(healthRoutes).use(assessmentsRoutes).use(proposalsRoutes).use(profileRoutes)
+      api
+        .use(healthRoutes)
+        .use(assessmentsRoutes)
+        .use(proposalsRoutes)
+        .use(profileRoutes)
+        .use(notificationsRoutes)
+        .use(electionsRoutes)
+        .use(classRoutes)
     );
 }

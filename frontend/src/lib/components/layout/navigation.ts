@@ -1,5 +1,11 @@
 export type NavItemId =
-  "calendario" | "avaliacoes" | "docente" | "admin-utilizadores" | "admin-avaliacoes" | "perfil";
+  | "calendario"
+  | "avaliacoes"
+  | "turma"
+  | "docente"
+  | "admin-utilizadores"
+  | "admin-avaliacoes"
+  | "perfil";
 
 export interface NavItem {
   id: NavItemId;
@@ -18,6 +24,7 @@ export interface NavSection {
 const ALL_NAV_ITEMS: readonly NavItem[] = [
   { id: "calendario", label: "Calendário", href: "/", section: "geral" },
   { id: "avaliacoes", label: "Avaliações", href: "/avaliacoes", section: "geral" },
+  { id: "turma", label: "Turma", href: "/turma", section: "geral" },
   {
     id: "docente",
     label: "Vista docente",
@@ -74,6 +81,8 @@ export function getSidebarSections(visibleItems: NavItem[]): NavSection[] {
 export function isNavItemActive(itemId: NavItemId, activePath: string): boolean {
   if (itemId === "calendario") return activePath === "/";
   if (itemId === "avaliacoes") return activePath.startsWith("/avaliacoes");
+  if (itemId === "turma")
+    return activePath.startsWith("/turma") || activePath.startsWith("/eleicao");
   if (itemId === "docente") return activePath.startsWith("/docente");
   if (itemId === "admin-utilizadores") return activePath.startsWith("/admin/utilizadores");
   if (itemId === "admin-avaliacoes") return activePath.startsWith("/admin/avaliacoes");
