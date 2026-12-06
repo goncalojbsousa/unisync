@@ -15,7 +15,6 @@
   import UsersTableCard from "$lib/components/admin/UsersTableCard.svelte";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
-  import Button from "$lib/components/ui/Button.svelte";
   import { buildSemesterWeeks, type DashboardAssessment } from "$lib/dashboard/data";
   import { createAssessmentApi, fetchAssessments } from "$lib/dashboard/service";
   import { buildTimelineTracks } from "$lib/dashboard/timeline";
@@ -190,31 +189,25 @@
   userName={adminName}
   userRoleLabel="Admin · UNIPVC"
   {unitsCount}
-  notificationsCount={0}
+  secondaryAction={{
+    label: "Novo utilizador",
+    icon: "user-plus",
+    onclick: () => {
+      createError = null;
+      isCreateOpen = true;
+    },
+  }}
   onAddAssessment={() => {
     isAddAssessmentOpen = true;
   }}
 >
   <div class="admin-page">
-    <header class="hero-row">
-      <div class="hero">
-        <p class="eyebrow">ADMINISTRAÇÃO · CONTAS INSTITUCIONAIS</p>
-        <h1 class="heading">Gestão de utilizadores</h1>
-        <p class="subtitle">
-          Gere contas @ipvc.pt, atribui papéis e controla o estado de acesso à plataforma.
-        </p>
-      </div>
-
-      <Button
-        size="sm"
-        onclick={() => {
-          createError = null;
-          isCreateOpen = true;
-        }}
-      >
-        <span aria-hidden="true">+</span>
-        <span>Novo utilizador</span>
-      </Button>
+    <header class="hero">
+      <p class="eyebrow">ADMINISTRAÇÃO · CONTAS INSTITUCIONAIS</p>
+      <h1 class="heading">Gestão de utilizadores</h1>
+      <p class="subtitle">
+        Gere contas @ipvc.pt, atribui papéis e controla o estado de acesso à plataforma.
+      </p>
     </header>
 
     <AdminKpiGrid items={kpiItems} ariaLabel="Resumo de utilizadores" />
@@ -272,14 +265,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-  }
-
-  .hero-row {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
   }
 
   .hero {

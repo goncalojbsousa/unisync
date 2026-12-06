@@ -8,12 +8,11 @@
   import SemesterLoadChart from "$lib/components/dashboard/SemesterLoadChart.svelte";
   import UpcomingAssessmentsList from "$lib/components/dashboard/UpcomingAssessmentsList.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
-  import ConcludedProposalsList from "$lib/components/proposals/ConcludedProposalsList.svelte";
+  import ConcludedProposalDetail from "$lib/components/proposals/ConcludedProposalDetail.svelte";
   import OpenProposalModal from "$lib/components/proposals/OpenProposalModal.svelte";
-  import ProposalDeadlineCard from "$lib/components/proposals/ProposalDeadlineCard.svelte";
-  import ProposalDetailCard from "$lib/components/proposals/ProposalDetailCard.svelte";
   import ProposalVotePanel from "$lib/components/proposals/ProposalVotePanel.svelte";
-  import ProposalVotingCard from "$lib/components/proposals/ProposalVotingCard.svelte";
+  import FeedbackBanner from "$lib/components/ui/FeedbackBanner.svelte";
+  import PageStatusState from "$lib/components/ui/PageStatusState.svelte";
   import {
     buildSemesterWeeks,
     type DashboardAssessment,
@@ -42,6 +41,7 @@
   let assessments = $state<DashboardAssessment[]>([]);
   let proposals = $state<ProposalItem[]>([]);
   let loadState = $state<"loading" | "ready" | "error">("loading");
+  let actionError = $state<string | null>(null);
   let activeAssessmentId = $state<string | null>(null);
   let activeTab = $state<"open" | "concluded">("open");
   let selectedOpenId = $state<string | null>(null);
@@ -49,7 +49,6 @@
   let isAddAssessmentOpen = $state(false);
   let isOpenProposalOpen = $state(false);
 
-  // Votação ao vivo: atualiza as contagens quando outro utilizador vota
   onMount(() =>
     subscribeToProposalVotes((update) => {
       proposals = applyVotesUpdate(proposals, update);
@@ -77,9 +76,7 @@
     }
   }
 
-  // Só delegados (e admin) podem abrir votações
   const canOpenProposal = $derived(userHasRole(page.data.user, "delegate", "admin"));
-
   const openProposals = $derived(proposals.filter((item) => item.status === "open"));
   const concludedProposals = $derived(proposals.filter((item) => item.status !== "open"));
 
@@ -90,31 +87,18 @@
   });
   const activeOpenProposal = $derived(openProposals[activeOpenIndex] ?? null);
 
-  function handleSelectProposalIndex(index: number) {
-    const target = openProposals[index];
-    if (target) selectedOpenId = target.id;
-  }
-
-  function handlePrevProposal() {
+  function stepOpenProposal(delta: -1 | 1) {
     if (openProposals.length <= 1) return;
-    handleSelectProposalIndex((activeOpenIndex - 1 + openProposals.length) % openProposals.length);
+    const next =
+      openProposals[(activeOpenIndex + delta + openProposals.length) % openProposals.length];
+    if (next) selectedOpenId = next.id;
   }
 
-  function handleNextProposal() {
-    if (openProposals.length <= 1) return;
-    handleSelectProposalIndex((activeOpenIndex + 1) % openProposals.length);
-  }
-
-  const activeConcludedProposal = $derived(
-    concludedProposals.find((item) => item.id === selectedConcludedId) ?? null
-  );
   const activeAssessment = $derived(
     activeAssessmentId ? (assessments.find((item) => item.id === activeAssessmentId) ?? null) : null
   );
-
   const courseHeader = $derived(formatCourseHeader(profile.courseId, profile.curricularYear));
   const tracks = $derived(buildTimelineTracks(profile.units, assessments));
-  const unitsCount = $derived(tracks.length);
   const personalWeeks = $derived(buildSemesterWeeks(assessments));
   const currentWeek = $derived(getReferenceWeek(personalWeeks));
 
@@ -152,15 +136,18 @@
 
   async function handleVote(choice: ProposalVoteChoice) {
     if (!activeOpenProposal) return;
+    actionError = null;
     try {
       const updated = await voteProposalApi(activeOpenProposal.id, choice);
       proposals = proposals.map((item) => (item.id === updated.id ? updated : item));
     } catch (err) {
       console.error("[avaliacoes] Erro ao votar na proposta:", err);
+      actionError = "Não foi possível registar o teu voto. Tenta novamente.";
     }
   }
 
   async function handleCreateProposal(proposal: ProposalItem) {
+    actionError = null;
     try {
       const created = await createProposalApi(proposal);
       proposals = [created, ...proposals];
@@ -168,33 +155,40 @@
       selectedOpenId = created.id;
     } catch (err) {
       console.error("[avaliacoes] Erro ao criar proposta:", err);
+      actionError = "Não foi possível abrir a votação. Verifica os dados e tenta novamente.";
     }
   }
 
   async function handleAddAssessment(assessment: DashboardAssessment) {
+    actionError = null;
     try {
       const created = await createAssessmentApi(assessment);
       assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
     } catch (err) {
       console.error("[avaliacoes] Erro ao criar avaliação:", err);
+      actionError = "Não foi possível adicionar a avaliação. Tenta novamente.";
     }
   }
 
   async function handleConfirmAssessment(id: string) {
+    actionError = null;
     try {
       const updated = await confirmAssessmentApi(id);
       assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
     } catch (err) {
       console.error("[avaliacoes] Erro ao confirmar avaliação:", err);
+      actionError = "Não foi possível confirmar a data desta avaliação.";
     }
   }
 
   async function handleContestAssessment(id: string) {
+    actionError = null;
     try {
       const updated = await contestAssessmentApi(id);
       assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
     } catch (err) {
       console.error("[avaliacoes] Erro ao contestar avaliação:", err);
+      actionError = "Não foi possível contestar a data desta avaliação.";
     }
   }
 </script>
@@ -206,13 +200,16 @@
 <AppShell
   courseLabel={courseHeader}
   userName={profile.userName}
-  {unitsCount}
+  unitsCount={tracks.length}
   assessmentsCount={upcoming.length}
-  notificationsCount={0}
   bleed
-  onOpenProposal={canOpenProposal
-    ? () => {
-        isOpenProposalOpen = true;
+  secondaryAction={canOpenProposal
+    ? {
+        label: "Abrir votação",
+        icon: "vote",
+        onclick: () => {
+          isOpenProposalOpen = true;
+        },
       }
     : undefined}
   onAddAssessment={() => {
@@ -235,44 +232,35 @@
         </div>
       </div>
 
-      {#if loadState === "loading"}
-        <div class="state" role="status">
-          <span class="spinner" aria-hidden="true"></span>
-          A carregar as avaliações…
-        </div>
-      {:else if loadState === "error"}
-        <div class="state error" role="alert">
-          <strong>Não foi possível carregar as avaliações.</strong>
-          <span>Verifica a ligação e tenta outra vez.</span>
-          <button type="button" class="retry" onclick={loadData}>Tentar outra vez</button>
-        </div>
-      {:else if activeTab === "concluded"}
-        <div class="concluded">
-          <button
-            type="button"
-            class="back"
-            onclick={() => {
-              activeTab = "open";
-            }}
-          >
-            ← Voltar às avaliações
-          </button>
-          <ConcludedProposalsList
-            proposals={concludedProposals}
-            selectedId={activeConcludedProposal?.id ?? null}
-            onSelect={(id) => {
-              selectedConcludedId = selectedConcludedId === id ? null : id;
-            }}
+      {#if actionError}
+        <div class="banner-slot">
+          <FeedbackBanner
+            tone="error"
+            message={actionError}
+            onDismiss={() => (actionError = null)}
           />
-
-          {#if activeConcludedProposal}
-            <ProposalDetailCard proposal={activeConcludedProposal} />
-            <div class="bottom-grid">
-              <ProposalVotingCard proposal={activeConcludedProposal} onVote={handleVote} />
-              <ProposalDeadlineCard proposal={activeConcludedProposal} />
-            </div>
-          {/if}
         </div>
+      {/if}
+
+      {#if loadState !== "ready"}
+        <PageStatusState
+          loading={loadState === "loading"}
+          error={loadState === "error" ? "Não foi possível carregar as avaliações." : null}
+          loadingLabel="A carregar as avaliações…"
+          onRetry={loadData}
+        />
+      {:else if activeTab === "concluded"}
+        <ConcludedProposalDetail
+          proposals={concludedProposals}
+          selectedId={selectedConcludedId}
+          onSelect={(id) => {
+            selectedConcludedId = selectedConcludedId === id ? null : id;
+          }}
+          onBack={() => {
+            activeTab = "open";
+          }}
+          onVote={handleVote}
+        />
       {:else}
         <SemesterKpiStrip
           {nextAssessment}
@@ -303,8 +291,8 @@
       totalCount={openProposals.length}
       {pendingAssessments}
       concludedCount={concludedProposals.length}
-      onPrev={handlePrevProposal}
-      onNext={handleNextProposal}
+      onPrev={() => stepOpenProposal(-1)}
+      onNext={() => stepOpenProposal(1)}
       onVote={handleVote}
       onOpenProposal={canOpenProposal
         ? () => {
@@ -371,15 +359,15 @@
 
   h1 {
     margin: 0;
-    font-size: 1.875rem;
+    font-size: var(--text-page-title);
     line-height: 1.1;
-    letter-spacing: -0.035em;
+    letter-spacing: var(--tracking-title);
     font-weight: 800;
   }
 
   .head p {
     margin: var(--space-2) 0 0;
-    font-size: 0.96875rem;
+    font-size: var(--text-page-subtitle);
     color: var(--color-text-muted);
   }
 
@@ -403,84 +391,16 @@
     color: var(--color-text-muted);
   }
 
+  .banner-slot {
+    margin-top: var(--space-4);
+  }
+
   .ava-main > :global(.facts) {
     margin-top: 1.625rem;
   }
 
   .chart {
     margin: 2.125rem 0 2.5rem;
-  }
-
-  .concluded {
-    margin-top: var(--space-6);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
-
-  .back,
-  .retry {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text);
-    text-decoration: underline;
-    text-decoration-color: var(--color-primary);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
-  }
-
-  .bottom-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-6);
-  }
-
-  .state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: 1.625rem;
-    padding: var(--space-12) var(--space-4);
-    border-top: 1px solid var(--color-border);
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-    text-align: center;
-  }
-
-  .state.error strong {
-    color: var(--color-danger);
-  }
-
-  .retry {
-    align-self: center;
-    margin-top: var(--space-2);
-  }
-
-  .spinner {
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 2px solid var(--color-border);
-    border-top-color: var(--color-primary);
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .back:hover,
-    .retry:hover {
-      text-decoration-color: var(--color-text);
-    }
   }
 
   @media (min-width: 960px) {
@@ -500,16 +420,8 @@
       gap: var(--space-6);
     }
 
-    h1 {
-      font-size: 2.375rem;
-    }
-
     .wkno {
       text-align: right;
-    }
-
-    .bottom-grid {
-      grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
     }
   }
 </style>

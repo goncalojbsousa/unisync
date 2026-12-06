@@ -6,7 +6,6 @@
   import EditAssessmentModal from "$lib/components/admin/EditAssessmentModal.svelte";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
-  import Button from "$lib/components/ui/Button.svelte";
   import type { SelectOption } from "$lib/components/ui/SelectInput.svelte";
   import {
     type AssessmentStatus,
@@ -198,30 +197,24 @@
   userName={adminName}
   userRoleLabel="Admin · UNIPVC"
   {unitsCount}
-  notificationsCount={0}
+  secondaryAction={{
+    label: "Nova avaliação",
+    icon: "plus",
+    onclick: () => {
+      isAddAssessmentOpen = true;
+    },
+  }}
   onAddAssessment={() => {
     isAddAssessmentOpen = true;
   }}
 >
   <div class="admin-page">
-    <header class="hero-row">
-      <div class="hero">
-        <p class="eyebrow">ADMINISTRAÇÃO · CALENDÁRIO DO SEMESTRE</p>
-        <h1 class="heading">Gestão de avaliações</h1>
-        <p class="subtitle">
-          Consulta, valida, edita ou remove avaliações registadas em todas as unidades curriculares.
-        </p>
-      </div>
-
-      <Button
-        size="sm"
-        onclick={() => {
-          isAddAssessmentOpen = true;
-        }}
-      >
-        <span aria-hidden="true">+</span>
-        <span>Nova avaliação</span>
-      </Button>
+    <header class="hero">
+      <p class="eyebrow">ADMINISTRAÇÃO · CALENDÁRIO DO SEMESTRE</p>
+      <h1 class="heading">Gestão de avaliações</h1>
+      <p class="subtitle">
+        Consulta, valida, edita ou remove avaliações registadas em todas as unidades curriculares.
+      </p>
     </header>
 
     <AdminKpiGrid items={kpiItems} ariaLabel="Resumo de avaliações" />
@@ -282,14 +275,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-  }
-
-  .hero-row {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
   }
 
   .hero {

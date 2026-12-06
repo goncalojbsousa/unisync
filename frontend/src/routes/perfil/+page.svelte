@@ -118,7 +118,6 @@
   userName={profile.userName}
   {unitsCount}
   assessmentsCount={assessments.length}
-  notificationsCount={0}
   bleed
   onAddAssessment={() => {
     isAddAssessmentOpen = true;

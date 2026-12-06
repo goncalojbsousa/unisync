@@ -1,6 +1,7 @@
 <script lang="ts">
   import ProfileSection from "$lib/components/profile/ProfileSection.svelte";
   import Button from "$lib/components/ui/Button.svelte";
+  import ListSlider from "$lib/components/ui/ListSlider.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
   import { getUcColors } from "$lib/dashboard/timeline";
@@ -21,8 +22,11 @@
 
   let { units, assessmentsCount, onChangeClass, onRemoveUnit, onOpenAddUnit }: Props = $props();
 
+  const PAGE_SIZE = 4;
+
   let searchQuery = $state("");
   let selectedYear = $state("all");
+  let currentPage = $state(1);
 
   const availableYears = $derived(
     Array.from(new Set(units.map((unit) => unit.curricularYear))).sort((a, b) => a - b)
@@ -47,9 +51,27 @@
     });
   });
 
+  const totalPages = $derived(Math.max(1, Math.ceil(filteredUnits.length / PAGE_SIZE)));
+  const safePage = $derived(Math.min(currentPage, totalPages));
+  const pagedUnits = $derived(
+    filteredUnits.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  );
+
   $effect(() => {
     if (selectedYear !== "all" && !availableYears.includes(Number(selectedYear))) {
       selectedYear = "all";
+    }
+  });
+
+  $effect(() => {
+    searchQuery;
+    selectedYear;
+    currentPage = 1;
+  });
+
+  $effect(() => {
+    if (currentPage > totalPages) {
+      currentPage = totalPages;
     }
   });
 
@@ -140,7 +162,7 @@
       <p class="no-match">Nenhuma UC encontrada para "{searchQuery.trim()}".</p>
     {:else}
       <ul class="ucs">
-        {#each filteredUnits as unit (unit.unitId)}
+        {#each pagedUnits as unit (unit.unitId)}
           {@const classOptions = getClassesForUnit(unit)}
           <li class="uc-c">
             <div class="uc-top">
@@ -186,6 +208,17 @@
           </li>
         {/each}
       </ul>
+
+      {#if totalPages > 1}
+        <div class="slider-wrap">
+          <ListSlider
+            totalItems={filteredUnits.length}
+            pageSize={PAGE_SIZE}
+            bind:currentPage
+            label="Navegação das unidades curriculares"
+          />
+        </div>
+      {/if}
     {/if}
   {/if}
 </ProfileSection>
@@ -348,6 +381,10 @@
     font-size: 0.90625rem;
     font-weight: 600;
     color: var(--color-danger);
+  }
+
+  .slider-wrap {
+    border-top: 1px solid var(--color-border);
   }
 
   .empty,
