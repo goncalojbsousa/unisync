@@ -152,7 +152,7 @@
 
   .pop {
     position: absolute;
-    z-index: 5;
+    z-index: var(--z-base);
     width: 21.25rem;
     padding: var(--space-5);
     border-radius: var(--radius-lg);
@@ -171,7 +171,7 @@
     left: var(--space-3);
     right: var(--space-3);
     bottom: calc(4.5rem + env(safe-area-inset-bottom));
-    z-index: 40;
+    z-index: var(--z-popover);
     width: auto;
     animation: sheet-in 220ms var(--ease-out);
   }

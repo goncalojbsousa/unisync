@@ -11,9 +11,11 @@
     colorsFor: (assessment: DashboardAssessment) => UcColors;
     voteNoteFor: (assessment: DashboardAssessment) => string | null;
     onselect: (assessment: DashboardAssessment) => void;
+    onQuickAdd?: (dateIso: string) => void;
   }
 
-  let { days, assessments, selectedId, colorsFor, voteNoteFor, onselect }: Props = $props();
+  let { days, assessments, selectedId, colorsFor, voteNoteFor, onselect, onQuickAdd }: Props =
+    $props();
 
   // Fins de semana só aparecem se tiverem avaliações
   const visibleDays = $derived(
@@ -54,6 +56,16 @@
         {:else}
           <p>Sem avaliações</p>
         {/each}
+        {#if onQuickAdd}
+          <button
+            type="button"
+            class="ag-add"
+            aria-label={`Adicionar avaliação em ${day.label}, dia ${day.day}`}
+            onclick={() => onQuickAdd(day.iso)}
+          >
+            + Adicionar neste dia
+          </button>
+        {/if}
       </div>
     </div>
   {/each}
@@ -98,5 +110,16 @@
     margin: 4px 0 0;
     font-size: 0.84375rem;
     color: var(--color-text-muted);
+  }
+
+  .ag-add {
+    align-self: flex-start;
+    margin-top: var(--space-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-primary-ink);
   }
 </style>

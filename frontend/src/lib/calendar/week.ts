@@ -1,24 +1,24 @@
-import type { WeekLoadLevel } from "$lib/auth/constants";
 import type { AssessmentType, DashboardAssessment } from "$lib/dashboard/data";
 import { getSemesterWeekStartDate } from "$lib/dashboard/timeline";
-import { MONTHS_LONG_PT, MONTHS_SHORT_PT } from "$lib/utils/months";
+import type { WeekLoadLevel } from "$lib/dashboard/types";
+import {
+  addDaysIso,
+  MONTHS_LONG_PT,
+  MONTHS_SHORT_PT,
+  parseDateIsoUtc,
+  WEEKDAYS_MON_PT,
+  WEEKDAYS_MON_SHORT_PT,
+  WEEKDAYS_SUN_TITLE_PT,
+} from "$lib/utils/dates";
 
 /** Primeira e última hora visíveis na grelha semanal. */
 export const DAY_START_HOUR = 8;
 export const DAY_END_HOUR = 19;
 /** Altura (px) de uma hora na grelha. */
-export const HOUR_HEIGHT = 60;
+export const HOUR_HEIGHT = 48;
 
-export const WEEKDAY_LABELS = [
-  "Segunda",
-  "Terça",
-  "Quarta",
-  "Quinta",
-  "Sexta",
-  "Sábado",
-  "Domingo",
-] as const;
-export const WEEKDAY_SHORT = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"] as const;
+export const WEEKDAY_LABELS = WEEKDAYS_MON_PT;
+export const WEEKDAY_SHORT = WEEKDAYS_MON_SHORT_PT;
 
 /** Duração estimada (minutos) de cada tipo de avaliação com hora marcada. */
 const TYPE_DURATION: Record<AssessmentType, number> = {
@@ -46,16 +46,10 @@ export interface TimedPlacement {
   endLabel: string;
 }
 
-function addDays(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d + days));
-  return date.toISOString().slice(0, 10);
-}
-
 export function buildWeekDays(week: number): WeekDay[] {
   const monday = getSemesterWeekStartDate(week);
   return WEEKDAY_LABELS.map((label, index) => {
-    const iso = addDays(monday, index);
+    const iso = addDaysIso(monday, index);
     const [, month, day] = iso.split("-").map(Number);
     return { index, iso, day, month, label, short: WEEKDAY_SHORT[index], isWeekend: index >= 5 };
   });
@@ -126,11 +120,9 @@ export function getLoadPillTone(level: WeekLoadLevel): "calm" | "mid" | "heavy" 
   return "calm";
 }
 
-const WEEKDAY_TITLE = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-
 /** "Seg, 10 nov" */
 export function formatWeekdayDate(dateIso: string): string {
-  const [y, m, d] = dateIso.split("-").map(Number);
-  const weekday = WEEKDAY_TITLE[new Date(Date.UTC(y, (m || 1) - 1, d || 1)).getUTCDay()];
-  return `${weekday}, ${d || 1} ${MONTHS_SHORT_PT[(m || 1) - 1]}`;
+  const dateObj = parseDateIsoUtc(dateIso);
+  const weekday = WEEKDAYS_SUN_TITLE_PT[dateObj.getUTCDay()];
+  return `${weekday}, ${dateObj.getUTCDate()} ${MONTHS_SHORT_PT[dateObj.getUTCMonth()]}`;
 }

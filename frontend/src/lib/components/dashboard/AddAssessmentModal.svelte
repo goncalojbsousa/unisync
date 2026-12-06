@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { PreviewWeek } from "$lib/auth/constants";
+  import AssessmentPreviewCard from "$lib/components/dashboard/AssessmentPreviewCard.svelte";
+  import AssessmentSourceField from "$lib/components/dashboard/AssessmentSourceField.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import SelectInput from "$lib/components/ui/SelectInput.svelte";
   import SplitModal from "$lib/components/ui/SplitModal.svelte";
@@ -14,7 +15,12 @@
     getLoadLevelLabel,
     getSemesterWeekFromDate,
   } from "$lib/dashboard/data";
-  import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
+  import {
+    DEFAULT_ASSESSMENT_DATE,
+    SEMESTER_MAX_DATE,
+    SEMESTER_MIN_DATE,
+  } from "$lib/dashboard/timeline";
+  import type { PreviewWeek } from "$lib/dashboard/types";
   import { getUnitsByCourse, type SelectedUnit, toSelectedUnit } from "$lib/onboarding/catalog";
 
   interface Props {
@@ -24,6 +30,8 @@
     personalWeeks: PreviewWeek[];
     initialUnitId?: string | null;
     initialDate?: string | null;
+    initialTime?: string | null;
+    initialType?: AssessmentType | null;
     onClose: () => void;
     onAdd: (assessment: DashboardAssessment) => void;
   }
@@ -35,6 +43,8 @@
     personalWeeks,
     initialUnitId = null,
     initialDate = null,
+    initialTime = null,
+    initialType = null,
     onClose,
     onAdd,
   }: Props = $props();
@@ -42,11 +52,9 @@
   const availableUnits = $derived(
     units.length > 0 ? units : getUnitsByCourse(courseId).map((u) => toSelectedUnit(u, 1))
   );
-
   const hasMultipleYears = $derived(
     new Set(availableUnits.map((unit) => unit.curricularYear)).size > 1
   );
-
   const unitOptions = $derived(
     availableUnits.map((unit) => ({
       value: unit.unitId,
@@ -67,7 +75,7 @@
   let unitId = $state("");
   let classScope = $state("Todas as turmas");
   let type = $state<AssessmentType>("Entrega de projeto");
-  let date = $state("2025-11-28");
+  let date = $state(DEFAULT_ASSESSMENT_DATE);
   let time = $state("23:59");
   let weight = $state("30");
   let sourceKind = $state<AssessmentSourceKind>("moodle");
@@ -87,12 +95,20 @@
     if (initialDate) {
       date = initialDate;
     }
+
+    if (initialTime !== null) {
+      time = initialTime;
+    }
+
+    if (initialType) {
+      type = initialType;
+    }
   });
 
   const selectedUnit = $derived(
     availableUnits.find((item) => item.unitId === unitId) ?? availableUnits[0] ?? null
   );
-  const datePreview = $derived(formatAssessmentDateParts(date || "2025-11-28"));
+  const datePreview = $derived(formatAssessmentDateParts(date || DEFAULT_ASSESSMENT_DATE));
   const selectedWeek = $derived(getSemesterWeekFromDate(date));
   const currentWeekCount = $derived(
     personalWeeks.find((item) => item.week === selectedWeek)?.count ?? 0
@@ -101,6 +117,7 @@
   const nextWeekLevel = $derived(getLoadLevel(nextWeekCount));
   const nextWeekLabel = $derived(getLoadLevelLabel(nextWeekLevel));
 
+  const previewTitle = $derived(selectedUnit ? `${selectedUnit.acronym} · ${type}` : type);
   const previewMeta = $derived(
     [
       datePreview.weekday,
@@ -116,7 +133,7 @@
   function resetForm() {
     classScope = "Todas as turmas";
     type = "Entrega de projeto";
-    date = "2025-11-28";
+    date = DEFAULT_ASSESSMENT_DATE;
     time = "23:59";
     weight = "30";
     sourceKind = "moodle";
@@ -184,7 +201,7 @@
   onSubmit={handleSubmit}
 >
   {#snippet icon()}
-    <svg viewBox="0 0 20 20" fill="none">
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <rect
         x="3"
         y="4.5"
@@ -232,9 +249,9 @@
         bind:value={type}
       />
 
-      <div class="native-field">
-        <span class="field-label"> Turma <span aria-hidden="true">*</span> </span>
-        <div class="class-segmented" role="group" aria-label="Turma abrangida">
+      <fieldset class="native-field fieldset-reset">
+        <legend class="field-label">Turma <span aria-hidden="true">*</span></legend>
+        <div class="class-segmented">
           {#each classScopeChoices as option (option.value)}
             <button
               type="button"
@@ -248,7 +265,7 @@
             </button>
           {/each}
         </div>
-      </div>
+      </fieldset>
     </div>
 
     <div class="three-cols">
@@ -291,120 +308,32 @@
       </div>
     </div>
 
-    <div class="field-group">
-      <span class="field-label"> Fonte da informação <span aria-hidden="true">*</span> </span>
-
-      <div class="source-row">
-        <div class="source-segmented" role="tablist" aria-label="Fonte da informação">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sourceKind === "moodle"}
-            class="source-tab"
-            class:active={sourceKind === "moodle"}
-            onclick={() => {
-              sourceKind = "moodle";
-              errorMessage = null;
-            }}
-          >
-            Link Moodle
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sourceKind === "photo"}
-            class="source-tab"
-            class:active={sourceKind === "photo"}
-            onclick={() => {
-              sourceKind = "photo";
-              errorMessage = null;
-            }}
-          >
-            Foto do slide
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sourceKind === "class"}
-            class="source-tab"
-            class:active={sourceKind === "class"}
-            onclick={() => {
-              sourceKind = "class";
-              errorMessage = null;
-            }}
-          >
-            Dito na aula
-          </button>
-        </div>
-
-        {#if sourceKind === "moodle"}
-          <input
-            id="assessment-source-moodle"
-            type="url"
-            class="native-input"
-            aria-label="Link Moodle"
-            placeholder="https://elearning.ipvc.pt/mod/assign/..."
-            bind:value={sourceValue}
-          >
-        {:else if sourceKind === "photo"}
-          <label class="file-picker" for="assessment-source-photo">
-            <input
-              id="assessment-source-photo"
-              type="file"
-              accept="image/jpeg,image/png"
-              class="file-input"
-              onchange={handlePhotoChange}
-            >
-            <span>{photoFileName || "Escolher imagem JPG ou PNG (até 10 MB)"}</span>
-          </label>
-        {:else}
-          <input
-            id="assessment-source-class"
-            type="text"
-            class="native-input"
-            aria-label="Aula onde foi anunciada"
-            placeholder="Ex.: Aula teórica de terça-feira"
-            bind:value={sourceValue}
-          >
-        {/if}
-      </div>
-    </div>
+    <AssessmentSourceField
+      {sourceKind}
+      bind:sourceValue
+      {photoFileName}
+      onSelectKind={(kind) => {
+        sourceKind = kind;
+        errorMessage = null;
+      }}
+      onPhotoChange={handlePhotoChange}
+    />
   {/snippet}
 
   {#snippet preview()}
     <span class="pane-kicker">PRÉ-VISUALIZAÇÃO NO CALENDÁRIO</span>
 
-    <div class="live-card">
-      <div class="live-card-top">
-        <div class="live-date-box">
-          <span class="live-day">{datePreview.day}</span>
-          <span class="live-month">{datePreview.month}</span>
-        </div>
-
-        <div class="live-info">
-          <strong class="live-title">
-            {selectedUnit ? `${selectedUnit.acronym} · ${type}` : type}
-          </strong>
-          <span class="live-meta">{previewMeta}</span>
-        </div>
-      </div>
-
-      <div class="live-card-status">
-        <span class="pending-pill">Por confirmar</span>
-        <span class="status-text">Os colegas poderão confirmar a data.</span>
-      </div>
-    </div>
-
-    <div class="impact-card load-{nextWeekLevel}">
-      <div class="impact-head">
-        <strong>Semana {selectedWeek} · {nextWeekLabel}</strong>
-        <span class="impact-delta">{currentWeekCount} → {nextWeekCount}</span>
-      </div>
-      <p class="impact-desc">
-        A tua carga pessoal passa para {nextWeekCount}
-        {nextWeekCount === 1 ? "avaliação" : "avaliações"} nesta semana.
-      </p>
-    </div>
+    <AssessmentPreviewCard
+      day={datePreview.day}
+      month={datePreview.month}
+      title={previewTitle}
+      meta={previewMeta}
+      {selectedWeek}
+      {currentWeekCount}
+      {nextWeekCount}
+      {nextWeekLevel}
+      {nextWeekLabel}
+    />
 
     {#if errorMessage}
       <p class="form-error" role="alert">{errorMessage}</p>
@@ -429,18 +358,6 @@
     color: var(--color-text-muted);
   }
 
-  .field-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .source-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
   .two-cols,
   .three-cols {
     display: grid;
@@ -453,6 +370,17 @@
     flex-direction: column;
     gap: var(--space-2);
     min-width: 0;
+  }
+
+  .fieldset-reset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .fieldset-reset legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
   }
 
   .field-label {
@@ -471,10 +399,6 @@
     color: var(--color-text);
     font-size: 0.8125rem;
     transition: border-color var(--transition-fast);
-  }
-
-  .native-input::placeholder {
-    color: var(--color-text-muted);
   }
 
   .native-input:focus {
@@ -538,191 +462,6 @@
   .class-seg-btn.active {
     background-color: var(--color-hero-bg);
     color: var(--color-hero-text);
-  }
-
-  .source-segmented {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 0.2rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface-muted);
-    gap: 0.2rem;
-  }
-
-  .source-tab {
-    border: none;
-    background: transparent;
-    padding: 0.35rem 0.35rem;
-    border-radius: var(--radius-sm);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--color-text-secondary);
-    white-space: nowrap;
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  .source-tab.active {
-    background-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
-    font-weight: 700;
-  }
-
-  .file-picker {
-    min-height: var(--control-height);
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-md);
-    border: 1px dashed var(--color-border-strong);
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-  }
-
-  .file-picker:hover {
-    border-color: var(--color-border-focus);
-    color: var(--color-text);
-  }
-
-  .file-input {
-    display: none;
-  }
-
-  /* Pré-visualização ao vivo (coluna direita) */
-  .live-card {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .live-card-top {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .live-date-box {
-    width: 3.1rem;
-    padding: 0.45rem 0.35rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    line-height: 1.1;
-    flex-shrink: 0;
-  }
-
-  .live-day {
-    font-size: var(--text-base);
-    font-weight: 800;
-  }
-
-  .live-month {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    color: var(--color-primary);
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-  }
-
-  .live-info {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-
-  .live-title {
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text);
-    line-height: 1.3;
-  }
-
-  .live-meta {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    line-height: 1.35;
-  }
-
-  .live-card-status {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-border);
-    flex-wrap: wrap;
-  }
-
-  .pending-pill {
-    padding: 0.2rem 0.55rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-load-medium-bg);
-    color: var(--color-load-medium-text);
-    font-size: var(--text-2xs);
-    font-weight: 700;
-  }
-
-  .status-text {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-  }
-
-  .impact-card {
-    padding: var(--space-4);
-    border-radius: var(--radius-md);
-    border: 1px solid transparent;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .impact-card.load-low {
-    background-color: var(--color-load-low-bg);
-    color: var(--color-load-low-text);
-  }
-
-  .impact-card.load-medium {
-    background-color: var(--color-load-medium-bg);
-    color: var(--color-load-medium-text);
-  }
-
-  .impact-card.load-high {
-    background-color: var(--color-load-high-bg);
-    color: var(--color-load-high-text);
-    border-color: var(--color-load-high-border);
-  }
-
-  .impact-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
-  }
-
-  .impact-delta {
-    padding: 0.15rem 0.5rem;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-surface-glass);
-    font-size: var(--text-xs);
-    font-weight: 800;
-  }
-
-  .impact-desc {
-    margin: 0;
-    font-size: var(--text-xs);
-    line-height: 1.4;
   }
 
   .form-error {

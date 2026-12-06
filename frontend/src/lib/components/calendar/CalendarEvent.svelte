@@ -73,6 +73,7 @@
     left: 6px;
     right: 6px;
     width: auto;
+    padding: 0.375rem 0.5625rem;
   }
 
   strong {

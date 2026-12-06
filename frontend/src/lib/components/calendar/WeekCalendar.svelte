@@ -17,6 +17,12 @@
     left: number;
   }
 
+  export interface CalendarQuickAddSlot {
+    date: string;
+    time: string;
+    allDay: boolean;
+  }
+
   interface Props {
     days: WeekDay[];
     assessments: DashboardAssessment[];
@@ -24,11 +30,20 @@
     colorsFor: (assessment: DashboardAssessment) => UcColors;
     voteNoteFor: (assessment: DashboardAssessment) => string | null;
     onselect: (assessment: DashboardAssessment, anchor: PopoverAnchor) => void;
+    onQuickAdd?: (slot: CalendarQuickAddSlot) => void;
     popover?: Snippet;
   }
 
-  let { days, assessments, selectedId, colorsFor, voteNoteFor, onselect, popover }: Props =
-    $props();
+  let {
+    days,
+    assessments,
+    selectedId,
+    colorsFor,
+    voteNoteFor,
+    onselect,
+    onQuickAdd,
+    popover,
+  }: Props = $props();
 
   const POPOVER_WIDTH = 340;
   const POPOVER_HEIGHT = 380;
@@ -81,6 +96,7 @@
   <div class="cal-all" class:empty={!hasAllDay}>
     <div class="cal-all-label">Entregas</div>
     {#each allDayByDay as list, index (days[index]?.iso ?? index)}
+      {@const day = days[index]}
       <div class="cal-all-cell">
         {#each list as item (item.id)}
           <CalendarEvent
@@ -93,6 +109,16 @@
             onselect={handleSelect}
           />
         {/each}
+        {#if onQuickAdd && day}
+          <button
+            type="button"
+            class="allday-add"
+            aria-label={`Adicionar entrega em ${day.label}, dia ${day.day}`}
+            onclick={() => onQuickAdd({ date: day.iso, time: "23:59", allDay: true })}
+          >
+            + Entrega
+          </button>
+        {/if}
       </div>
     {/each}
   </div>
@@ -108,7 +134,20 @@
       {/each}
     </div>
     {#each timedByDay as list, index (days[index]?.iso ?? index)}
-      <div class="col" class:we={days[index]?.isWeekend}>
+      {@const day = days[index]}
+      <div class="col" class:we={day?.isWeekend}>
+        {#if onQuickAdd && day}
+          {#each hourLabels as label (label)}
+            <button
+              type="button"
+              class="hour-slot"
+              aria-label={`Adicionar avaliação em ${day.label}, dia ${day.day}, às ${label}`}
+              onclick={() => onQuickAdd({ date: day.iso, time: label, allDay: false })}
+            >
+              <span class="slot-hint">+ {label}</span>
+            </button>
+          {/each}
+        {/if}
         {#each list as item (item.id)}
           {@const placement = getTimedPlacement(item)}
           {#if placement && getDayIndex(item.date, days) === index}
@@ -147,7 +186,7 @@
   }
 
   .cal-head > div {
-    padding: var(--space-3) var(--space-3) 0.625rem;
+    padding: 0.625rem var(--space-3) var(--space-2);
     border-left: 1px solid var(--color-border);
   }
 
@@ -183,8 +222,8 @@
   }
 
   .cal-all > div {
-    min-height: 2.75rem;
-    padding: 6px;
+    min-height: 2.25rem;
+    padding: var(--space-1) 0.375rem;
     border-left: 1px solid var(--color-border);
   }
 
@@ -233,6 +272,72 @@
   }
 
   .col.we {
-    background-color: var(--tint-weekend);
+    background-color: var(--color-tint-weekend);
+  }
+
+  .col :global(.ev-timed) {
+    z-index: 2;
+  }
+
+  .allday-add {
+    width: 100%;
+    min-height: 1.5rem;
+    padding: 0.15rem var(--space-2);
+    border: 1px dashed transparent;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    text-align: left;
+    opacity: 0;
+    transition:
+      opacity var(--transition-fast),
+      background-color var(--transition-fast),
+      border-color var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  .cal-all-cell:hover .allday-add,
+  .allday-add:focus-visible {
+    opacity: 1;
+  }
+
+  .allday-add:hover {
+    background-color: var(--color-primary-wash);
+    border-color: var(--color-primary-border);
+    color: var(--color-primary-ink);
+  }
+
+  .hour-slot {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    width: 100%;
+    height: var(--hour);
+    padding: 0.25rem 0.375rem;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    transition: background-color var(--transition-fast);
+  }
+
+  .slot-hint {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    color: var(--color-primary-ink);
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+
+  .hour-slot:hover,
+  .hour-slot:focus-visible {
+    background-color: var(--color-primary-wash);
+  }
+
+  .hour-slot:hover .slot-hint,
+  .hour-slot:focus-visible .slot-hint {
+    opacity: 1;
   }
 </style>
