@@ -1,8 +1,7 @@
 import type { AssessmentDoc } from "../models";
 
-// dados de exemplo para o seed: avaliacoes e contas de teste
+// Dados de exemplo para o seed: avaliações, contas de teste e candidaturas
 
-// uma avaliacao de exemplo, ligada a uc pela sigla
 export interface SeedAssessmentFixture {
   acronym: string;
   type: AssessmentDoc["type"];
@@ -13,13 +12,26 @@ export interface SeedAssessmentFixture {
   weight: number;
   classScope: string;
   status: AssessmentDoc["status"];
-  /** quantos colegas falsos confirmaram a data */
   confirmationsCount: number;
+  reportReason?: string;
   source: AssessmentDoc["source"];
 }
 
-// avaliacoes de exemplo de engenharia informatica, 1 ano
+// Avaliações de exemplo de Engenharia Informática (1.º semestre 2025/26)
 export const SAMPLE_ASSESSMENTS: readonly SeedAssessmentFixture[] = [
+  {
+    acronym: "PI",
+    type: "mini_teste",
+    title: "PI · Mini-teste 1",
+    date: "2025-10-02T11:00:00.000Z",
+    hasTime: true,
+    weekNumber: 3,
+    weight: 15,
+    classScope: "all",
+    status: "official",
+    confirmationsCount: 0,
+    source: { type: "official_teacher", label: "Plano da UC no Moodle" },
+  },
   {
     acronym: "ALGA",
     type: "mini_teste",
@@ -49,6 +61,19 @@ export const SAMPLE_ASSESSMENTS: readonly SeedAssessmentFixture[] = [
       url: "https://elearning.ipvc.pt/mod/assign/view.php?id=1042",
       label: "https://elearning.ipvc.pt/mod/assign/view.php?id=1042",
     },
+  },
+  {
+    acronym: "IT",
+    type: "apresentacao",
+    title: "IT · Apresentação oral",
+    date: "2025-10-29T15:00:00.000Z",
+    hasTime: true,
+    weekNumber: 7,
+    weight: 20,
+    classScope: "Turma A",
+    status: "official",
+    confirmationsCount: 0,
+    source: { type: "official_teacher", label: "Calendário de apresentações" },
   },
   {
     acronym: "AM",
@@ -103,6 +128,20 @@ export const SAMPLE_ASSESSMENTS: readonly SeedAssessmentFixture[] = [
     source: { type: "said_in_class", note: "Confirmado pela docente no final da aula" },
   },
   {
+    acronym: "PI",
+    type: "teste_pratico",
+    title: "PI · Teste prático",
+    date: "2025-11-19T14:30:00.000Z",
+    hasTime: true,
+    weekNumber: 10,
+    weight: 30,
+    classScope: "Turma A",
+    status: "contested",
+    confirmationsCount: 1,
+    reportReason: "O docente mencionou que a hora pode passar para as 16:00 no laboratório L2.",
+    source: { type: "said_in_class", note: "Anotado no final da aula prática" },
+  },
+  {
     acronym: "ALGA",
     type: "teste_escrito",
     title: "ALGA · Teste escrito",
@@ -133,6 +172,19 @@ export const SAMPLE_ASSESSMENTS: readonly SeedAssessmentFixture[] = [
     },
   },
   {
+    acronym: "RC",
+    type: "teste_pratico",
+    title: "RC · Teste prático de redes",
+    date: "2025-12-10T15:00:00.000Z",
+    hasTime: true,
+    weekNumber: 13,
+    weight: 25,
+    classScope: "Turma A",
+    status: "pending",
+    confirmationsCount: 0,
+    source: { type: "said_in_class", note: "Referido no guião da ficha prática 6" },
+  },
+  {
     acronym: "ASC",
     type: "teste_escrito",
     title: "ASC · Teste escrito",
@@ -145,31 +197,121 @@ export const SAMPLE_ASSESSMENTS: readonly SeedAssessmentFixture[] = [
     confirmationsCount: 0,
     source: { type: "official_teacher", label: "Mapa oficial de avaliações" },
   },
+  {
+    acronym: "AM",
+    type: "exame",
+    title: "AM · Exame de época normal",
+    date: "2025-12-22T09:30:00.000Z",
+    hasTime: true,
+    weekNumber: 15,
+    weight: 50,
+    classScope: "all",
+    status: "official",
+    confirmationsCount: 0,
+    source: { type: "official_teacher", label: "Calendário de exames ESTG" },
+  },
 ];
 
-// conta de teste com o papel que vai ter
 export interface SeedTestAccount {
   name: string;
   email: string;
   role: "student" | "delegate" | "teacher" | "admin";
   studentNumber?: string;
+  className?: string;
+  units?: readonly string[];
 }
 
-// palavra passe igual em todas as contas de teste (so para desenvolvimento)
 export const TEST_ACCOUNT_PASSWORD = "unisync123";
 
-// ucs de ei 1 ano onde os alunos de teste ficam inscritos, na turma a
-export const TEST_STUDENT_UNITS = ["ALGA", "AED", "AM", "ASC", "MD"];
+export const TEST_STUDENT_UNITS = ["ALGA", "AED", "AM", "ASC", "MD", "PI", "IT", "RC"] as const;
 
-// uma conta por papel, para testar todos os casos com login facil
-export const TEST_ACCOUNTS: SeedTestAccount[] = [
-  { name: "Aluno Teste", email: "aluno@ipvc.pt", role: "student", studentNumber: "202300001" },
+export const TEST_ACCOUNTS: readonly SeedTestAccount[] = [
+  // Contas principais de acesso rápido (documentadas no README)
+  {
+    name: "Aluno Teste",
+    email: "aluno@ipvc.pt",
+    role: "student",
+    studentNumber: "202300001",
+    className: "Turma A",
+    units: ["ALGA", "AED", "AM", "ASC", "MD", "PI"],
+  },
   {
     name: "Delegada Teste",
     email: "delegado@ipvc.pt",
     role: "delegate",
     studentNumber: "202300002",
+    className: "Turma A",
+    units: ["ALGA", "AED", "AM", "ASC", "MD", "PI", "IT"],
   },
   { name: "Docente Teste", email: "docente@ipvc.pt", role: "teacher" },
-  { name: "Admin Teste", email: "admin@ipvc.pt", role: "admin" },
+  {
+    name: "Admin Teste",
+    email: "admin@ipvc.pt",
+    role: "admin",
+    className: "Turma A",
+    units: TEST_STUDENT_UNITS,
+  },
+
+  // Colegas adicionais da turma (populam /turma, sliders e /admin/utilizadores)
+  {
+    name: "Pedro Costa",
+    email: "pedro.costa@ipvc.pt",
+    role: "student",
+    studentNumber: "20230112",
+    className: "Turma A",
+    units: ["ALGA", "AED", "AM", "ASC", "MD", "PI"],
+  },
+  {
+    name: "Joana Ribeiro",
+    email: "joana.ribeiro@ipvc.pt",
+    role: "student",
+    studentNumber: "20230206",
+    className: "Turma A",
+    units: ["ALGA", "AED", "AM", "ASC", "MD", "IT"],
+  },
+  {
+    name: "Inês Martins",
+    email: "ines.martins@ipvc.pt",
+    role: "student",
+    studentNumber: "20230245",
+    className: "Turma A",
+    units: ["ALGA", "AED", "AM", "ASC", "MD", "RC"],
+  },
+  {
+    name: "Tiago Ferreira",
+    email: "tiago.ferreira@ipvc.pt",
+    role: "student",
+    studentNumber: "20230318",
+    className: "Turma A",
+    units: ["ALGA", "AED", "AM", "ASC", "MD"],
+  },
+  {
+    name: "Diogo Almeida",
+    email: "diogo.almeida@ipvc.pt",
+    role: "student",
+    studentNumber: "20230409",
+    className: "Turma B",
+    units: ["ALGA", "AED", "AM", "ASC", "MD"],
+  },
+  {
+    name: "Sofia Mendes",
+    email: "sofia.mendes@ipvc.pt",
+    role: "student",
+    studentNumber: "20230477",
+    className: "Turma B",
+    units: ["ALGA", "AED", "AM", "PI", "IT"],
+  },
+  {
+    name: "Rui Nogueira",
+    email: "rui.nogueira@ipvc.pt",
+    role: "student",
+    studentNumber: "20230512",
+    className: "Turma A",
+    units: ["ALGA", "AED", "AM", "ASC", "MD"],
+  },
+  {
+    name: "Prof. Ana Carvalho",
+    email: "ana.carvalho@ipvc.pt",
+    role: "teacher",
+  },
 ];
