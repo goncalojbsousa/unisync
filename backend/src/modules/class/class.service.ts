@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getCollections } from "../../db/collections";
+import type { CourseDoc, CourseUnitDoc, EnrollmentDoc } from "../../db/models";
 import { getDb } from "../../db/mongo";
 import { getActiveTermId } from "../../lib/academic";
 import type { RequestActor } from "../../plugins/auth.plugin";
@@ -10,6 +11,12 @@ export interface ClassMemberDto {
   email: string;
   role: string;
   isCurrentUser: boolean;
+  studentNumber: string | null;
+  courseId: string | null;
+  curricularYear: number | null;
+  isWorkingStudent: boolean;
+  className: string | null;
+  enrolledUnits: string[];
 }
 
 export interface ClassUnitSummaryDto {
@@ -18,6 +25,13 @@ export interface ClassUnitSummaryDto {
   curricularYear: number;
   assessmentsCount: number;
   pendingCount: number;
+}
+
+export interface ClassCourseOptionDto {
+  code: string;
+  name: string;
+  years: number[];
+  classes: string[];
 }
 
 export interface ClassOverviewDto {
@@ -30,6 +44,13 @@ export interface ClassOverviewDto {
   membersCount: number;
   members: ClassMemberDto[];
   units: ClassUnitSummaryDto[];
+  availableCourses?: ClassCourseOptionDto[];
+}
+
+export interface ClassOverviewFilter {
+  courseCode?: string;
+  curricularYear?: number;
+  className?: string;
 }
 
 interface RawUserDoc {
@@ -38,8 +59,10 @@ interface RawUserDoc {
   name?: string;
   email?: string;
   role?: string;
+  studentNumber?: string;
   courseId?: string;
   curricularYear?: number;
+  isWorkingStudent?: boolean;
 }
 
 function getUserId(doc: RawUserDoc): string {
@@ -49,30 +72,196 @@ function getUserId(doc: RawUserDoc): string {
   return "";
 }
 
-export async function getClassOverview(actor: RequestActor): Promise<ClassOverviewDto> {
-  const c = getCollections();
-  const db = getDb();
-  const termId = await getActiveTermId();
-
-  const [term, myEnrollments, allCourses] = await Promise.all([
-    c.academicTerms.findOne({ _id: termId }),
-    c.enrollments.find({ userId: actor.id, academicTermId: termId }).toArray(),
-    c.courses.find({}).toArray(),
-  ]);
-
-  const baseClass = myEnrollments.find((e) => !e.isRetake)?.className ?? "Turma A";
-
-  // Descobre o curso e ano curricular a partir das inscrições do utilizador (ou fallback EI 1.º ano)
+/** Determina curso, ano curricular e turma alvo (respeitando filtros explícitos de admin). */
+async function resolveTargetClassScope(
+  allCourses: CourseDoc[],
+  myEnrollments: EnrollmentDoc[],
+  isAdmin: boolean,
+  filter?: ClassOverviewFilter
+): Promise<{
+  course: CourseDoc | undefined;
+  curricularYear: number;
+  baseClass: string;
+  hasExplicitFilter: boolean;
+}> {
+  let baseClass = myEnrollments.find((e) => !e.isRetake)?.className ?? "Turma A";
   let course = allCourses.find((item) => item.code === "EI") ?? allCourses[0];
   let curricularYear = 1;
 
   if (myEnrollments.length > 0) {
-    const firstUnit = await c.courseUnits.findOne({ _id: myEnrollments[0]?.courseUnitId });
+    const firstUnit = await getCollections().courseUnits.findOne({
+      _id: myEnrollments[0]?.courseUnitId,
+    });
     if (firstUnit) {
       course = allCourses.find((item) => item._id.equals(firstUnit.courseId)) ?? course;
       curricularYear = firstUnit.curricularYear;
     }
   }
+
+  const hasExplicitFilter =
+    isAdmin &&
+    Boolean(filter?.courseCode?.trim() || filter?.curricularYear || filter?.className?.trim());
+
+  if (isAdmin) {
+    if (filter?.courseCode?.trim()) {
+      const requestedCode = filter.courseCode.trim().toUpperCase();
+      const requested = allCourses.find((item) => item.code.toUpperCase() === requestedCode);
+      if (requested) course = requested;
+    }
+    if (filter?.curricularYear && filter.curricularYear >= 1 && filter.curricularYear <= 5) {
+      curricularYear = Math.round(filter.curricularYear);
+    }
+    if (filter?.className?.trim()) {
+      baseClass = filter.className.trim();
+    }
+  }
+
+  return { course, curricularYear, baseClass, hasExplicitFilter };
+}
+
+/** Carrega os utilizadores da turma juntamente com as respetivas inscrições no semestre ativo. */
+async function loadClassMembers(
+  memberIds: string[],
+  actorId: string,
+  termId: ObjectId
+): Promise<ClassMemberDto[]> {
+  if (memberIds.length === 0) return [];
+
+  const c = getCollections();
+  const db = getDb();
+  const objectIds = memberIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
+
+  const [rawUsers, memberEnrollments] = await Promise.all([
+    db
+      .collection("user")
+      .find(
+        {
+          $or: [
+            { id: { $in: memberIds } },
+            ...(objectIds.length > 0 ? [{ _id: { $in: objectIds } }] : []),
+          ],
+        },
+        {
+          projection: {
+            id: 1,
+            name: 1,
+            email: 1,
+            role: 1,
+            studentNumber: 1,
+            courseId: 1,
+            curricularYear: 1,
+            isWorkingStudent: 1,
+          },
+        }
+      )
+      .toArray() as Promise<RawUserDoc[]>,
+    c.enrollments.find({ userId: { $in: memberIds }, academicTermId: termId }).toArray(),
+  ]);
+
+  const enrolledUnitIds = Array.from(
+    new Set(memberEnrollments.map((item) => item.courseUnitId.toHexString()))
+  ).map((id) => new ObjectId(id));
+  const enrolledUnitDocs =
+    enrolledUnitIds.length > 0
+      ? await c.courseUnits
+          .find({ _id: { $in: enrolledUnitIds } }, { projection: { acronym: 1 } })
+          .toArray()
+      : [];
+  const unitAcronymById = new Map(
+    enrolledUnitDocs.map((unit) => [unit._id.toHexString(), unit.acronym])
+  );
+
+  const enrollmentsByUser = new Map<string, EnrollmentDoc[]>();
+  for (const enrollment of memberEnrollments) {
+    const list = enrollmentsByUser.get(enrollment.userId) ?? [];
+    list.push(enrollment);
+    enrollmentsByUser.set(enrollment.userId, list);
+  }
+
+  return rawUsers
+    .map((user) => {
+      const id = getUserId(user);
+      const userEnrollments = enrollmentsByUser.get(id) ?? [];
+      const memberClass =
+        userEnrollments.find((e) => !e.isRetake)?.className ??
+        userEnrollments[0]?.className ??
+        null;
+      const enrolledUnits = Array.from(
+        new Set(
+          userEnrollments
+            .map((e) => unitAcronymById.get(e.courseUnitId.toHexString()))
+            .filter((acronym): acronym is string => Boolean(acronym))
+        )
+      ).sort((a, b) => a.localeCompare(b, "pt"));
+
+      return {
+        id,
+        name: user.name?.trim() || "Estudante",
+        email: user.email ?? "",
+        role: user.role ?? "student",
+        isCurrentUser: id === actorId,
+        studentNumber:
+          typeof user.studentNumber === "string" && user.studentNumber.trim()
+            ? user.studentNumber.trim()
+            : null,
+        courseId:
+          typeof user.courseId === "string" && user.courseId.trim() ? user.courseId.trim() : null,
+        curricularYear: typeof user.curricularYear === "number" ? user.curricularYear : null,
+        isWorkingStudent: Boolean(user.isWorkingStudent),
+        className: memberClass,
+        enrolledUnits,
+      };
+    })
+    .filter((member) => member.id && member.role !== "teacher")
+    .sort((a, b) => {
+      if (a.role === "delegate" && b.role !== "delegate") return -1;
+      if (b.role === "delegate" && a.role !== "delegate") return 1;
+      return a.name.localeCompare(b.name, "pt");
+    });
+}
+
+/** Agrupa cursos, anos curriculares e turmas disponíveis para o seletor de administrador. */
+function buildAvailableCourseOptions(
+  allCourses: CourseDoc[],
+  allUnits: Pick<CourseUnitDoc, "courseId" | "curricularYear" | "classes">[]
+): ClassCourseOptionDto[] {
+  return allCourses.map((course) => {
+    const unitsForCourse = allUnits.filter((unit) => unit.courseId.equals(course._id));
+    const years = Array.from(new Set(unitsForCourse.map((unit) => unit.curricularYear))).sort(
+      (a, b) => a - b
+    );
+    const classes = Array.from(new Set(unitsForCourse.flatMap((unit) => unit.classes))).sort(
+      (a, b) => a.localeCompare(b, "pt")
+    );
+    return {
+      code: course.code,
+      name: course.name,
+      years: years.length > 0 ? years : [1, 2, 3],
+      classes: classes.length > 0 ? classes : ["Turma A", "Turma B", "Turma C"],
+    };
+  });
+}
+
+export async function getClassOverview(
+  actor: RequestActor,
+  filter?: ClassOverviewFilter
+): Promise<ClassOverviewDto> {
+  const c = getCollections();
+  const termId = await getActiveTermId();
+  const isAdmin = actor.role === "admin";
+
+  const [term, myEnrollments, allCourses] = await Promise.all([
+    c.academicTerms.findOne({ _id: termId }),
+    c.enrollments.find({ userId: actor.id, academicTermId: termId }).toArray(),
+    c.courses.find({}).sort({ code: 1 }).toArray(),
+  ]);
+
+  const { course, curricularYear, baseClass, hasExplicitFilter } = await resolveTargetClassScope(
+    allCourses,
+    myEnrollments,
+    isAdmin,
+    filter
+  );
 
   const courseUnits = course
     ? await c.courseUnits
@@ -80,15 +269,17 @@ export async function getClassOverview(actor: RequestActor): Promise<ClassOvervi
         .sort({ acronym: 1 })
         .toArray()
     : [];
-  const unitIds = courseUnits.map((u) => u._id);
+  const unitIds = courseUnits.map((unit) => unit._id);
 
-  // Carrega colegas inscritos nas UCs deste curso e ano no semestre ativo
-  const [enrolledUserIds, unitAssessments] = await Promise.all([
+  const enrollmentScope = {
+    academicTermId: termId,
+    courseUnitId: { $in: unitIds },
+    ...(hasExplicitFilter ? { className: baseClass } : {}),
+  };
+
+  const [enrolledUserIds, unitAssessments, allUnitsForOptions] = await Promise.all([
     unitIds.length > 0
-      ? c.enrollments.distinct("userId", {
-          academicTermId: termId,
-          courseUnitId: { $in: unitIds },
-        })
+      ? c.enrollments.distinct("userId", enrollmentScope)
       : Promise.resolve<string[]>([]),
     unitIds.length > 0
       ? c.assessments
@@ -99,58 +290,36 @@ export async function getClassOverview(actor: RequestActor): Promise<ClassOvervi
           })
           .toArray()
       : Promise.resolve([]),
+    isAdmin
+      ? c.courseUnits
+          .find({}, { projection: { courseId: 1, curricularYear: 1, classes: 1 } })
+          .toArray()
+      : Promise.resolve([]),
   ]);
 
-  const uniqueMemberIds = Array.from(new Set([...enrolledUserIds, actor.id]));
-  const objectIds = uniqueMemberIds
-    .filter((id) => ObjectId.isValid(id))
-    .map((id) => new ObjectId(id));
-
-  const rawUsers = (await db
-    .collection("user")
-    .find(
-      {
-        $or: [
-          { id: { $in: uniqueMemberIds } },
-          ...(objectIds.length > 0 ? [{ _id: { $in: objectIds } }] : []),
-        ],
-      },
-      { projection: { id: 1, name: 1, email: 1, role: 1 } }
-    )
-    .toArray()) as RawUserDoc[];
-
-  const members: ClassMemberDto[] = rawUsers
-    .map((u) => {
-      const id = getUserId(u);
-      return {
-        id,
-        name: u.name?.trim() || "Estudante",
-        email: u.email ?? "",
-        role: u.role ?? "student",
-        isCurrentUser: id === actor.id,
-      };
-    })
-    .filter((m) => m.id && m.role !== "teacher")
-    .sort((a, b) => {
-      if (a.role === "delegate" && b.role !== "delegate") return -1;
-      if (b.role === "delegate" && a.role !== "delegate") return 1;
-      return a.name.localeCompare(b.name, "pt");
-    });
-
-  const delegate = members.find((m) => m.role === "delegate") ?? null;
+  const uniqueMemberIds = Array.from(
+    new Set(hasExplicitFilter ? enrolledUserIds : [...enrolledUserIds, actor.id])
+  );
+  const members = await loadClassMembers(uniqueMemberIds, actor.id, termId);
+  const delegate = members.find((member) => member.role === "delegate") ?? null;
 
   const units: ClassUnitSummaryDto[] = courseUnits.map((unit) => {
-    const forUnit = unitAssessments.filter((a) => a.courseUnitId.equals(unit._id));
+    const forUnit = unitAssessments.filter((assessment) =>
+      assessment.courseUnitId.equals(unit._id)
+    );
     return {
       acronym: unit.acronym,
       name: unit.name,
       curricularYear: unit.curricularYear,
       assessmentsCount: forUnit.length,
-      pendingCount: forUnit.filter((a) => a.status === "pending").length,
+      pendingCount: forUnit.filter((assessment) => assessment.status === "pending").length,
     };
   });
 
   const termLabel = term ? `${term.semester}.º semestre · ${term.academicYear}` : "1.º semestre";
+  const availableCourses = isAdmin
+    ? buildAvailableCourseOptions(allCourses, allUnitsForOptions)
+    : undefined;
 
   return {
     courseCode: course?.code ?? "EI",
@@ -162,5 +331,6 @@ export async function getClassOverview(actor: RequestActor): Promise<ClassOvervi
     membersCount: members.length,
     members,
     units,
+    ...(availableCourses ? { availableCourses } : {}),
   };
 }

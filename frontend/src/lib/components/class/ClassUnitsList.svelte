@@ -5,9 +5,10 @@
 
   interface Props {
     units: ClassUnitSummary[];
+    onSelectPendingUnit?: (unitAcronym: string) => void;
   }
 
-  let { units }: Props = $props();
+  let { units, onSelectPendingUnit }: Props = $props();
 
   const PAGE_SIZE = 6;
   let currentPage = $state(1);
@@ -38,14 +39,25 @@
           </span>
           <span class="name">{unit.name}</span>
           <span class="count num">{unit.assessmentsCount} aval.</span>
-          <span class="status" class:pending={unit.pendingCount > 0}>
-            {#if unit.pendingCount > 0}
+          {#if unit.pendingCount > 0 && onSelectPendingUnit}
+            <button
+              type="button"
+              class="status pending is-action"
+              onclick={() => onSelectPendingUnit(unit.acronym)}
+            >
               <i aria-hidden="true"></i>
-              {unit.pendingCount} por confirmar
-            {:else}
-              Em dia
-            {/if}
-          </span>
+              <span>{unit.pendingCount} por confirmar</span>
+            </button>
+          {:else}
+            <span class="status" class:pending={unit.pendingCount > 0}>
+              {#if unit.pendingCount > 0}
+                <i aria-hidden="true"></i>
+                {unit.pendingCount} por confirmar
+              {:else}
+                Em dia
+              {/if}
+            </span>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -161,6 +173,27 @@
     height: 0.375rem;
     border-radius: var(--radius-pill);
     background-color: var(--color-info-dot);
+  }
+
+  .status.is-action {
+    border: 0;
+    background: transparent;
+    padding: 0.2rem 0.45rem;
+    margin-right: -0.45rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .status.is-action:hover {
+      background-color: var(--color-tint-blue-bg);
+    }
+
+    .status.is-action:hover span {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
   }
 
   @media (min-width: 720px) {

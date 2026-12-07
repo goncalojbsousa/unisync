@@ -2,163 +2,40 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { userHasRole } from "$lib/auth/roles";
-  import { type ClassOverview, fetchClassOverview } from "$lib/class/service";
+  import { createClassPageState } from "$lib/class/state.svelte";
   import ClassDelegateSection from "$lib/components/class/ClassDelegateSection.svelte";
+  import ClassMemberDrawer from "$lib/components/class/ClassMemberDrawer.svelte";
   import ClassMembersList from "$lib/components/class/ClassMembersList.svelte";
   import ClassUnitsList from "$lib/components/class/ClassUnitsList.svelte";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
+  import AssessmentDetailDrawer from "$lib/components/dashboard/AssessmentDetailDrawer.svelte";
   import CreateElectionModal from "$lib/components/elections/CreateElectionModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
+  import TeacherPicker from "$lib/components/teacher/TeacherPicker.svelte";
   import FeedbackBanner from "$lib/components/ui/FeedbackBanner.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import PageStatusState from "$lib/components/ui/PageStatusState.svelte";
-  import { buildSemesterWeeks, type DashboardAssessment } from "$lib/dashboard/data";
-  import { createAssessmentApi, fetchAssessments } from "$lib/dashboard/service";
   import { buildTimelineTracks } from "$lib/dashboard/timeline";
-  import {
-    addElectionCandidateApi,
-    type CreateElectionPayload,
-    closeElectionApi,
-    createElectionApi,
-    type ElectionItem,
-    fetchElections,
-    voteElectionApi,
-  } from "$lib/elections/service";
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
 
+  const classState = createClassPageState();
   let profile = $state(DEFAULT_ONBOARDING_STATE);
-  let overview = $state<ClassOverview | null>(null);
-  let elections = $state<ElectionItem[]>([]);
-  let assessments = $state<DashboardAssessment[]>([]);
-  let loadState = $state<"loading" | "ready" | "error">("loading");
-  let actionError = $state<string | null>(null);
-
-  let isVoting = $state(false);
-  let isNominating = $state(false);
-  let isClosing = $state(false);
-  let isCreateOpen = $state(false);
-  let isCreating = $state(false);
-  let createError = $state<string | null>(null);
   let isAddAssessmentOpen = $state(false);
+
+  onMount(() => classState.subscribeRealtime());
 
   onMount(async () => {
     profile = loadOnboardingState();
-    await loadData();
+    await classState.load();
   });
-
-  async function loadData() {
-    loadState = "loading";
-    try {
-      const [loadedOverview, loadedElections, loadedAssessments] = await Promise.all([
-        fetchClassOverview(),
-        fetchElections(),
-        fetchAssessments(),
-      ]);
-      overview = loadedOverview;
-      elections = loadedElections;
-      assessments = loadedAssessments;
-      loadState = "ready";
-    } catch (err) {
-      console.error("[turma] Erro ao carregar dados:", err);
-      loadState = "error";
-    }
-  }
 
   const currentUserId = $derived((page.data.user as { id?: string } | null)?.id ?? null);
+  const isAdmin = $derived(userHasRole(page.data.user, "admin"));
   const canManage = $derived(userHasRole(page.data.user, "admin", "teacher"));
   const courseHeader = $derived(formatCourseHeader(profile.courseId, profile.curricularYear));
-  const tracks = $derived(buildTimelineTracks(profile.units, assessments));
-  const personalWeeks = $derived(buildSemesterWeeks(assessments));
-  const totalPending = $derived(
-    overview ? overview.units.reduce((sum, u) => sum + u.pendingCount, 0) : 0
-  );
-
-  const activeElection = $derived.by(() => {
-    const matching = overview
-      ? elections.filter(
-          (item) =>
-            item.courseCode === overview?.courseCode &&
-            item.curricularYear === overview?.curricularYear
-        )
-      : elections;
-    const pool = matching.length > 0 ? matching : elections;
-    return pool.find((item) => item.status === "open") ?? pool[0] ?? null;
-  });
-
-  function replaceElection(updated: ElectionItem) {
-    elections = elections.map((item) => (item.id === updated.id ? updated : item));
-  }
-
-  async function handleVote(candidateUserId: string) {
-    if (!activeElection) return;
-    isVoting = true;
-    actionError = null;
-    try {
-      const updated = await voteElectionApi(activeElection.id, candidateUserId);
-      replaceElection(updated);
-    } catch (err) {
-      actionError = err instanceof Error ? err.message : "Não foi possível registar o voto.";
-    } finally {
-      isVoting = false;
-    }
-  }
-
-  async function handleNominate(pitch: string) {
-    if (!activeElection) return;
-    isNominating = true;
-    actionError = null;
-    try {
-      const updated = await addElectionCandidateApi(activeElection.id, {
-        studentNumber: profile.studentNumber,
-        pitch,
-      });
-      replaceElection(updated);
-    } catch (err) {
-      actionError = err instanceof Error ? err.message : "Não foi possível registar a candidatura.";
-    } finally {
-      isNominating = false;
-    }
-  }
-
-  async function handleCloseElection() {
-    if (!activeElection) return;
-    isClosing = true;
-    actionError = null;
-    try {
-      const updated = await closeElectionApi(activeElection.id);
-      replaceElection(updated);
-      overview = await fetchClassOverview();
-    } catch (err) {
-      actionError = err instanceof Error ? err.message : "Não foi possível encerrar a eleição.";
-    } finally {
-      isClosing = false;
-    }
-  }
-
-  async function handleCreateElection(payload: CreateElectionPayload) {
-    isCreating = true;
-    createError = null;
-    try {
-      const created = await createElectionApi(payload);
-      elections = [created, ...elections];
-      isCreateOpen = false;
-    } catch (err) {
-      createError = err instanceof Error ? err.message : "Não foi possível abrir a eleição.";
-    } finally {
-      isCreating = false;
-    }
-  }
-
-  async function handleAddAssessment(assessment: DashboardAssessment) {
-    try {
-      const created = await createAssessmentApi(assessment);
-      assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
-      overview = await fetchClassOverview();
-    } catch (err) {
-      console.error("[turma] Erro ao criar avaliação:", err);
-    }
-  }
+  const tracks = $derived(buildTimelineTracks(profile.units, classState.assessments));
+  const classPickerFields = $derived(classState.buildClassPickerFields(isAdmin));
 </script>
 
 <svelte:head>
@@ -169,16 +46,13 @@
   courseLabel={courseHeader}
   userName={profile.userName}
   unitsCount={tracks.length}
-  assessmentsCount={assessments.length}
+  assessmentsCount={classState.assessments.length}
   bleed
-  secondaryAction={canManage && activeElection?.status !== "open"
+  secondaryAction={canManage && classState.activeElection?.status !== "open"
     ? {
         label: "Abrir eleição",
         icon: "election",
-        onclick: () => {
-          createError = null;
-          isCreateOpen = true;
-        },
+        onclick: classState.openCreateElection,
       }
     : undefined}
   onAddAssessment={() => {
@@ -191,101 +65,148 @@
         <div>
           <h1>Turma</h1>
           <p>
-            {overview
-              ? `${overview.courseName} · ${overview.curricularYear}.º ano, ${overview.baseClass}.`
+            {classState.overview
+              ? `${classState.overview.courseName} · ${classState.overview.curricularYear}.º ano, ${classState.overview.baseClass}.`
               : "Representação da turma, unidades curriculares partilhadas e colegas."}
           </p>
         </div>
-        {#if overview}
+        {#if classState.overview}
           <div class="meta-col num">
-            <strong>{overview.courseCode} · {overview.baseClass}</strong>
-            <span>{overview.termLabel}</span>
+            <strong>{classState.overview.courseCode} · {classState.overview.baseClass}</strong>
+            <span>{classState.overview.termLabel}</span>
           </div>
         {/if}
       </div>
 
-      {#if actionError}
+      {#if classState.actionError}
         <div class="banner-slot">
           <FeedbackBanner
             tone="error"
-            message={actionError}
-            onDismiss={() => (actionError = null)}
+            message={classState.actionError}
+            onDismiss={() => {
+              classState.actionError = null;
+            }}
           />
         </div>
       {/if}
 
-      {#if loadState !== "ready" || !overview}
+      {#if classState.loadState !== "ready" || !classState.overview}
         <PageStatusState
-          loading={loadState === "loading"}
-          error={loadState === "error" ? "Não foi possível carregar os dados da turma." : null}
+          loading={classState.loadState === "loading"}
+          error={classState.loadState === "error"
+            ? "Não foi possível carregar os dados da turma."
+            : null}
           loadingLabel="A carregar dados da turma…"
-          onRetry={loadData}
+          onRetry={classState.load}
         />
       {:else}
+        {#if classPickerFields.length > 0}
+          <div class="pick-wrap">
+            <TeacherPicker
+              fields={classPickerFields}
+              values={{
+                course: classState.selectedCourseCode,
+                year: classState.selectedYear,
+                class: classState.selectedClassName,
+              }}
+              onchange={classState.pickClass}
+            />
+          </div>
+        {/if}
+
         <section class="facts" aria-label="Resumo da turma">
           <div class="fact">
-            <MonoLabel tone={overview.delegate ? "calm" : "mid"} dot>Delegado</MonoLabel>
-            <strong>{overview.delegate?.name ?? "Por eleger"}</strong>
+            <MonoLabel tone={classState.overview.delegate ? "calm" : "mid"} dot>Delegado</MonoLabel>
+            <strong>{classState.overview.delegate?.name ?? "Por eleger"}</strong>
           </div>
           <div class="fact">
             <MonoLabel>Estudantes</MonoLabel>
             <strong class="num">
-              {overview.membersCount} {overview.membersCount === 1 ? "inscrito" : "inscritos"}
+              {classState.overview.membersCount}
+              {classState.overview.membersCount === 1 ? "inscrito" : "inscritos"}
             </strong>
           </div>
           <div class="fact">
-            <MonoLabel tone={totalPending > 0 ? "mid" : "calm"} dot>UCs da turma</MonoLabel>
+            <MonoLabel tone={classState.totalPending > 0 ? "mid" : "calm"} dot>
+              UCs da turma
+            </MonoLabel>
             <strong class="num">
-              {overview.units.length} UCs{totalPending > 0 ? ` · ${totalPending} pendentes` : ""}
+              {classState.overview.units.length} UCs{classState.totalPending > 0
+                ? ` · ${classState.totalPending} pendentes`
+                : ""}
             </strong>
           </div>
         </section>
 
         <div class="sections">
-          <ClassUnitsList units={overview.units} />
-          <ClassMembersList members={overview.members} totalCount={overview.membersCount} />
+          <ClassUnitsList
+            units={classState.overview.units}
+            onSelectPendingUnit={classState.selectPendingUnit}
+          />
+          <ClassMembersList
+            members={classState.overview.members}
+            totalCount={classState.overview.membersCount}
+            onSelectMember={(member) => classState.openMember(member.id)}
+          />
         </div>
       {/if}
     </div>
 
     <ClassDelegateSection
-      delegate={overview?.delegate ?? null}
-      {activeElection}
+      delegate={classState.overview?.delegate ?? null}
+      overview={classState.overview}
+      openProposals={classState.openProposals}
+      totalPending={classState.totalPending}
+      activeElection={classState.activeElection}
       {currentUserId}
       {canManage}
-      {isVoting}
-      {isNominating}
-      {isClosing}
-      onVote={handleVote}
-      onNominate={handleNominate}
-      onCloseElection={handleCloseElection}
-      onOpenCreateElection={() => {
-        createError = null;
-        isCreateOpen = true;
-      }}
+      isVoting={classState.isVoting}
+      isNominating={classState.isNominating}
+      isClosing={classState.isClosingElection}
+      onVote={classState.voteInElection}
+      onNominate={(pitch) => classState.nominateCandidate(pitch, profile.studentNumber)}
+      onCloseElection={classState.closeElection}
+      onOpenCreateElection={classState.openCreateElection}
     />
   </div>
 </AppShell>
 
+<ClassMemberDrawer
+  member={classState.selectedMember}
+  overview={classState.overview}
+  onClose={classState.closeMember}
+/>
+
+<AssessmentDetailDrawer
+  assessment={classState.activeAssessment}
+  weekCount={classState.activeAssessment
+    ? (classState.personalWeeks.find((w) => w.week === classState.activeAssessment?.week)?.count ??
+      1)
+    : 1}
+  onClose={classState.closeAssessment}
+  onConfirm={classState.confirmAssessment}
+  onContest={classState.contestAssessment}
+/>
+
 <CreateElectionModal
-  open={isCreateOpen}
-  saving={isCreating}
-  errorMessage={createError}
+  open={classState.isCreateElectionOpen}
+  saving={classState.isCreatingElection}
+  errorMessage={classState.createElectionError}
   onClose={() => {
-    isCreateOpen = false;
+    classState.isCreateElectionOpen = false;
   }}
-  onCreate={handleCreateElection}
+  onCreate={classState.createElection}
 />
 
 <AddAssessmentModal
   open={isAddAssessmentOpen}
   courseId={profile.courseId}
   units={profile.units}
-  {personalWeeks}
+  personalWeeks={classState.personalWeeks}
   onClose={() => {
     isAddAssessmentOpen = false;
   }}
-  onAdd={handleAddAssessment}
+  onAdd={classState.addAssessment}
 />
 
 <style>
@@ -343,6 +264,10 @@
     margin-top: var(--space-4);
   }
 
+  .pick-wrap {
+    margin-top: var(--space-5);
+  }
+
   .facts {
     margin-top: 1.625rem;
     display: grid;
@@ -369,22 +294,13 @@
   }
 
   .sections {
-    margin-top: 2.25rem;
+    margin-top: var(--space-8);
     display: flex;
     flex-direction: column;
-    gap: 2.5rem;
+    gap: var(--space-8);
   }
 
-  @media (min-width: 960px) {
-    .turma {
-      grid-template-columns: minmax(0, 1fr) 23.75rem;
-      align-items: stretch;
-    }
-
-    .turma-main {
-      padding: var(--space-10) var(--space-10) 4.5rem;
-    }
-
+  @media (min-width: 720px) {
     .head {
       flex-direction: row;
       align-items: flex-end;
@@ -401,14 +317,34 @@
     }
 
     .fact {
-      padding: var(--space-4) var(--space-6);
       border-top: 0;
-      border-left: 1px solid var(--color-border);
+      border-left: 1px solid var(--color-border-subtle);
+      padding: 1.125rem var(--space-5);
     }
 
     .fact:first-child {
-      padding-left: 0;
       border-left: 0;
+      padding-left: 0;
+    }
+  }
+
+  @media (min-width: 960px) {
+    .turma {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+    }
+
+    .turma-main {
+      padding: 2.375rem var(--space-10) 4.5rem;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .turma {
+      grid-template-columns: minmax(0, 1fr) 26.25rem;
+    }
+
+    .turma-main {
+      padding: 2.5rem var(--space-12) 4.5rem;
     }
   }
 </style>

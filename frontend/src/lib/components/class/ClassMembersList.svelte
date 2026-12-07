@@ -7,9 +7,10 @@
   interface Props {
     members: ClassMember[];
     totalCount: number;
+    onSelectMember?: (member: ClassMember) => void;
   }
 
-  let { members, totalCount }: Props = $props();
+  let { members, totalCount, onSelectMember }: Props = $props();
 
   const PAGE_SIZE = 6;
   let currentPage = $state(1);
@@ -31,27 +32,54 @@
   {:else}
     <ul class="rows">
       {#each visibleMembers as member (member.id)}
-        <li class="row">
-          <span class="avatar" aria-hidden="true">{getUserInitials(member.name)}</span>
-          <div class="identity">
-            <span class="name">
-              <strong>{member.name}</strong>
-              {#if member.isCurrentUser}
-                <Pill tone="mid">Tu</Pill>
-              {/if}
-            </span>
-            <span class="email">{member.email}</span>
-          </div>
-          <span class="role" class:delegate={member.role === "delegate"}>
-            {#if member.role === "delegate"}
-              <i aria-hidden="true"></i>
-              Delegado
-            {:else if member.role === "admin"}
-              Admin
-            {:else}
-              Estudante
-            {/if}
-          </span>
+        <li class="row-item">
+          {#if onSelectMember}
+            <button type="button" class="row is-clickable" onclick={() => onSelectMember(member)}>
+              <span class="avatar" aria-hidden="true">{getUserInitials(member.name)}</span>
+              <div class="identity">
+                <span class="name">
+                  <strong>{member.name}</strong>
+                  {#if member.isCurrentUser}
+                    <Pill tone="mid">Tu</Pill>
+                  {/if}
+                </span>
+                <span class="email">{member.email}</span>
+              </div>
+              <span class="role" class:delegate={member.role === "delegate"}>
+                {#if member.role === "delegate"}
+                  <i aria-hidden="true"></i>
+                  Delegado
+                {:else if member.role === "admin"}
+                  Admin
+                {:else}
+                  Estudante
+                {/if}
+              </span>
+            </button>
+          {:else}
+            <div class="row">
+              <span class="avatar" aria-hidden="true">{getUserInitials(member.name)}</span>
+              <div class="identity">
+                <span class="name">
+                  <strong>{member.name}</strong>
+                  {#if member.isCurrentUser}
+                    <Pill tone="mid">Tu</Pill>
+                  {/if}
+                </span>
+                <span class="email">{member.email}</span>
+              </div>
+              <span class="role" class:delegate={member.role === "delegate"}>
+                {#if member.role === "delegate"}
+                  <i aria-hidden="true"></i>
+                  Delegado
+                {:else if member.role === "admin"}
+                  Admin
+                {:else}
+                  Estudante
+                {/if}
+              </span>
+            </div>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -105,12 +133,34 @@
     list-style: none;
   }
 
+  .row-item {
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
   .row {
+    width: 100%;
     display: flex;
     align-items: center;
     gap: var(--space-3);
     padding: 0.8125rem 0;
-    border-bottom: 1px solid var(--color-border-subtle);
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .row.is-clickable {
+    margin: 0 -0.75rem;
+    width: calc(100% + 1.5rem);
+    padding: 0.8125rem 0.75rem;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .row.is-clickable:hover {
+      background-color: var(--color-bg-subtle);
+    }
   }
 
   .avatar {
