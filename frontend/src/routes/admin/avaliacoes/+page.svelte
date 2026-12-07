@@ -23,6 +23,7 @@
   import { buildTimelineTracks } from "$lib/dashboard/timeline";
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
+  import { subscribeAssessmentChanges } from "$lib/realtime/socket";
   import { normalizeSearchText } from "$lib/utils/text";
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
@@ -40,6 +41,16 @@
   let feedbackMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
   let isAddAssessmentOpen = $state(false);
+
+  onMount(() =>
+    subscribeAssessmentChanges(() => {
+      void fetchAssessments()
+        .then((loaded) => {
+          assessments = loaded;
+        })
+        .catch((err) => console.error("[admin/avaliacoes] Erro ao sincronizar avaliações:", err));
+    })
+  );
 
   onMount(async () => {
     profile = loadOnboardingState();
@@ -197,6 +208,7 @@
   userName={adminName}
   userRoleLabel="Admin · UNIPVC"
   {unitsCount}
+  assessmentsCount={assessments.length}
   secondaryAction={{
     label: "Nova avaliação",
     icon: "plus",

@@ -34,6 +34,20 @@ export const auth = betterAuth({
           }
         },
       },
+      update: {
+        // garante que a alteracao de email tambem respeita o dominio institucional
+        before: async (user) => {
+          if (
+            typeof user.email === "string" &&
+            !user.email.toLowerCase().endsWith(INSTITUTIONAL_EMAIL_DOMAIN)
+          ) {
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_EMAIL_DOMAIN",
+              message: `Email não permitido. Utiliza um endereço terminado em ${INSTITUTIONAL_EMAIL_DOMAIN}.`,
+            });
+          }
+        },
+      },
     },
   },
   // plugin admin do better auth: junta o campo role ao utilizador

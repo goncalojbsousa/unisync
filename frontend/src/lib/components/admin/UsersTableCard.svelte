@@ -13,6 +13,7 @@
     roleFilter: string;
     statusFilter: string;
     pageSize?: number;
+    onEdit: (user: ManagedUser) => void;
     onChangeRole: (userId: string, role: UserRole) => void;
     onToggleBan: (userId: string, shouldBan: boolean) => void;
     onRemove: (userId: string) => void;
@@ -26,6 +27,7 @@
     roleFilter = $bindable("all"),
     statusFilter = $bindable("all"),
     pageSize = 8,
+    onEdit,
     onChangeRole,
     onToggleBan,
     onRemove,
@@ -136,9 +138,7 @@
 
           <td class="col-actions">
             <div class="actions-cell">
-              {#if isSelf}
-                <span class="self-note">Sessão atual</span>
-              {:else if confirmingRemoveId === user.id}
+              {#if confirmingRemoveId === user.id}
                 <ActionIconButton
                   icon="confirm"
                   tone="danger"
@@ -162,23 +162,33 @@
                 />
               {:else}
                 <ActionIconButton
-                  icon={user.banned ? "check-circle" : "ban"}
-                  tone={user.banned ? "green" : "amber"}
-                  title={user.banned ? "Reativar conta" : "Suspender conta"}
-                  ariaLabel={user.banned ? `Reativar ${user.name}` : `Suspender ${user.name}`}
+                  icon="edit"
+                  tone="blue"
+                  title="Editar utilizador"
+                  ariaLabel={`Editar ${user.name}`}
                   disabled={isBusy}
-                  onclick={() => onToggleBan(user.id, !user.banned)}
+                  onclick={() => onEdit(user)}
                 />
-                <ActionIconButton
-                  icon="trash"
-                  tone="danger"
-                  title="Remover utilizador"
-                  ariaLabel={`Remover ${user.name}`}
-                  disabled={isBusy}
-                  onclick={() => {
-                    confirmingRemoveId = user.id;
-                  }}
-                />
+                {#if !isSelf}
+                  <ActionIconButton
+                    icon={user.banned ? "check-circle" : "ban"}
+                    tone={user.banned ? "green" : "amber"}
+                    title={user.banned ? "Reativar conta" : "Suspender conta"}
+                    ariaLabel={user.banned ? `Reativar ${user.name}` : `Suspender ${user.name}`}
+                    disabled={isBusy}
+                    onclick={() => onToggleBan(user.id, !user.banned)}
+                  />
+                  <ActionIconButton
+                    icon="trash"
+                    tone="danger"
+                    title="Remover utilizador"
+                    ariaLabel={`Remover ${user.name}`}
+                    disabled={isBusy}
+                    onclick={() => {
+                      confirmingRemoveId = user.id;
+                    }}
+                  />
+                {/if}
               {/if}
             </div>
           </td>
@@ -191,7 +201,7 @@
 <style>
   .col-actions {
     text-align: right;
-    width: 6.5rem;
+    width: 7.5rem;
     white-space: nowrap;
   }
 
@@ -309,10 +319,5 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.2rem;
-  }
-
-  .self-note {
-    font-size: 0.72rem;
-    color: var(--color-text-muted);
   }
 </style>

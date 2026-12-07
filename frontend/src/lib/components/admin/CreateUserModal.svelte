@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ROLE_OPTIONS } from "$lib/admin/users";
+  import { ROLE_OPTIONS, ROLE_SUMMARY } from "$lib/admin/users";
   import type { UserRole } from "$lib/auth/roles";
   import Button from "$lib/components/ui/Button.svelte";
   import SelectInput from "$lib/components/ui/SelectInput.svelte";
@@ -14,25 +14,6 @@
     onClose: () => void;
     onCreate: (input: { name: string; email: string; password: string; role: UserRole }) => void;
   }
-
-  const ROLE_SUMMARY: Record<UserRole, { label: string; description: string }> = {
-    student: {
-      label: "Estudante",
-      description: "Acesso ao calendário pessoal, avaliações da turma e votação em propostas.",
-    },
-    delegate: {
-      label: "Delegado",
-      description: "Pode abrir votações de alteração de datas e moderar propostas da turma.",
-    },
-    teacher: {
-      label: "Docente",
-      description: "Acesso à vista docente para comparar semanas e confirmar avaliações oficiais.",
-    },
-    admin: {
-      label: "Administrador",
-      description: "Controlo total sobre utilizadores, papéis e avaliações da plataforma.",
-    },
-  };
 
   let { open, saving = false, errorMessage = null, onClose, onCreate }: Props = $props();
 

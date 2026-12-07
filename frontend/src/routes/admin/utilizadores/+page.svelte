@@ -7,11 +7,14 @@
     type ManagedUser,
     removeManagedUser,
     toggleManagedUserBan,
+    type UpdateManagedUserInput,
+    updateManagedUser,
     updateManagedUserRole,
   } from "$lib/admin/users";
   import type { UserRole } from "$lib/auth/roles";
   import AdminKpiGrid, { type AdminKpiItem } from "$lib/components/admin/AdminKpiGrid.svelte";
   import CreateUserModal from "$lib/components/admin/CreateUserModal.svelte";
+  import EditUserModal from "$lib/components/admin/EditUserModal.svelte";
   import UsersTableCard from "$lib/components/admin/UsersTableCard.svelte";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
@@ -20,6 +23,7 @@
   import { buildTimelineTracks } from "$lib/dashboard/timeline";
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
+  import { subscribeAssessmentChanges, subscribeElectionChanges } from "$lib/realtime/socket";
   import { normalizeSearchText } from "$lib/utils/text";
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
@@ -32,12 +36,40 @@
   let statusFilter = $state("all");
 
   let busyUserId = $state<string | null>(null);
+  let editingUserId = $state<string | null>(null);
+  let isSavingEdit = $state(false);
+  let editError = $state<string | null>(null);
   let isCreateOpen = $state(false);
   let isCreating = $state(false);
   let createError = $state<string | null>(null);
   let feedbackMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
   let isAddAssessmentOpen = $state(false);
+
+  onMount(() => {
+    const unsubAssessments = subscribeAssessmentChanges(() => {
+      void fetchAssessments()
+        .then((loaded) => {
+          assessments = loaded;
+        })
+        .catch((err) => console.error("[admin/utilizadores] Erro ao sincronizar avaliações:", err));
+    });
+    const unsubElections = subscribeElectionChanges({
+      onClosed: () => {
+        void listManagedUsers()
+          .then((loaded) => {
+            users = loaded;
+          })
+          .catch((err) =>
+            console.error("[admin/utilizadores] Erro ao sincronizar utilizadores:", err)
+          );
+      },
+    });
+    return () => {
+      unsubAssessments();
+      unsubElections();
+    };
+  });
 
   onMount(async () => {
     profile = loadOnboardingState();
@@ -78,6 +110,10 @@
       );
     });
   });
+
+  const editingUser = $derived(
+    editingUserId ? (users.find((item) => item.id === editingUserId) ?? null) : null
+  );
 
   const kpiItems = $derived.by((): AdminKpiItem[] => {
     const studentsAndDelegates = users.filter(
@@ -122,6 +158,22 @@
       createError = err instanceof Error ? err.message : "Erro ao criar utilizador.";
     } finally {
       isCreating = false;
+    }
+  }
+
+  async function handleSaveUser(userId: string, input: UpdateManagedUserInput) {
+    isSavingEdit = true;
+    editError = null;
+    feedbackMessage = null;
+    try {
+      const updated = await updateManagedUser(userId, input);
+      users = users.map((item) => (item.id === userId ? { ...item, ...updated } : item));
+      editingUserId = null;
+      feedbackMessage = `Dados de ${updated.name} atualizados.`;
+    } catch (err) {
+      editError = err instanceof Error ? err.message : "Erro ao atualizar utilizador.";
+    } finally {
+      isSavingEdit = false;
     }
   }
 
@@ -189,6 +241,7 @@
   userName={adminName}
   userRoleLabel="Admin · UNIPVC"
   {unitsCount}
+  assessmentsCount={assessments.length}
   secondaryAction={{
     label: "Novo utilizador",
     icon: "user-plus",
@@ -230,6 +283,10 @@
         bind:searchQuery
         bind:roleFilter
         bind:statusFilter
+        onEdit={(user) => {
+          editError = null;
+          editingUserId = user.id;
+        }}
         onChangeRole={handleChangeRole}
         onToggleBan={handleToggleBan}
         onRemove={handleRemoveUser}
@@ -246,6 +303,17 @@
     isCreateOpen = false;
   }}
   onCreate={handleCreateUser}
+/>
+
+<EditUserModal
+  user={editingUser}
+  isSelf={editingUser !== null && currentUserId !== null && editingUser.id === currentUserId}
+  saving={isSavingEdit}
+  errorMessage={editError}
+  onClose={() => {
+    editingUserId = null;
+  }}
+  onSave={handleSaveUser}
 />
 
 <AddAssessmentModal

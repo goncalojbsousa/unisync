@@ -16,6 +16,7 @@
     helper?: string;
     error?: string | null;
     required?: boolean;
+    disabled?: boolean;
     searchable?: boolean;
     searchPlaceholder?: string;
   }
@@ -28,6 +29,7 @@
     helper,
     error = null,
     required = false,
+    disabled = false,
     searchable = false,
     searchPlaceholder = "Pesquisar...",
   }: Props = $props();
@@ -102,6 +104,7 @@
   }
 
   function toggleMenu() {
+    if (disabled) return;
     if (isOpen) {
       closeMenu();
     } else {
@@ -217,6 +220,7 @@
       bind:this={triggerEl}
       {id}
       type="button"
+      {disabled}
       class="select"
       class:is-open={isOpen}
       class:has-error={Boolean(error)}
@@ -386,6 +390,12 @@
 
   .select.has-error {
     border-color: var(--color-danger-border);
+  }
+
+  .select:disabled {
+    background-color: var(--color-surface-muted);
+    color: var(--color-text-muted);
+    cursor: not-allowed;
   }
 
   .chevron {
