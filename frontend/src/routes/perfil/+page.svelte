@@ -18,12 +18,23 @@
     loadOnboardingState,
     saveOnboardingDraft,
   } from "$lib/onboarding/storage";
+  import { subscribeAssessmentChanges } from "$lib/realtime/socket";
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
   let assessments = $state<DashboardAssessment[]>([]);
   let isAddUnitOpen = $state(false);
   let isAddAssessmentOpen = $state(false);
   let isLoggingOut = $state(false);
+
+  onMount(() =>
+    subscribeAssessmentChanges(() => {
+      void fetchAssessments()
+        .then((loaded) => {
+          assessments = loaded;
+        })
+        .catch((err) => console.error("[perfil] Erro ao sincronizar avaliações:", err));
+    })
+  );
 
   onMount(async () => {
     profile = loadOnboardingState();

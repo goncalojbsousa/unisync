@@ -15,9 +15,17 @@
     onClose: () => void;
     onConfirm: (id: string) => void;
     onContest: (id: string) => void;
+    onProposeChange?: (assessment: DashboardAssessment) => void;
   }
 
-  let { assessment, weekCount = 1, onClose, onConfirm, onContest }: Props = $props();
+  let {
+    assessment,
+    weekCount = 1,
+    onClose,
+    onConfirm,
+    onContest,
+    onProposeChange,
+  }: Props = $props();
 
   const weekMeta = $derived(assessment ? getSemesterWeekMeta(assessment.week) : null);
   const dateParts = $derived(assessment ? formatAssessmentDateParts(assessment.date) : null);
@@ -204,31 +212,62 @@
 
     {#snippet footer()}
       <div class="drawer-actions">
-        <Button size="sm" fullWidth onclick={() => onConfirm(assessment.id)}>
-          <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M3.5 8.5L6.5 11.5L12.5 4.5"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <span>Confirmar data</span>
-        </Button>
+        {#if assessment.status === "official"}
+          {#if onProposeChange}
+            <Button variant="dark" size="sm" fullWidth onclick={() => onProposeChange(assessment)}>
+              <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect
+                  x="2.5"
+                  y="3"
+                  width="11"
+                  height="10"
+                  rx="2"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                />
+                <path
+                  d="M5.5 8.2L7.3 10L10.8 6.3"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>Abrir votação para alterar data</span>
+            </Button>
+          {:else}
+            <p class="official-note">
+              Data oficial. Para propor alteração, contacta o delegado da turma para abrir uma
+              votação.
+            </p>
+          {/if}
+        {:else}
+          <Button size="sm" fullWidth onclick={() => onConfirm(assessment.id)}>
+            <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M3.5 8.5L6.5 11.5L12.5 4.5"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>Confirmar data</span>
+          </Button>
 
-        <Button variant="danger" size="sm" fullWidth onclick={() => onContest(assessment.id)}>
-          <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4" />
-            <path
-              d="M8 5.25V8.5M8 10.75H8.01"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-          </svg>
-          <span>Contestar data</span>
-        </Button>
+          <Button variant="danger" size="sm" fullWidth onclick={() => onContest(assessment.id)}>
+            <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4" />
+              <path
+                d="M8 5.25V8.5M8 10.75H8.01"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span>Contestar data</span>
+          </Button>
+        {/if}
       </div>
     {/snippet}
   </Drawer>
@@ -452,6 +491,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .official-note {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    text-align: center;
   }
 
   .btn-icon {

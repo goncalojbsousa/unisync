@@ -39,8 +39,9 @@
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
   import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
-  import { applyVotesUpdate, subscribeToProposalVotes } from "$lib/proposals/live";
+  import { applyVotesUpdate } from "$lib/proposals/live";
   import { fetchProposals } from "$lib/proposals/service";
+  import { subscribeAssessmentChanges, subscribeProposalChanges } from "$lib/realtime/socket";
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
   let assessments = $state<DashboardAssessment[]>([]);
@@ -59,11 +60,39 @@
   let quickAddTime = $state<string | null>(null);
   let quickAddType = $state<AssessmentType | null>(null);
 
-  onMount(() =>
-    subscribeToProposalVotes((update) => {
-      proposals = applyVotesUpdate(proposals, update);
-    })
-  );
+  async function refreshAssessments() {
+    try {
+      assessments = await fetchAssessments();
+    } catch (err) {
+      console.error("[calendario] Erro ao sincronizar avaliações:", err);
+    }
+  }
+
+  async function refreshProposals() {
+    try {
+      proposals = await fetchProposals();
+    } catch (err) {
+      console.error("[calendario] Erro ao sincronizar propostas:", err);
+    }
+  }
+
+  onMount(() => {
+    const unsubAssessments = subscribeAssessmentChanges(() => {
+      void refreshAssessments();
+    });
+    const unsubProposals = subscribeProposalChanges({
+      onVotes: (update) => {
+        proposals = applyVotesUpdate(proposals, update);
+      },
+      onLifecycleChange: () => {
+        void refreshProposals();
+      },
+    });
+    return () => {
+      unsubAssessments();
+      unsubProposals();
+    };
+  });
 
   onMount(async () => {
     profile = loadOnboardingState();

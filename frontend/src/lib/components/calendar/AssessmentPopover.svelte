@@ -128,10 +128,12 @@
   <div class="pop-actions">
     {#if canConfirm}
       <Button variant="ghost" size="sm" onclick={() => onConfirm(assessment.id)}>Confirmar</Button>
+      <Button variant="ghost" size="sm" onclick={() => onContest(assessment.id)}>
+        Contestar data
+      </Button>
+    {:else if !vote}
+      <a class="pop-propose-link" href="/avaliacoes">Abrir votação para alterar data →</a>
     {/if}
-    <Button variant="ghost" size="sm" onclick={() => onContest(assessment.id)}>
-      Contestar data
-    </Button>
   </div>
 </div>
 
@@ -280,6 +282,21 @@
 
   .pop-actions :global(.btn) {
     flex: 1;
+  }
+
+  .pop-propose-link {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-text);
+    text-decoration: underline;
+    text-decoration-color: var(--color-text-decor);
+    text-underline-offset: 4px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pop-propose-link:hover {
+      text-decoration-color: var(--color-text);
+    }
   }
 
   @media (hover: hover) and (pointer: fine) {

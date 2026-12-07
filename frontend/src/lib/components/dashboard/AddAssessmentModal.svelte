@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { page } from "$app/state";
+  import { userHasRole } from "$lib/auth/roles";
   import AssessmentPreviewCard from "$lib/components/dashboard/AssessmentPreviewCard.svelte";
   import AssessmentSourceField from "$lib/components/dashboard/AssessmentSourceField.svelte";
   import Button from "$lib/components/ui/Button.svelte";
@@ -49,6 +51,7 @@
     onAdd,
   }: Props = $props();
 
+  const isTeacher = $derived(userHasRole(page.data.user, "teacher"));
   const availableUnits = $derived(
     units.length > 0 ? units : getUnitsByCourse(courseId).map((u) => toSelectedUnit(u, 1))
   );
@@ -328,6 +331,7 @@
       month={datePreview.month}
       title={previewTitle}
       meta={previewMeta}
+      isOfficial={isTeacher}
       {selectedWeek}
       {currentWeekCount}
       {nextWeekCount}

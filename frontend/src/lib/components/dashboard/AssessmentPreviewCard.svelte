@@ -6,6 +6,7 @@
     month: string;
     title: string;
     meta: string;
+    isOfficial?: boolean;
     selectedWeek: number;
     currentWeekCount: number;
     nextWeekCount: number;
@@ -18,6 +19,7 @@
     month,
     title,
     meta,
+    isOfficial = false,
     selectedWeek,
     currentWeekCount,
     nextWeekCount,
@@ -40,8 +42,13 @@
   </div>
 
   <div class="live-card-status">
-    <span class="pending-pill">Por confirmar</span>
-    <span class="status-text">Os colegas poderão confirmar a data.</span>
+    {#if isOfficial}
+      <span class="official-pill">Oficial</span>
+      <span class="status-text">Publicada como data oficial no calendário.</span>
+    {:else}
+      <span class="pending-pill">Por confirmar</span>
+      <span class="status-text">Os colegas poderão confirmar a data.</span>
+    {/if}
   </div>
 </div>
 
@@ -133,6 +140,15 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-load-medium-bg);
     color: var(--color-load-medium-text);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+  }
+
+  .official-pill {
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-load-low-bg);
+    color: var(--color-load-low-text);
     font-size: var(--text-2xs);
     font-weight: 700;
   }

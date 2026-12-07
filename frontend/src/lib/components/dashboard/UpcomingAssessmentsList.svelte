@@ -215,24 +215,23 @@
   }
 
   .it {
-    width: 100%;
+    margin: 0 -0.75rem;
+    width: calc(100% + 1.5rem);
     display: grid;
     grid-template-columns: 3.25rem minmax(0, 1fr) auto;
     gap: 6px var(--space-4);
     align-items: center;
-    padding: var(--space-4) 0;
+    padding: var(--space-4) 0.75rem;
     border: 0;
     border-bottom: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
     background: none;
     text-align: left;
     transition: background-color var(--transition-fast);
   }
 
   .it.flag {
-    margin: 0 -0.75rem;
-    width: calc(100% + 1.5rem);
     padding-left: 0.5625rem;
-    padding-right: 0.75rem;
     border-left: 3px solid var(--color-primary);
     border-bottom-color: transparent;
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
