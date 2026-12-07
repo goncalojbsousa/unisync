@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
+  import ConcludedProposalDetail from "$lib/components/proposals/ConcludedProposalDetail.svelte";
   import CandidateDateCard from "$lib/components/teacher/CandidateDateCard.svelte";
   import ClassProposalCard from "$lib/components/teacher/ClassProposalCard.svelte";
   import CompareDatesCard from "$lib/components/teacher/CompareDatesCard.svelte";
@@ -13,14 +14,30 @@
   import { buildTimelineTracks } from "$lib/dashboard/timeline";
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
-  import { subscribeToProposalVotes } from "$lib/proposals/live";
+  import { subscribeAssessmentChanges, subscribeProposalChanges } from "$lib/realtime/socket";
   import { createTeacherPageState } from "$lib/teacher/state.svelte";
 
   const teacher = createTeacherPageState();
   let profile = $state(DEFAULT_ONBOARDING_STATE);
   let isAddAssessmentOpen = $state(false);
+  let activeTab = $state<"overview" | "concluded">("overview");
+  let selectedConcludedId = $state<string | null>(null);
 
-  onMount(() => subscribeToProposalVotes((update) => teacher.applyVotes(update)));
+  onMount(() => {
+    const unsubAssessments = subscribeAssessmentChanges(() => {
+      void teacher.refreshAssessments();
+    });
+    const unsubProposals = subscribeProposalChanges({
+      onVotes: (update) => teacher.applyVotes(update),
+      onLifecycleChange: () => {
+        void teacher.refreshProposals();
+      },
+    });
+    return () => {
+      unsubAssessments();
+      unsubProposals();
+    };
+  });
 
   onMount(async () => {
     profile = loadOnboardingState();
@@ -43,6 +60,7 @@
   userName={teacherName}
   userRoleLabel="Docente · UNIPVC"
   unitsCount={tracks.length}
+  assessmentsCount={teacher.assessments.length}
   bleed
   onAddAssessment={() => {
     isAddAssessmentOpen = true;
@@ -67,6 +85,18 @@
           error={teacher.loadFailed ? "Não foi possível carregar as avaliações do servidor." : null}
           loadingLabel="A carregar avaliações e carga agregada da turma…"
           onRetry={teacher.load}
+        />
+      {:else if activeTab === "concluded"}
+        <ConcludedProposalDetail
+          proposals={teacher.concludedProposals}
+          selectedId={selectedConcludedId}
+          backLabel="← Voltar à vista docente"
+          onSelect={(id) => {
+            selectedConcludedId = selectedConcludedId === id ? null : id;
+          }}
+          onBack={() => {
+            activeTab = "overview";
+          }}
         />
       {:else if !teacher.selectedAssessment}
         <div class="empty-state">
@@ -151,7 +181,8 @@
     <ClassProposalCard
       proposal={teacher.activeProposal}
       currentIndex={teacher.activeProposalIndex}
-      totalCount={teacher.orderedProposals.length}
+      totalCount={teacher.openProposals.length}
+      concludedCount={teacher.concludedProposals.length}
       deciding={teacher.isDecidingProposal}
       effect={teacher.proposalEffect}
       unitAcronym={teacher.activeUnitAcronym}
@@ -161,6 +192,9 @@
       onAccept={(proposal) => teacher.decideProposal(proposal.id, true)}
       onReject={(proposal) => teacher.decideProposal(proposal.id, false)}
       onViewDetails={(proposal) => teacher.openDrawer(proposal.id)}
+      onViewConcluded={() => {
+        activeTab = "concluded";
+      }}
     />
   </div>
 </AppShell>

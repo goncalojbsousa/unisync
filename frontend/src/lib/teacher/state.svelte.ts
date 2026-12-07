@@ -103,12 +103,18 @@ export function createTeacherPageState() {
   );
 
   const orderedProposals = $derived(orderProposalsForTeacher(proposals, selectedAssessment));
+  const openProposals = $derived(
+    orderedProposals.filter((item) => item.status === "open" || item.status === "approved")
+  );
+  const concludedProposals = $derived(
+    orderedProposals.filter((item) => item.status !== "open" && item.status !== "approved")
+  );
   const activeProposalIndex = $derived.by(() => {
-    if (orderedProposals.length === 0) return 0;
-    const idx = orderedProposals.findIndex((item) => item.id === selectedProposalId);
+    if (openProposals.length === 0) return 0;
+    const idx = openProposals.findIndex((item) => item.id === selectedProposalId);
     return Math.max(idx, 0);
   });
-  const activeProposal = $derived(orderedProposals[activeProposalIndex] ?? null);
+  const activeProposal = $derived(openProposals[activeProposalIndex] ?? null);
   const drawerProposal = $derived(
     drawerProposalId ? (proposals.find((item) => item.id === drawerProposalId) ?? null) : null
   );
@@ -217,12 +223,28 @@ export function createTeacherPageState() {
   }
 
   function stepProposal(delta: -1 | 1) {
-    if (orderedProposals.length <= 1) return;
+    if (openProposals.length <= 1) return;
     const next =
-      orderedProposals[
-        (activeProposalIndex + delta + orderedProposals.length) % orderedProposals.length
-      ];
+      openProposals[(activeProposalIndex + delta + openProposals.length) % openProposals.length];
     if (next) selectedProposalId = next.id;
+  }
+
+  async function refreshAssessments() {
+    try {
+      assessments = await fetchAssessments();
+      lastUpdatedAt = formatCurrentTime();
+    } catch (err) {
+      console.error("[docente] Erro ao sincronizar avaliações:", err);
+    }
+  }
+
+  async function refreshProposals() {
+    try {
+      proposals = await fetchProposals();
+      lastUpdatedAt = formatCurrentTime();
+    } catch (err) {
+      console.error("[docente] Erro ao sincronizar propostas:", err);
+    }
   }
 
   async function load() {
@@ -336,8 +358,11 @@ export function createTeacherPageState() {
     get selectedAssessment() {
       return selectedAssessment;
     },
-    get orderedProposals() {
-      return orderedProposals;
+    get openProposals() {
+      return openProposals;
+    },
+    get concludedProposals() {
+      return concludedProposals;
     },
     get activeProposalIndex() {
       return activeProposalIndex;
@@ -411,6 +436,8 @@ export function createTeacherPageState() {
     handlePick,
     stepProposal,
     load,
+    refreshAssessments,
+    refreshProposals,
     confirmOfficial,
     decideProposal,
     addAssessment,

@@ -8,18 +8,26 @@
   interface Props {
     proposals: ProposalItem[];
     selectedId: string | null;
+    backLabel?: string;
     onSelect: (id: string) => void;
     onBack: () => void;
-    onVote: (choice: ProposalVoteChoice) => void;
+    onVote?: (choice: ProposalVoteChoice) => void;
   }
 
-  let { proposals, selectedId, onSelect, onBack, onVote }: Props = $props();
+  let {
+    proposals,
+    selectedId,
+    backLabel = "← Voltar às avaliações",
+    onSelect,
+    onBack,
+    onVote = () => {},
+  }: Props = $props();
 
   const activeProposal = $derived(proposals.find((item) => item.id === selectedId) ?? null);
 </script>
 
 <div class="concluded">
-  <button type="button" class="back" onclick={onBack}>← Voltar às avaliações</button>
+  <button type="button" class="back" onclick={onBack}>{backLabel}</button>
 
   <ConcludedProposalsList {proposals} selectedId={activeProposal?.id ?? null} {onSelect} />
 

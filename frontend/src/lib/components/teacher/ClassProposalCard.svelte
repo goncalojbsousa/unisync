@@ -21,6 +21,7 @@
     proposal: ProposalItem | null;
     currentIndex?: number;
     totalCount?: number;
+    concludedCount?: number;
     deciding?: boolean;
     effect?: ProposalEffect | null;
     unitAcronym: string;
@@ -30,12 +31,14 @@
     onAccept?: (proposal: ProposalItem) => void;
     onReject?: (proposal: ProposalItem) => void;
     onViewDetails?: (proposal: ProposalItem) => void;
+    onViewConcluded?: () => void;
   }
 
   let {
     proposal,
     currentIndex = 0,
     totalCount = 0,
+    concludedCount = 0,
     deciding = false,
     effect = null,
     unitAcronym,
@@ -45,6 +48,7 @@
     onAccept,
     onReject,
     onViewDetails,
+    onViewConcluded,
   }: Props = $props();
 
   const canDecide = $derived(
@@ -69,7 +73,7 @@
         ? getProposalStatusLabel(proposal.status)
         : "Proposta da turma"}
     </MonoLabel>
-    {#if totalCount > 1}
+    {#if proposal && totalCount > 1}
       <div class="pager num">
         <button type="button" aria-label="Proposta anterior" onclick={onPrev}>
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -201,27 +205,35 @@
       </Button>
     </div>
   {:else}
-    <h2>Sem propostas da turma</h2>
+    <h2>Sem votações abertas</h2>
     <p class="why">
       Quando a turma propuser mudar uma avaliação desta UC, a proposta aparece aqui.
     </p>
   {/if}
 
-  {#if unitAssessments.length > 0}
+  {#if unitAssessments.length > 0 || (onViewConcluded && concludedCount > 0)}
     <div class="next">
-      <div class="next-h">
-        <MonoLabel>Avaliações de {unitAcronym}</MonoLabel>
-        <MonoLabel>{unitAssessments.length}</MonoLabel>
-      </div>
-      {#each unitAssessments as item (item.id)}
-        {@const status = statusFor(item)}
-        <div class="next-i">
-          <strong>{item.title}</strong>
-          <span class="num">{formatWeekdayDate(item.date)}</span>
-          <small class:mid={status.mid}>{status.label}</small>
-          <em class="num">{item.weight}%</em>
+      {#if unitAssessments.length > 0}
+        <div class="next-h">
+          <MonoLabel>Avaliações de {unitAcronym}</MonoLabel>
+          <MonoLabel>{unitAssessments.length}</MonoLabel>
         </div>
-      {/each}
+        {#each unitAssessments as item (item.id)}
+          {@const status = statusFor(item)}
+          <div class="next-i">
+            <strong>{item.title}</strong>
+            <span class="num">{formatWeekdayDate(item.date)}</span>
+            <small class:mid={status.mid}>{status.label}</small>
+            <em class="num">{item.weight}%</em>
+          </div>
+        {/each}
+      {/if}
+
+      {#if onViewConcluded && concludedCount > 0}
+        <button type="button" class="concluded" onclick={onViewConcluded}>
+          Ver votações concluídas ({concludedCount}) →
+        </button>
+      {/if}
     </div>
   {/if}
 </aside>
@@ -489,9 +501,26 @@
     font-weight: 700;
   }
 
+  .concluded {
+    margin-top: var(--space-5);
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text);
+    text-decoration: underline;
+    text-decoration-color: var(--color-text-decor);
+    text-underline-offset: 4px;
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .pager button:hover {
       background-color: var(--color-bg-subtle);
+    }
+
+    .concluded:hover {
+      text-decoration-color: var(--color-text);
     }
   }
 
