@@ -2,6 +2,7 @@ import { getCollections } from "../../db/collections";
 import type { ProposalDoc, ProposalStatus, ProposalVoteDoc } from "../../db/models";
 import { notFound } from "../../lib/errors";
 import type { RequestActor } from "../../plugins/auth.plugin";
+import { io } from "../../ws/socket";
 import { notifyEnrolledUsers } from "../notifications/notifications.service";
 import type { ProposalDto } from "./proposals.mapper";
 import { getProposalDto } from "./proposals.service";
@@ -16,42 +17,67 @@ export function getVotingResult(doc: ProposalDoc, votes: ProposalVoteDoc[]): Pro
   return votesFor > votesAgainst ? "approved" : "rejected";
 }
 
+function formatProposalOutcome(status: ProposalStatus): string {
+  if (status === "approved") return "aprovada pela turma";
+  if (status === "rejected") return "rejeitada pela turma";
+  return "encerrada sem quórum";
+}
+
+async function finalizeOpenProposal(doc: ProposalDoc, excludeUserId?: string): Promise<boolean> {
+  const c = getCollections();
+  const votes = await c.proposalVotes.find({ proposalId: doc._id }).toArray();
+  const nextStatus = getVotingResult(doc, votes);
+  const result = await c.proposals.updateOne(
+    { _id: doc._id, status: "open" },
+    { $set: { status: nextStatus, updatedAt: new Date() } }
+  );
+
+  if (result.modifiedCount === 0) return false;
+
+  io.emit("proposal:closed", {
+    proposalId: doc._id.toHexString(),
+    status: nextStatus,
+  });
+
+  const outcomeLabel = formatProposalOutcome(nextStatus);
+  void notifyEnrolledUsers({
+    courseUnitId: doc.courseUnitId,
+    classScope: doc.classScope,
+    excludeUserId,
+    prefKey: "classVotes",
+    type: "proposal_closed",
+    title: `Votação encerrada: ${doc.title}`,
+    body: `A proposta foi ${outcomeLabel}.`,
+    actionLabel: "Ver resultado",
+    actionUrl: "/avaliacoes",
+    relatedEntity: { kind: "proposal", id: doc._id.toHexString() },
+  }).catch((err) => console.error("[notifications] Erro ao notificar fecho de proposta:", err));
+
+  return true;
+}
+
 // Fecha propostas abertas cujo prazo já expirou
 export async function closeExpiredProposals(): Promise<void> {
-  const c = getCollections();
-  const expired = await c.proposals
-    .find({ status: "open", deadlineAt: { $lte: new Date() } })
+  const expired = await getCollections()
+    .proposals.find({ status: "open", deadlineAt: { $lte: new Date() } })
     .toArray();
 
   for (const doc of expired) {
-    const votes = await c.proposalVotes.find({ proposalId: doc._id }).toArray();
-    const nextStatus = getVotingResult(doc, votes);
-    const result = await c.proposals.updateOne(
-      { _id: doc._id, status: "open" },
-      { $set: { status: nextStatus, updatedAt: new Date() } }
-    );
-
-    if (result.modifiedCount > 0) {
-      const outcomeLabel =
-        nextStatus === "approved"
-          ? "aprovada pela turma"
-          : nextStatus === "rejected"
-            ? "rejeitada pela turma"
-            : "encerrada sem quórum";
-
-      void notifyEnrolledUsers({
-        courseUnitId: doc.courseUnitId,
-        classScope: doc.classScope,
-        prefKey: "classVotes",
-        type: "proposal_closed",
-        title: `Votação encerrada: ${doc.title}`,
-        body: `A proposta foi ${outcomeLabel}.`,
-        actionLabel: "Ver resultado",
-        actionUrl: "/avaliacoes",
-        relatedEntity: { kind: "proposal", id: doc._id.toHexString() },
-      }).catch((err) => console.error("[notifications] Erro ao notificar fecho de proposta:", err));
-    }
+    await finalizeOpenProposal(doc);
   }
+}
+
+// Encerra manualmente uma votação aberta (admin), apurando o resultado com os votos atuais
+export async function closeProposal(
+  proposal: ProposalDoc,
+  actor: RequestActor
+): Promise<ProposalDto> {
+  if (proposal.status === "open") {
+    await finalizeOpenProposal(proposal, actor.id);
+  }
+  const dto = await getProposalDto(proposal._id, actor.id);
+  if (!dto) throw notFound("Proposta não encontrada.");
+  return dto;
 }
 
 // Guarda a decisão do docente; se aprovar, atualiza data/hora/semana da avaliação e marca-a oficial
@@ -119,6 +145,17 @@ export async function decideProposal(
     actionUrl: "/avaliacoes",
     relatedEntity: { kind: "proposal", id: proposal._id.toHexString() },
   }).catch((err) => console.error("[notifications] Erro ao notificar decisão docente:", err));
+
+  io.emit("proposal:closed", {
+    proposalId: dto.id,
+    status: dto.status,
+  });
+
+  if (approved) {
+    io.emit("assessment:updated", {
+      assessmentId: proposal.assessmentId.toHexString(),
+    });
+  }
 
   return dto;
 }

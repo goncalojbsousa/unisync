@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { getCollections } from "../../db/collections";
 import type { DelegateElectionDoc } from "../../db/models";
 import { getDb } from "../../db/mongo";
+import { io } from "../../ws/socket";
 import { notifyUsers } from "../notifications/notifications.service";
 
 /** Promove o vencedor da eleição para o papel "delegate" na coleção de utilizadores do Better Auth. */
@@ -83,6 +84,7 @@ export async function finalizeElection(doc: DelegateElectionDoc): Promise<Delega
     relatedEntity: { kind: "election", id: doc._id.toHexString() },
   }).catch((err) => console.error("[elections] Erro ao notificar fecho:", err));
 
+  io.emit("election:closed", { electionId: updated._id.toHexString() });
   return updated;
 }
 

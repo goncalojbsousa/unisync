@@ -2,10 +2,11 @@ import { ObjectId } from "mongodb";
 import { getCollections } from "../../db/collections";
 import type { DelegateElectionDoc, ElectionCandidate } from "../../db/models";
 import { getActiveTermId } from "../../lib/academic";
-import { parseUtcDateTime } from "../../lib/date";
+import { assertValidVotingDeadline } from "../../lib/date";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { parseObjectId } from "../../lib/http";
 import type { RequestActor } from "../../plugins/auth.plugin";
+import { io } from "../../ws/socket";
 import { notifyUsers } from "../notifications/notifications.service";
 import { closeExpiredElections, finalizeElection } from "./elections.lifecycle";
 import { type ElectionDto, toElectionDto } from "./elections.mapper";
@@ -113,11 +114,8 @@ export async function createElection(
     throw badRequest("INVALID_COURSE", "Curso não encontrado.");
   }
 
-  const deadlineAt = parseUtcDateTime(input.deadlineDate, input.deadlineTime);
+  const deadlineAt = assertValidVotingDeadline(input.deadlineDate, input.deadlineTime, "eleição");
   const now = new Date();
-  if (deadlineAt.getTime() <= now.getTime()) {
-    throw badRequest("INVALID_DEADLINE", "O prazo da eleição tem de ser no futuro.");
-  }
 
   const existingOpen = await collections.delegateElections.findOne({
     courseId: course._id,
@@ -183,7 +181,9 @@ export async function createElection(
     }).catch((err) => console.error("[elections] Erro ao notificar abertura:", err));
   }
 
-  return hydrateElection(doc, actor.id);
+  const dto = await hydrateElection(doc, actor.id);
+  io.emit("election:created", { electionId: dto.id });
+  return dto;
 }
 
 /** Adiciona um candidato a uma eleição aberta (auto-candidatura ou por admin/docente). */
@@ -223,7 +223,9 @@ export async function addElectionCandidate(
   );
   if (!updated) throw conflict("ELECTION_CLOSED", "Esta eleição já está encerrada.");
 
-  return hydrateElection(updated, actor.id);
+  const dto = await hydrateElection(updated, actor.id);
+  io.emit("election:updated", { electionId: dto.id });
+  return dto;
 }
 
 /** Regista ou altera o voto único do utilizador numa eleição aberta. */
@@ -257,7 +259,9 @@ export async function voteInElection(
     { upsert: true }
   );
 
-  return hydrateElection(doc, actor.id);
+  const dto = await hydrateElection(doc, actor.id);
+  io.emit("election:updated", { electionId: dto.id });
+  return dto;
 }
 
 /** Encerra uma eleição manualmente e atribui o papel de delegado ao vencedor. */

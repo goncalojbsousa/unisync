@@ -1,7 +1,8 @@
 import { getCollections } from "../../db/collections";
 import { isEnrolledIn, seesAllUnits } from "../../lib/enrollments";
-import { forbidden, notFound } from "../../lib/errors";
+import { conflict, forbidden, notFound } from "../../lib/errors";
 import type { RequestActor } from "../../plugins/auth.plugin";
+import { io } from "../../ws/socket";
 import { notifyEnrolledUsers } from "../notifications/notifications.service";
 import type { AssessmentDto } from "./assessments.mapper";
 import { buildSchedulePatch, hydrateAssessmentDto, requireAssessment } from "./assessments.service";
@@ -18,9 +19,15 @@ async function assertCanActOnAssessment(
   }
 }
 
-// Um aluno confirma que a data está certa (cada aluno conta uma vez; oficial mantém-se oficial)
+// Um aluno confirma que a data está certa (cada aluno conta uma vez; datas oficiais não precisam de confirmação)
 export async function confirmAssessment(id: string, actor: RequestActor): Promise<AssessmentDto> {
   const existing = await requireAssessment(id);
+  if (existing.status === "official") {
+    throw conflict(
+      "ASSESSMENT_OFFICIAL",
+      "Esta data já é oficial. Para propor alteração, abre uma votação."
+    );
+  }
   await assertCanActOnAssessment(actor, existing.courseUnitId, existing.classScope);
 
   const alreadyConfirmed = existing.confirmations.some((item) => item.userId === actor.id);
@@ -33,7 +40,7 @@ export async function confirmAssessment(id: string, actor: RequestActor): Promis
     { _id: existing._id },
     {
       $set: {
-        status: existing.status === "official" ? "official" : "confirmed",
+        status: "confirmed",
         confirmations: nextConfirmations,
         updatedAt: now,
       },
@@ -59,16 +66,23 @@ export async function confirmAssessment(id: string, actor: RequestActor): Promis
     }).catch((err) => console.error("[notifications] Erro ao notificar confirmação:", err));
   }
 
+  io.emit("assessment:updated", { assessmentId: dto.id });
   return dto;
 }
 
-// Um aluno contesta a data (sem duplicar relatos do mesmo aluno nem rebaixar datas oficiais)
+// Um aluno contesta a data (datas oficiais só podem ser alteradas via votação)
 export async function contestAssessment(
   id: string,
   actor: RequestActor,
   reason?: string
 ): Promise<AssessmentDto> {
   const existing = await requireAssessment(id);
+  if (existing.status === "official") {
+    throw conflict(
+      "ASSESSMENT_OFFICIAL",
+      "Esta data já é oficial. Para propor alteração, abre uma votação."
+    );
+  }
   await assertCanActOnAssessment(actor, existing.courseUnitId, existing.classScope);
 
   const now = new Date();
@@ -84,7 +98,7 @@ export async function contestAssessment(
     { _id: existing._id },
     {
       $set: {
-        status: existing.status === "official" ? "official" : "contested",
+        status: "contested",
         reports: nextReports,
         updatedAt: now,
       },
@@ -95,23 +109,22 @@ export async function contestAssessment(
 
   const dto = await hydrateAssessmentDto(updated);
 
-  if (existing.status !== "official") {
-    void notifyEnrolledUsers({
-      courseUnitId: updated.courseUnitId,
-      classScope: updated.classScope,
-      excludeUserId: actor.id,
-      prefKey: "newAssessments",
-      type: "assessment_contested",
-      title: `Data de ${dto.unitAcronym} contestada`,
-      body: trimmedReason
-        ? `${actor.name} reportou: "${trimmedReason}".`
-        : `${actor.name} reportou uma possível alteração em ${dto.title}.`,
-      actionLabel: "Ver avaliação",
-      actionUrl: "/",
-      relatedEntity: { kind: "assessment", id: updated._id.toHexString() },
-    }).catch((err) => console.error("[notifications] Erro ao notificar contestação:", err));
-  }
+  void notifyEnrolledUsers({
+    courseUnitId: updated.courseUnitId,
+    classScope: updated.classScope,
+    excludeUserId: actor.id,
+    prefKey: "newAssessments",
+    type: "assessment_contested",
+    title: `Data de ${dto.unitAcronym} contestada`,
+    body: trimmedReason
+      ? `${actor.name} reportou: "${trimmedReason}".`
+      : `${actor.name} reportou uma possível alteração em ${dto.title}.`,
+    actionLabel: "Ver avaliação",
+    actionUrl: "/",
+    relatedEntity: { kind: "assessment", id: updated._id.toHexString() },
+  }).catch((err) => console.error("[notifications] Erro ao notificar contestação:", err));
 
+  io.emit("assessment:updated", { assessmentId: dto.id });
   return dto;
 }
 
@@ -155,5 +168,6 @@ export async function markAssessmentOfficial(
     relatedEntity: { kind: "assessment", id: updated._id.toHexString() },
   }).catch((err) => console.error("[notifications] Erro ao notificar data oficial:", err));
 
+  io.emit("assessment:updated", { assessmentId: dto.id });
   return dto;
 }

@@ -1,18 +1,15 @@
-import { io, type Socket } from "socket.io-client";
 import { browser } from "$app/environment";
-import { API_URL } from "$lib/config";
 import {
   type AppNotification,
   fetchNotifications,
   markAllNotificationsReadApi,
   markNotificationReadApi,
 } from "$lib/notifications/service";
+import { subscribeRealtimeEvent } from "$lib/realtime/socket";
 
 let items = $state<AppNotification[]>([]);
 let unreadCount = $state(0);
 let hasLoaded = false;
-let socket: Socket | null = null;
-let subscriberCount = 0;
 
 function handleIncomingNotification(incoming: AppNotification) {
   if (items.some((item) => item.id === incoming.id)) return;
@@ -49,21 +46,8 @@ export const notificationsStore = {
   connect(): () => void {
     if (!browser) return () => {};
 
-    subscriberCount += 1;
     void this.load();
-
-    if (!socket) {
-      socket = io(API_URL, { path: "/socket.io/", withCredentials: true });
-      socket.on("notification:new", handleIncomingNotification);
-    }
-
-    return () => {
-      subscriberCount = Math.max(0, subscriberCount - 1);
-      if (subscriberCount === 0 && socket) {
-        socket.disconnect();
-        socket = null;
-      }
-    };
+    return subscribeRealtimeEvent("notification:new", handleIncomingNotification);
   },
 
   async markRead(id: string): Promise<void> {

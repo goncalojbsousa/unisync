@@ -2,7 +2,11 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { ensureIndexes } from "./db/indexes";
 import { connectMongo, disconnectMongo } from "./db/mongo";
+import { closeExpiredElections } from "./modules/elections/elections.lifecycle";
+import { closeExpiredProposals } from "./modules/proposals/proposals.lifecycle";
 import { io, socketEngine } from "./ws/socket";
+
+const EXPIRY_CHECK_INTERVAL_MS = 60_000;
 
 // arranque do servidor: liga ao mongo, cria os indices e abre a porta http
 async function bootstrap() {
@@ -36,9 +40,17 @@ async function bootstrap() {
     }
   );
 
+  // verifica periodicamente votações e eleições expiradas para fechar e emitir em tempo real
+  const expiryTimer = setInterval(() => {
+    void Promise.all([closeExpiredProposals(), closeExpiredElections()]).catch((error) =>
+      console.error("[lifecycle] Erro ao verificar prazos expirados:", error)
+    );
+  }, EXPIRY_CHECK_INTERVAL_MS);
+
   // ao parar o servidor (ctrl+c) fecha o socket.io e a ligacao ao mongo
   const shutdown = async (signal: string) => {
     console.log(`\n[api] A encerrar servidor (${signal})...`);
+    clearInterval(expiryTimer);
     await io.close();
     await disconnectMongo();
     process.exit(0);

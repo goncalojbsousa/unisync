@@ -7,11 +7,17 @@ import type {
   ProposalVoteDoc,
 } from "../../db/models";
 import { getActiveTermId, getCourseUnitMap } from "../../lib/academic";
-import { getSemesterWeekFromDateIso, parseUtcDateTime, toTimeString } from "../../lib/date";
+import {
+  assertValidVotingDeadline,
+  getSemesterWeekFromDateIso,
+  parseUtcDateTime,
+  toTimeString,
+} from "../../lib/date";
 import { countEnrolled, getActorScopeFilter, isEnrolledIn } from "../../lib/enrollments";
-import { badRequest, notFound } from "../../lib/errors";
+import { notFound } from "../../lib/errors";
 import { parseObjectId } from "../../lib/http";
 import type { RequestActor } from "../../plugins/auth.plugin";
+import { io } from "../../ws/socket";
 import { mapAssessmentTypeToLabel } from "../assessments/assessments.mapper";
 import { notifyEnrolledUsers } from "../notifications/notifications.service";
 import { closeExpiredProposals } from "./proposals.lifecycle";
@@ -96,11 +102,8 @@ export async function createProposal(
   assessment: AssessmentDoc,
   actor: RequestActor
 ): Promise<ProposalDto> {
-  const deadlineAt = parseUtcDateTime(input.deadlineDate, input.deadlineTime);
+  const deadlineAt = assertValidVotingDeadline(input.deadlineDate, input.deadlineTime, "votação");
   const now = new Date();
-  if (deadlineAt.getTime() <= now.getTime()) {
-    throw badRequest("INVALID_DEADLINE", "O prazo da votação tem de ser no futuro.");
-  }
 
   const c = getCollections();
   const unit = await c.courseUnits.findOne({ _id: assessment.courseUnitId });
@@ -167,7 +170,9 @@ export async function createProposal(
     relatedEntity: { kind: "proposal", id: doc._id.toHexString() },
   }).catch((err) => console.error("[notifications] Erro ao notificar proposta aberta:", err));
 
-  return (await getProposalDto(doc._id, actor.id)) as ProposalDto;
+  const dto = (await getProposalDto(doc._id, actor.id)) as ProposalDto;
+  io.emit("proposal:created", { proposalId: dto.id });
+  return dto;
 }
 
 // Regista ou atualiza o voto do aluno (upsert)
@@ -203,4 +208,5 @@ export async function deleteProposal(proposalId: ObjectId): Promise<void> {
   const c = getCollections();
   await c.proposals.deleteOne({ _id: proposalId });
   await c.proposalVotes.deleteMany({ proposalId });
+  io.emit("proposal:deleted", { proposalId: proposalId.toHexString() });
 }

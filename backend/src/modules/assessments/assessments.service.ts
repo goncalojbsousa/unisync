@@ -18,6 +18,7 @@ import { getActorScopeFilter } from "../../lib/enrollments";
 import { badRequest, notFound } from "../../lib/errors";
 import { parseObjectId } from "../../lib/http";
 import type { RequestActor } from "../../plugins/auth.plugin";
+import { io } from "../../ws/socket";
 import {
   checkAndNotifyCriticalWeek,
   notifyEnrolledUsers,
@@ -116,6 +117,7 @@ export async function createAssessment(
   const trimmedSource = input.sourceValue.trim();
 
   const now = new Date();
+  const isOfficial = actor.role === "teacher";
   const doc: AssessmentDoc = {
     _id: new ObjectId(),
     courseUnitId: unit._id,
@@ -133,7 +135,8 @@ export async function createAssessment(
       note: dbSourceType !== "moodle_link" ? trimmedSource : undefined,
       label: trimmedSource,
     },
-    status: "pending",
+    status: isOfficial ? "official" : "pending",
+    ...(isOfficial ? { officialConfirmedBy: actor.id, officialConfirmedAt: now } : {}),
     createdBy: actor.id,
     confirmations: [],
     reports: [],
@@ -159,7 +162,9 @@ export async function createAssessment(
     checkAndNotifyCriticalWeek(unit._id, classScope, doc.weekNumber),
   ]).catch((err) => console.error("[notifications] Erro ao notificar nova avaliação:", err));
 
-  return toAssessmentDto(doc, unit);
+  const dto = toAssessmentDto(doc, unit);
+  io.emit("assessment:created", { assessmentId: dto.id });
+  return dto;
 }
 
 // Edita os campos principais de uma avaliação (docente ou admin)
@@ -210,10 +215,13 @@ export async function updateAssessment(
   );
   if (!updated) throw notFound("Avaliação não encontrada.");
 
-  return hydrateAssessmentDto(updated, unit);
+  const dto = await hydrateAssessmentDto(updated, unit);
+  io.emit("assessment:updated", { assessmentId: dto.id });
+  return dto;
 }
 
 // Remove uma avaliação pelo ObjectId
 export async function deleteAssessment(assessmentId: ObjectId): Promise<void> {
   await getCollections().assessments.deleteOne({ _id: assessmentId });
+  io.emit("assessment:deleted", { assessmentId: assessmentId.toHexString() });
 }

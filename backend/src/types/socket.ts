@@ -8,6 +8,22 @@ export interface ProposalVotesPayload {
   votesAbstain: number;
 }
 
+// evento leve para sincronizacao de avaliacoes em tempo real
+export interface AssessmentEventPayload {
+  assessmentId: string;
+}
+
+// evento leve para sincronizacao de propostas em tempo real
+export interface ProposalEventPayload {
+  proposalId: string;
+  status?: string;
+}
+
+// evento leve para sincronizacao de eleicoes em tempo real
+export interface ElectionEventPayload {
+  electionId: string;
+}
+
 // notificacao enviada em tempo real para um utilizador especifico
 export interface NotificationPayload {
   id: string;
@@ -23,7 +39,16 @@ export interface NotificationPayload {
 // eventos que o servidor envia aos clientes
 export interface ServerToClientEvents {
   "system:pong": (payload: { timestamp: string }) => void;
+  "assessment:created": (payload: AssessmentEventPayload) => void;
+  "assessment:updated": (payload: AssessmentEventPayload) => void;
+  "assessment:deleted": (payload: AssessmentEventPayload) => void;
+  "proposal:created": (payload: ProposalEventPayload) => void;
   "proposal:votes": (payload: ProposalVotesPayload) => void;
+  "proposal:closed": (payload: ProposalEventPayload) => void;
+  "proposal:deleted": (payload: ProposalEventPayload) => void;
+  "election:created": (payload: ElectionEventPayload) => void;
+  "election:updated": (payload: ElectionEventPayload) => void;
+  "election:closed": (payload: ElectionEventPayload) => void;
   "notification:new": (payload: NotificationPayload) => void;
 }
 

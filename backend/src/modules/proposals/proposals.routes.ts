@@ -5,7 +5,7 @@ import { idParamsSchema } from "../../lib/http";
 import { authPlugin, hasRole } from "../../plugins/auth.plugin";
 import { io } from "../../ws/socket";
 import { requireAssessment } from "../assessments/assessments.service";
-import { decideProposal } from "./proposals.lifecycle";
+import { closeProposal, decideProposal } from "./proposals.lifecycle";
 import {
   createProposalBodySchema,
   decideProposalBodySchema,
@@ -66,6 +66,23 @@ export const proposalsRoutes = new Elysia({ prefix: "/proposals", tags: ["Propos
       params: idParamsSchema,
       body: voteProposalBodySchema,
       detail: { summary: "Registar ou atualizar voto (alunos inscritos, votação aberta)" },
+    }
+  )
+  .post(
+    "/:id/close",
+    async ({ params, actor }) => {
+      const proposal = await requireProposal(params.id);
+      if (proposal.status !== "open") {
+        throw conflict("VOTING_CLOSED", "A votação desta proposta já terminou.");
+      }
+
+      const closed = await closeProposal(proposal, actor);
+      return { data: closed };
+    },
+    {
+      requireRoles: ["admin"],
+      params: idParamsSchema,
+      detail: { summary: "Encerrar manualmente uma votação aberta (admin)" },
     }
   )
   .post(

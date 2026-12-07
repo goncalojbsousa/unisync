@@ -94,6 +94,30 @@ export function parseDateAndOptionalTime(
   return { date: parseUtcDateTime(dateIso, "12:00"), hasTime: false };
 }
 
+// Duração máxima permitida para votações de propostas e eleições de delegado (14 dias)
+export const MAX_VOTING_DURATION_DAYS = 14;
+export const MAX_VOTING_DURATION_MS = MAX_VOTING_DURATION_DAYS * 86_400_000;
+
+// Valida se o prazo limite de uma votação/eleição está no futuro e dentro do limite máximo
+export function assertValidVotingDeadline(
+  deadlineDate: string,
+  deadlineTime: string,
+  entityLabel: string
+): Date {
+  const deadlineAt = parseUtcDateTime(deadlineDate, deadlineTime);
+  const nowMs = Date.now();
+  if (deadlineAt.getTime() <= nowMs) {
+    throw badRequest("INVALID_DEADLINE", `O prazo da ${entityLabel} tem de ser no futuro.`);
+  }
+  if (deadlineAt.getTime() - nowMs > MAX_VOTING_DURATION_MS) {
+    throw badRequest(
+      "DEADLINE_TOO_FAR",
+      `O prazo máximo de uma ${entityLabel} é de ${MAX_VOTING_DURATION_DAYS} dias a partir de agora.`
+    );
+  }
+  return deadlineAt;
+}
+
 // Calcula a semana do semestre (1 a 15) a partir de uma data YYYY-MM-DD
 export function getSemesterWeekFromDateIso(dateIso: string): number {
   if (!isValidDateIso(dateIso)) {
