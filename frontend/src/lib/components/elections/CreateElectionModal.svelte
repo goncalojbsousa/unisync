@@ -3,7 +3,14 @@
   import SelectInput from "$lib/components/ui/SelectInput.svelte";
   import SplitModal from "$lib/components/ui/SplitModal.svelte";
   import type { CreateElectionPayload } from "$lib/elections/service";
-  import { getFutureDateIso } from "$lib/utils/dates";
+  import {
+    getFutureDateIso,
+    MAX_VOTING_DURATION_DAYS,
+    validateVotingDeadline,
+  } from "$lib/utils/dates";
+
+  const minDeadlineDate = getFutureDateIso(0);
+  const maxDeadlineDate = getFutureDateIso(MAX_VOTING_DURATION_DAYS);
 
   interface Props {
     open: boolean;
@@ -50,8 +57,9 @@
     event.preventDefault();
     localError = null;
 
-    if (!deadlineDate) {
-      localError = "Indica a data de encerramento da eleição.";
+    const deadlineError = validateVotingDeadline(deadlineDate, deadlineTime || "18:00", "eleição");
+    if (deadlineError) {
+      localError = deadlineError;
       return;
     }
 
@@ -109,6 +117,8 @@
           id="election-deadline-date"
           type="date"
           class="native-input"
+          min={minDeadlineDate}
+          max={maxDeadlineDate}
           required
           bind:value={deadlineDate}
         >

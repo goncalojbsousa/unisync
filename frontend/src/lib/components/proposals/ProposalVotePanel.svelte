@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { formatWeekdayDate as shortDate } from "$lib/calendar/week";
   import Button from "$lib/components/ui/Button.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import type { DashboardAssessment } from "$lib/dashboard/data";
   import {
+    formatProposalCountdown,
     formatShortProposalDate,
     getProposalMinQuorumVotes,
     getProposalTotalVotes,
@@ -18,10 +20,14 @@
     totalCount?: number;
     pendingAssessments?: DashboardAssessment[];
     concludedCount?: number;
+    canClose?: boolean;
+    isClosing?: boolean;
     onPrev?: () => void;
     onNext?: () => void;
     onVote?: (choice: ProposalVoteChoice) => void;
+    onCloseProposal?: () => void;
     onOpenProposal?: () => void;
+    onSelectPending?: (assessment: DashboardAssessment) => void;
     onViewConcluded?: () => void;
   }
 
@@ -31,17 +37,39 @@
     totalCount = 0,
     pendingAssessments = [],
     concludedCount = 0,
+    canClose = false,
+    isClosing = false,
     onPrev,
     onNext,
     onVote,
+    onCloseProposal,
     onOpenProposal,
+    onSelectPending,
     onViewConcluded,
   }: Props = $props();
+
+  let nowMs = $state(Date.now());
+  let confirmingClose = $state(false);
+
+  onMount(() => {
+    const timer = setInterval(() => {
+      nowMs = Date.now();
+    }, 30_000);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    void proposal?.id;
+    confirmingClose = false;
+  });
 
   const totalVotes = $derived(proposal ? getProposalTotalVotes(proposal) : 0);
   const minQuorum = $derived(proposal ? getProposalMinQuorumVotes(proposal) : 0);
   const eligible = $derived(Math.max(1, proposal?.eligibleVotersCount ?? 1));
   const participation = $derived(Math.round((totalVotes / eligible) * 100));
+  const countdownLabel = $derived(
+    proposal ? formatProposalCountdown(proposal.deadlineDate, proposal.deadlineTime, nowMs) : ""
+  );
   const share = (votes: number) => `${Math.min(100, (votes / eligible) * 100)}%`;
 </script>
 
@@ -49,8 +77,11 @@
   {#if proposal}
     <div class="p-top">
       <MonoLabel tone="mid" dot>Votação aberta</MonoLabel>
-      <span class="deadline">
-        Fecha {formatShortProposalDate(proposal.deadlineDate, proposal.deadlineTime)}
+      <span
+        class="deadline"
+        title={`Prazo: ${formatShortProposalDate(proposal.deadlineDate, proposal.deadlineTime)}`}
+      >
+        {countdownLabel}
       </span>
     </div>
 
@@ -153,6 +184,54 @@
       </div>
       <p class="my-vote">O teu voto: <b>{getVoteChoiceLabel(proposal.userVote)}</b></p>
     {/if}
+
+    {#if canClose && onCloseProposal}
+      <div class="admin-close">
+        {#if confirmingClose}
+          <p class="close-warning">
+            Encerrar agora apura o resultado com os {totalVotes}
+            {totalVotes === 1 ? "voto atual" : "votos atuais"}.
+          </p>
+          <div class="close-confirm-row">
+            <Button
+              variant="ghost"
+              size="sm"
+              fullWidth
+              disabled={isClosing}
+              onclick={() => {
+                confirmingClose = false;
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="dark"
+              size="sm"
+              fullWidth
+              loading={isClosing}
+              onclick={() => {
+                confirmingClose = false;
+                onCloseProposal();
+              }}
+            >
+              Confirmar
+            </Button>
+          </div>
+        {:else}
+          <Button
+            variant="ghost"
+            size="sm"
+            fullWidth
+            disabled={isClosing}
+            onclick={() => {
+              confirmingClose = true;
+            }}
+          >
+            Encerrar votação agora
+          </Button>
+        {/if}
+      </div>
+    {/if}
   {:else}
     <div class="p-top">
       <MonoLabel>Votações</MonoLabel>
@@ -179,10 +258,23 @@
         </MonoLabel>
       </div>
       {#each pendingAssessments as item (item.id)}
-        <div class="pend-i">
-          <strong>{item.title} · {item.unitAcronym}</strong>
-          <span>{shortDate(item.date)}</span>
-        </div>
+        {@const label = item.title.startsWith(item.unitAcronym)
+          ? item.title
+          : `${item.title} · ${item.unitAcronym}`}
+        {#if onSelectPending}
+          <button type="button" class="pend-i is-clickable" onclick={() => onSelectPending(item)}>
+            <strong>{label}</strong>
+            <span class="pend-right">
+              <span>{shortDate(item.date)}</span>
+              <span class="pend-arrow" aria-hidden="true">›</span>
+            </span>
+          </button>
+        {:else}
+          <div class="pend-i">
+            <strong>{label}</strong>
+            <span>{shortDate(item.date)}</span>
+          </div>
+        {/if}
       {/each}
     {/if}
 
@@ -403,6 +495,28 @@
     color: var(--color-text);
   }
 
+  .admin-close {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .close-warning {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    line-height: 1.45;
+  }
+
+  .close-confirm-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+
   .pend {
     margin-top: auto;
     padding-top: var(--space-10);
@@ -417,9 +531,23 @@
     border-bottom: 1px solid var(--color-border);
   }
 
+  .pend-i.is-clickable {
+    width: calc(100% + var(--space-4));
+    margin: 0 calc(var(--space-2) * -1);
+    padding: 0.8125rem var(--space-2);
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+  }
+
   .pend-i strong {
     font-size: var(--text-sm);
     font-weight: 700;
+    color: var(--color-text);
   }
 
   .pend-i span {
@@ -427,6 +555,29 @@
     font-size: var(--text-xs);
     color: var(--color-text-muted);
     white-space: nowrap;
+  }
+
+  .pend-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .pend-arrow {
+    font-size: var(--text-base);
+    line-height: 1;
+    transition: transform var(--transition-fast);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pend-i.is-clickable:hover {
+      background-color: var(--color-surface);
+    }
+
+    .pend-i.is-clickable:hover .pend-arrow {
+      transform: translateX(2px);
+      color: var(--color-text);
+    }
   }
 
   .concluded {

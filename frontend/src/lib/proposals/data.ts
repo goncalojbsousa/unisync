@@ -76,6 +76,37 @@ export function getVoteChoiceLabel(choice: ProposalVoteChoice | null): string {
   return "Ainda não votaste";
 }
 
+export function formatProposalCountdown(
+  deadlineDate: string,
+  deadlineTime: string,
+  nowMs = Date.now()
+): string {
+  const time = deadlineTime || "23:59";
+  const targetMs = new Date(`${deadlineDate}T${time}:00Z`).getTime();
+  if (Number.isNaN(targetMs)) {
+    return `Fecha ${formatShortProposalDate(deadlineDate, deadlineTime)}`;
+  }
+
+  const diffMs = targetMs - nowMs;
+  if (diffMs <= 0) return "Prazo terminado";
+
+  const totalMinutes = Math.floor(diffMs / 60_000);
+  if (totalMinutes < 1) return "Termina em < 1 min";
+  if (totalMinutes < 60) return `Termina em ${totalMinutes} min`;
+
+  const totalHours = Math.floor(totalMinutes / 60);
+  const remMinutes = totalMinutes % 60;
+  if (totalHours < 24) {
+    return remMinutes > 0
+      ? `Termina em ${totalHours}h ${remMinutes}m`
+      : `Termina em ${totalHours}h`;
+  }
+
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  return remHours > 0 ? `Termina em ${days}d ${remHours}h` : `Termina em ${days}d`;
+}
+
 export function getProposalTotalVotes(proposal: ProposalItem): number {
   return proposal.votesFor + proposal.votesAgainst + proposal.votesAbstain;
 }

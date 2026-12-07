@@ -94,8 +94,33 @@ export function formatShortDayMonth(dateIso: string, time?: string): string {
   return time ? `${base} · ${time}` : base;
 }
 
+/** Duração máxima permitida para votações de propostas e eleições (em dias). */
+export const MAX_VOTING_DURATION_DAYS = 14;
+
 /** Devolve uma data futura em YYYY-MM-DD (ex.: hoje + 3 dias) para prazos por defeito. */
 export function getFutureDateIso(daysAhead: number): string {
   const target = new Date(Date.now() + daysAhead * 86_400_000);
   return formatDateIsoUtc(target);
+}
+
+/** Valida data e hora limite de uma votação ou eleição. Devolve mensagem de erro ou null. */
+export function validateVotingDeadline(
+  deadlineDate: string,
+  deadlineTime: string,
+  entityLabel: string
+): string | null {
+  if (!deadlineDate) {
+    return `Indica a data de encerramento da ${entityLabel}.`;
+  }
+  const deadlineMs = new Date(`${deadlineDate}T${deadlineTime || "18:00"}:00Z`).getTime();
+  const nowMs = Date.now();
+  const maxMs = MAX_VOTING_DURATION_DAYS * 86_400_000;
+
+  if (Number.isNaN(deadlineMs) || deadlineMs <= nowMs) {
+    return `O prazo da ${entityLabel} tem de ser no futuro.`;
+  }
+  if (deadlineMs - nowMs > maxMs) {
+    return `O prazo máximo da ${entityLabel} é de ${MAX_VOTING_DURATION_DAYS} dias.`;
+  }
+  return null;
 }

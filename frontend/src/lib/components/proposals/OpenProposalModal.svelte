@@ -15,19 +15,36 @@
   } from "$lib/dashboard/timeline";
   import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
   import { buildProposalCandidates, validateAndBuildProposal } from "$lib/proposals/proposal-form";
-  import { getFutureDateIso } from "$lib/utils/dates";
+  import { getFutureDateIso, MAX_VOTING_DURATION_DAYS } from "$lib/utils/dates";
 
   interface Props {
     open: boolean;
     assessments: DashboardAssessment[];
     authorName: string;
+    initialAssessmentId?: string | null;
     onClose: () => void;
     onCreate: (proposal: ProposalItem) => void;
   }
 
   const QUORUM_PRESETS = ["50", "60", "75"] as const;
+  const DEADLINE_PRESETS = [
+    { days: 1, label: "24h" },
+    { days: 3, label: "3d" },
+    { days: 7, label: "7d" },
+    { days: MAX_VOTING_DURATION_DAYS, label: "14d" },
+  ] as const;
 
-  let { open, assessments, authorName, onClose, onCreate }: Props = $props();
+  const minDeadlineDate = getFutureDateIso(0);
+  const maxDeadlineDate = getFutureDateIso(MAX_VOTING_DURATION_DAYS);
+
+  let {
+    open,
+    assessments,
+    authorName,
+    initialAssessmentId = null,
+    onClose,
+    onCreate,
+  }: Props = $props();
 
   const candidates = $derived(buildProposalCandidates(assessments));
   const candidateOptions = $derived(
@@ -43,7 +60,10 @@
   let errorMessage = $state<string | null>(null);
 
   $effect(() => {
-    if (open && (!selectedCandidateId || !candidates.some((c) => c.id === selectedCandidateId))) {
+    if (!open) return;
+    if (initialAssessmentId && candidates.some((c) => c.id === initialAssessmentId)) {
+      selectedCandidateId = initialAssessmentId;
+    } else if (!selectedCandidateId || !candidates.some((c) => c.id === selectedCandidateId)) {
       selectedCandidateId = candidates[0]?.id ?? "";
     }
   });
@@ -213,13 +233,32 @@
 
     <div class="two-cols">
       <div class="native-field">
-        <label class="field-label" for="proposal-deadline">
-          Prazo da votação (data) <span aria-hidden="true">*</span>
-        </label>
+        <div class="field-label-row">
+          <label class="field-label" for="proposal-deadline">
+            Prazo limite <span aria-hidden="true">*</span>
+          </label>
+          <div class="quorum-presets">
+            {#each DEADLINE_PRESETS as preset (preset.days)}
+              {@const presetIso = getFutureDateIso(preset.days)}
+              <button
+                type="button"
+                class="preset-btn"
+                class:active={deadlineDate === presetIso}
+                onclick={() => {
+                  deadlineDate = presetIso;
+                }}
+              >
+                {preset.label}
+              </button>
+            {/each}
+          </div>
+        </div>
         <input
           id="proposal-deadline"
           type="date"
           class="native-input"
+          min={minDeadlineDate}
+          max={maxDeadlineDate}
           bind:value={deadlineDate}
           required
         >
@@ -227,7 +266,7 @@
 
       <div class="native-field">
         <label class="field-label" for="proposal-deadline-time">
-          Hora limite <span aria-hidden="true">*</span>
+          Hora limite (máx. {MAX_VOTING_DURATION_DAYS} dias) <span aria-hidden="true">*</span>
         </label>
         <input
           id="proposal-deadline-time"

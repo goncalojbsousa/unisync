@@ -1,6 +1,6 @@
 import type { AssessmentType, DashboardAssessment } from "$lib/dashboard/data";
 import { createNewProposal, formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
-import { getFutureDateIso } from "$lib/utils/dates";
+import { getFutureDateIso, validateVotingDeadline } from "$lib/utils/dates";
 
 export interface AssessmentCandidate {
   id: string;
@@ -55,6 +55,17 @@ export function validateAndBuildProposal(input: {
     return { ok: false, error: "O quórum mínimo deve estar entre 10% e 100%." };
   }
 
+  const resolvedDeadlineDate = input.deadlineDate || getFutureDateIso(3);
+  const resolvedDeadlineTime = input.deadlineTime || "18:00";
+  const deadlineError = validateVotingDeadline(
+    resolvedDeadlineDate,
+    resolvedDeadlineTime,
+    "votação"
+  );
+  if (deadlineError) {
+    return { ok: false, error: deadlineError };
+  }
+
   return {
     ok: true,
     proposal: createNewProposal({
@@ -68,8 +79,8 @@ export function validateAndBuildProposal(input: {
       proposedDate: input.proposedDate,
       proposedTime: input.selectedCandidate.time,
       justification: input.justification,
-      deadlineDate: input.deadlineDate || getFutureDateIso(3),
-      deadlineTime: input.deadlineTime || "18:00",
+      deadlineDate: resolvedDeadlineDate,
+      deadlineTime: resolvedDeadlineTime,
       quorumPercent: parsedQuorum,
       authorName: input.authorName || "Delegado(a)",
     }),

@@ -34,6 +34,13 @@ export async function voteProposalApi(
   return response.data;
 }
 
+export async function closeProposalApi(id: string): Promise<ProposalItem> {
+  const response = await apiRequest<ProposalItem>(`/proposals/${id}/close`, {
+    method: "POST",
+  });
+  return response.data;
+}
+
 export async function decideProposalApi(
   id: string,
   approved: boolean,

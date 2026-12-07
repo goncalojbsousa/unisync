@@ -34,8 +34,14 @@
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
   import type { ProposalItem, ProposalVoteChoice } from "$lib/proposals/data";
-  import { applyVotesUpdate, subscribeToProposalVotes } from "$lib/proposals/live";
-  import { createProposalApi, fetchProposals, voteProposalApi } from "$lib/proposals/service";
+  import { applyVotesUpdate } from "$lib/proposals/live";
+  import {
+    closeProposalApi,
+    createProposalApi,
+    fetchProposals,
+    voteProposalApi,
+  } from "$lib/proposals/service";
+  import { subscribeAssessmentChanges, subscribeProposalChanges } from "$lib/realtime/socket";
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
   let assessments = $state<DashboardAssessment[]>([]);
@@ -48,12 +54,42 @@
   let selectedConcludedId = $state<string | null>(null);
   let isAddAssessmentOpen = $state(false);
   let isOpenProposalOpen = $state(false);
+  let proposalInitialAssessmentId = $state<string | null>(null);
+  let isClosingProposal = $state(false);
 
-  onMount(() =>
-    subscribeToProposalVotes((update) => {
-      proposals = applyVotesUpdate(proposals, update);
-    })
-  );
+  async function refreshAssessments() {
+    try {
+      assessments = await fetchAssessments();
+    } catch (err) {
+      console.error("[avaliacoes] Erro ao sincronizar avaliações:", err);
+    }
+  }
+
+  async function refreshProposals() {
+    try {
+      proposals = await fetchProposals();
+    } catch (err) {
+      console.error("[avaliacoes] Erro ao sincronizar propostas:", err);
+    }
+  }
+
+  onMount(() => {
+    const unsubAssessments = subscribeAssessmentChanges(() => {
+      void refreshAssessments();
+    });
+    const unsubProposals = subscribeProposalChanges({
+      onVotes: (update) => {
+        proposals = applyVotesUpdate(proposals, update);
+      },
+      onLifecycleChange: () => {
+        void refreshProposals();
+      },
+    });
+    return () => {
+      unsubAssessments();
+      unsubProposals();
+    };
+  });
 
   onMount(async () => {
     profile = loadOnboardingState();
@@ -77,6 +113,7 @@
   }
 
   const canOpenProposal = $derived(userHasRole(page.data.user, "delegate", "admin"));
+  const isAdmin = $derived(userHasRole(page.data.user, "admin"));
   const openProposals = $derived(proposals.filter((item) => item.status === "open"));
   const concludedProposals = $derived(proposals.filter((item) => item.status !== "open"));
 
@@ -170,6 +207,21 @@
     }
   }
 
+  async function handleCloseProposal() {
+    if (!activeOpenProposal || isClosingProposal) return;
+    isClosingProposal = true;
+    actionError = null;
+    try {
+      const closed = await closeProposalApi(activeOpenProposal.id);
+      proposals = proposals.map((item) => (item.id === closed.id ? closed : item));
+    } catch (err) {
+      console.error("[avaliacoes] Erro ao encerrar votação:", err);
+      actionError = err instanceof Error ? err.message : "Não foi possível encerrar a votação.";
+    } finally {
+      isClosingProposal = false;
+    }
+  }
+
   async function handleConfirmAssessment(id: string) {
     actionError = null;
     try {
@@ -201,7 +253,7 @@
   courseLabel={courseHeader}
   userName={profile.userName}
   unitsCount={tracks.length}
-  assessmentsCount={upcoming.length}
+  assessmentsCount={assessments.length}
   bleed
   secondaryAction={canOpenProposal
     ? {
@@ -291,9 +343,15 @@
       totalCount={openProposals.length}
       {pendingAssessments}
       concludedCount={concludedProposals.length}
+      canClose={isAdmin}
+      isClosing={isClosingProposal}
       onPrev={() => stepOpenProposal(-1)}
       onNext={() => stepOpenProposal(1)}
       onVote={handleVote}
+      onCloseProposal={handleCloseProposal}
+      onSelectPending={(assessment) => {
+        activeAssessmentId = assessment.id;
+      }}
       onOpenProposal={canOpenProposal
         ? () => {
             isOpenProposalOpen = true;
@@ -316,14 +374,23 @@
   }}
   onConfirm={handleConfirmAssessment}
   onContest={handleContestAssessment}
+  onProposeChange={canOpenProposal
+    ? (target) => {
+        activeAssessmentId = null;
+        proposalInitialAssessmentId = target.id;
+        isOpenProposalOpen = true;
+      }
+    : undefined}
 />
 
 <OpenProposalModal
   open={isOpenProposalOpen}
   {assessments}
   authorName={profile.userName}
+  initialAssessmentId={proposalInitialAssessmentId}
   onClose={() => {
     isOpenProposalOpen = false;
+    proposalInitialAssessmentId = null;
   }}
   onCreate={handleCreateProposal}
 />
