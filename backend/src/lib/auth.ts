@@ -3,6 +3,7 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import { env } from "../config/env";
+import { getCollections } from "../db/collections";
 import { getDb } from "../db/mongo";
 
 // so emails deste dominio podem criar conta
@@ -32,11 +33,24 @@ export const auth = betterAuth({
               message: `Email não permitido. Utiliza um endereço terminado em ${INSTITUTIONAL_EMAIL_DOMAIN}.`,
             });
           }
+          // a foto so pode ser definida pela rota /me/avatar, que valida a imagem
+          return { data: { ...user, image: null } };
+        },
+      },
+      delete: {
+        after: async (user) => {
+          await getCollections().avatars.deleteOne({ _id: user.id });
         },
       },
       update: {
-        // garante que a alteracao de email tambem respeita o dominio institucional
         before: async (user) => {
+          if (user.image !== undefined) {
+            throw new APIError("BAD_REQUEST", {
+              code: "IMAGE_NOT_ALLOWED",
+              message: "Altera a fotografia na página de Perfil.",
+            });
+          }
+          // garante que a alteracao de email tambem respeita o dominio institucional
           if (
             typeof user.email === "string" &&
             !user.email.toLowerCase().endsWith(INSTITUTIONAL_EMAIL_DOMAIN)

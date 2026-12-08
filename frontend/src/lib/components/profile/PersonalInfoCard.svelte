@@ -5,15 +5,17 @@
     getNameError,
     getStudentNumberError,
   } from "$lib/auth/validation";
+  import AvatarEditor from "$lib/components/profile/AvatarEditor.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import SelectInput from "$lib/components/ui/SelectInput.svelte";
   import Switch from "$lib/components/ui/Switch.svelte";
   import TextInput from "$lib/components/ui/TextInput.svelte";
-  import { getCourseLabel, getUserInitials } from "$lib/onboarding/catalog";
+  import { getCourseLabel } from "$lib/onboarding/catalog";
 
   interface Props {
     userName: string;
+    userImage: string | null;
     studentNumber: string;
     email: string;
     courseId: string;
@@ -34,6 +36,7 @@
 
   let {
     userName,
+    userImage,
     studentNumber,
     email,
     courseId,
@@ -54,7 +57,6 @@
   let draftYear = $state("3");
   let formError = $state<string | null>(null);
 
-  const initials = $derived(getUserInitials(userName));
   const courseLabel = $derived(getCourseLabel(courseId));
 
   function startEditing() {
@@ -98,7 +100,7 @@
 
 <section class="band" aria-label="Dados pessoais">
   <div class="who">
-    <span class="av" aria-hidden="true">{initials}</span>
+    <AvatarEditor {userName} {userImage} />
     <div class="who-copy">
       <span class="eyebrow">
         PERFIL DE ESTUDANTE · {unitsCount} {unitsCount === 1 ? "UC ATIVA" : "UCS ATIVAS"}
@@ -194,20 +196,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-4);
-  }
-
-  .av {
-    width: 3.5rem;
-    height: 3.5rem;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-text);
-    color: var(--color-primary);
-    display: grid;
-    place-items: center;
-    font-family: var(--font-mono);
-    font-size: 1.1875rem;
-    font-weight: 700;
-    flex-shrink: 0;
   }
 
   .who-copy {
@@ -338,12 +326,6 @@
     .who {
       flex-wrap: nowrap;
       gap: var(--space-6);
-    }
-
-    .av {
-      width: 4.5rem;
-      height: 4.5rem;
-      font-size: var(--text-xl);
     }
 
     h1 {

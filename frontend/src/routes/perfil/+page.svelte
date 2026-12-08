@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { authClient } from "$lib/auth/client";
+  import { getUserImage } from "$lib/auth/roles";
   import { logoutSession } from "$lib/auth/service";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
@@ -137,6 +139,7 @@
   <div class="profile">
     <PersonalInfoCard
       userName={profile.userName}
+      userImage={getUserImage(page.data.user)}
       studentNumber={profile.studentNumber}
       email={profile.email}
       courseId={profile.courseId}

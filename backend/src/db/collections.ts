@@ -3,6 +3,7 @@ import type {
   AcademicTermDoc,
   AssessmentCommentDoc,
   AssessmentDoc,
+  AvatarDoc,
   CourseDoc,
   CourseUnitDoc,
   DelegateElectionDoc,
@@ -30,6 +31,7 @@ export const COLLECTIONS = {
   delegateElectionVotes: "delegate_election_votes",
   notifications: "notifications",
   notificationPreferences: "notification_preferences",
+  avatars: "avatars",
 } as const;
 
 // colecoes ja tipadas com o modelo de cada documento
@@ -46,6 +48,7 @@ export interface UniSyncCollections {
   delegateElectionVotes: Collection<DelegateElectionVoteDoc>;
   notifications: Collection<NotificationDoc>;
   notificationPreferences: Collection<NotificationPrefsDoc>;
+  avatars: Collection<AvatarDoc>;
 }
 
 // atalho para aceder a todas as colecoes com tipos
@@ -68,5 +71,6 @@ export function getCollections(db: Db = getDb()): UniSyncCollections {
     notificationPreferences: db.collection<NotificationPrefsDoc>(
       COLLECTIONS.notificationPreferences
     ),
+    avatars: db.collection<AvatarDoc>(COLLECTIONS.avatars),
   };
 }
