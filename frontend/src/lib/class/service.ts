@@ -5,6 +5,7 @@ export interface ClassMember {
   name: string;
   email: string;
   role: string;
+  image: string | null;
   isCurrentUser: boolean;
   studentNumber: string | null;
   courseId: string | null;

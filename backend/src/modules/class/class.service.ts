@@ -3,6 +3,7 @@ import { getCollections } from "../../db/collections";
 import type { CourseDoc, CourseUnitDoc, EnrollmentDoc } from "../../db/models";
 import { getDb } from "../../db/mongo";
 import { getActiveTermId } from "../../lib/academic";
+import { getUserId, userIdFilter } from "../../lib/users";
 import type { RequestActor } from "../../plugins/auth.plugin";
 
 export interface ClassMemberDto {
@@ -10,6 +11,7 @@ export interface ClassMemberDto {
   name: string;
   email: string;
   role: string;
+  image: string | null;
   isCurrentUser: boolean;
   studentNumber: string | null;
   courseId: string | null;
@@ -59,17 +61,11 @@ interface RawUserDoc {
   name?: string;
   email?: string;
   role?: string;
+  image?: string | null;
   studentNumber?: string;
   courseId?: string;
   curricularYear?: number;
   isWorkingStudent?: boolean;
-}
-
-function getUserId(doc: RawUserDoc): string {
-  if (typeof doc.id === "string" && doc.id) return doc.id;
-  if (doc._id instanceof ObjectId) return doc._id.toHexString();
-  if (typeof doc._id === "string") return doc._id;
-  return "";
 }
 
 /** Determina curso, ano curricular e turma alvo (respeitando filtros explícitos de admin). */
@@ -129,31 +125,23 @@ async function loadClassMembers(
 
   const c = getCollections();
   const db = getDb();
-  const objectIds = memberIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
 
   const [rawUsers, memberEnrollments] = await Promise.all([
     db
       .collection("user")
-      .find(
-        {
-          $or: [
-            { id: { $in: memberIds } },
-            ...(objectIds.length > 0 ? [{ _id: { $in: objectIds } }] : []),
-          ],
+      .find(userIdFilter(memberIds), {
+        projection: {
+          id: 1,
+          name: 1,
+          email: 1,
+          role: 1,
+          image: 1,
+          studentNumber: 1,
+          courseId: 1,
+          curricularYear: 1,
+          isWorkingStudent: 1,
         },
-        {
-          projection: {
-            id: 1,
-            name: 1,
-            email: 1,
-            role: 1,
-            studentNumber: 1,
-            courseId: 1,
-            curricularYear: 1,
-            isWorkingStudent: 1,
-          },
-        }
-      )
+      })
       .toArray() as Promise<RawUserDoc[]>,
     c.enrollments.find({ userId: { $in: memberIds }, academicTermId: termId }).toArray(),
   ]);
@@ -199,6 +187,7 @@ async function loadClassMembers(
         name: user.name?.trim() || "Estudante",
         email: user.email ?? "",
         role: user.role ?? "student",
+        image: user.image ?? null,
         isCurrentUser: id === actorId,
         studentNumber:
           typeof user.studentNumber === "string" && user.studentNumber.trim()

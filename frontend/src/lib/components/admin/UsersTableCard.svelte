@@ -3,7 +3,7 @@
   import type { UserRole } from "$lib/auth/roles";
   import ActionIconButton from "$lib/components/admin/ActionIconButton.svelte";
   import AdminTableShell from "$lib/components/admin/AdminTableShell.svelte";
-  import { getUserInitials } from "$lib/onboarding/catalog";
+  import Avatar from "$lib/components/ui/Avatar.svelte";
 
   interface Props {
     users: ManagedUser[];
@@ -99,7 +99,9 @@
         <tr>
           <td>
             <div class="identity">
-              <span class="avatar" aria-hidden="true">{getUserInitials(user.name)}</span>
+              <span class="avatar" aria-hidden="true"
+                ><Avatar name={user.name} image={user.image} /></span
+              >
               <div class="identity-copy">
                 <div class="name-line">
                   <strong class="user-name">{user.name}</strong>

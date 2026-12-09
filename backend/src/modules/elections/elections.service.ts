@@ -5,6 +5,7 @@ import { getActiveTermId } from "../../lib/academic";
 import { assertValidVotingDeadline } from "../../lib/date";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { parseObjectId } from "../../lib/http";
+import { findUserImages } from "../../lib/users";
 import type { RequestActor } from "../../plugins/auth.plugin";
 import { io } from "../../ws/socket";
 import { notifyUsers } from "../notifications/notifications.service";
@@ -28,11 +29,12 @@ export interface AddCandidateInput {
 
 async function hydrateElection(doc: DelegateElectionDoc, actorId: string): Promise<ElectionDto> {
   const collections = getCollections();
-  const [course, votes] = await Promise.all([
+  const [course, votes, images] = await Promise.all([
     collections.courses.findOne({ _id: doc.courseId }),
     collections.delegateElectionVotes.find({ electionId: doc._id }).toArray(),
+    findUserImages(doc.candidates.map((candidate) => candidate.userId)),
   ]);
-  return toElectionDto(doc, course ?? undefined, votes, actorId);
+  return toElectionDto(doc, course ?? undefined, votes, actorId, images);
 }
 
 async function requireElection(id: string): Promise<DelegateElectionDoc> {
@@ -74,11 +76,12 @@ export async function listElections(actor: RequestActor): Promise<ElectionDto[]>
   const courseIds = Array.from(new Set(docs.map((doc) => doc.courseId.toHexString()))).map(
     (id) => new ObjectId(id)
   );
-  const [courses, allVotes] = await Promise.all([
+  const [courses, allVotes, images] = await Promise.all([
     collections.courses.find({ _id: { $in: courseIds } }).toArray(),
     collections.delegateElectionVotes
       .find({ electionId: { $in: docs.map((doc) => doc._id) } })
       .toArray(),
+    findUserImages(docs.flatMap((doc) => doc.candidates.map((candidate) => candidate.userId))),
   ]);
 
   const courseById = new Map(courses.map((course) => [course._id.toHexString(), course]));
@@ -95,7 +98,8 @@ export async function listElections(actor: RequestActor): Promise<ElectionDto[]>
       doc,
       courseById.get(doc.courseId.toHexString()),
       votesByElection.get(doc._id.toHexString()) ?? [],
-      actor.id
+      actor.id,
+      images
     )
   );
 }

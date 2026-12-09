@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { ClassMember } from "$lib/class/service";
+  import Avatar from "$lib/components/ui/Avatar.svelte";
   import ListSlider from "$lib/components/ui/ListSlider.svelte";
   import Pill from "$lib/components/ui/Pill.svelte";
-  import { getUserInitials } from "$lib/onboarding/catalog";
 
   interface Props {
     members: ClassMember[];
@@ -35,7 +35,9 @@
         <li class="row-item">
           {#if onSelectMember}
             <button type="button" class="row is-clickable" onclick={() => onSelectMember(member)}>
-              <span class="avatar" aria-hidden="true">{getUserInitials(member.name)}</span>
+              <span class="avatar" aria-hidden="true"
+                ><Avatar name={member.name} image={member.image} /></span
+              >
               <div class="identity">
                 <span class="name">
                   <strong>{member.name}</strong>
@@ -58,7 +60,9 @@
             </button>
           {:else}
             <div class="row">
-              <span class="avatar" aria-hidden="true">{getUserInitials(member.name)}</span>
+              <span class="avatar" aria-hidden="true"
+                ><Avatar name={member.name} image={member.image} /></span
+              >
               <div class="identity">
                 <span class="name">
                   <strong>{member.name}</strong>

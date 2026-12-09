@@ -7,6 +7,7 @@ export interface ElectionCandidateItem {
   userId: string;
   name: string;
   studentNumber: string;
+  image?: string | null;
   pitch: string;
   votes?: number;
   percent?: number;

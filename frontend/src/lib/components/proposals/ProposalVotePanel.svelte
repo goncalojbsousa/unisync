@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { formatWeekdayDate as shortDate } from "$lib/calendar/week";
+  import ProposalAuthorAvatar from "$lib/components/proposals/ProposalAuthorAvatar.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import type { DashboardAssessment } from "$lib/dashboard/data";
@@ -97,7 +98,10 @@
     {#if proposal.justification}
       <p class="why">{proposal.justification}</p>
     {/if}
-    <p class="by">Proposta de {proposal.authorName}, {proposal.authorRole.toLowerCase()}</p>
+    <p class="by">
+      <ProposalAuthorAvatar {proposal} /> Proposta de {proposal.authorName},
+      {proposal.authorRole.toLowerCase()}
+    </p>
 
     <div class="move">
       <div class="old">

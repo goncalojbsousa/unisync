@@ -31,12 +31,15 @@ export async function seedProposals(
   termId: ObjectId,
   unitByAcronym: Map<string, CourseUnitDoc>,
   ids: SeedAssessmentIds,
+  userIdByEmail: Map<string, string>,
   now: Date
 ): Promise<void> {
   const c = getCollections();
   const existingCount = await c.proposals.countDocuments({ academicTermId: termId });
   if (existingCount > 0) return;
 
+  // em producao nao ha contas de teste
+  const delegateId = userIdByEmail.get("delegado@ipvc.pt") ?? "seed-delegate";
   const mdUnit = unitByAcronym.get("MD");
   const aedUnit = unitByAcronym.get("AED");
   const ascUnit = unitByAcronym.get("ASC");
@@ -49,7 +52,7 @@ export async function seedProposals(
       courseUnitId: mdUnit._id,
       academicTermId: termId,
       classScope: "all",
-      createdBy: "seed-delegate",
+      createdBy: delegateId,
       authorName: "Delegada Teste",
       authorRole: "Delegado(a)",
       assessmentType: "Teste escrito",
@@ -79,7 +82,7 @@ export async function seedProposals(
       courseUnitId: ascUnit._id,
       academicTermId: termId,
       classScope: "all",
-      createdBy: "seed-delegate",
+      createdBy: delegateId,
       authorName: "Delegada Teste",
       authorRole: "Delegado(a)",
       assessmentType: "Entrega de projeto",
@@ -114,7 +117,7 @@ export async function seedProposals(
       courseUnitId: aedUnit._id,
       academicTermId: termId,
       classScope: "all",
-      createdBy: "seed-delegate",
+      createdBy: delegateId,
       authorName: "Delegada Teste",
       authorRole: "Delegado(a)",
       assessmentType: "Entrega de projeto",

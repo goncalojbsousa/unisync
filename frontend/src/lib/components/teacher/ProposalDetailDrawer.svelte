@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProposalAuthorAvatar from "$lib/components/proposals/ProposalAuthorAvatar.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import Drawer from "$lib/components/ui/Drawer.svelte";
   import {
@@ -141,7 +142,9 @@
     <dl class="meta-grid">
       <div class="meta-item">
         <dt class="meta-label">APRESENTADA POR</dt>
-        <dd class="meta-value">{proposal.authorName} · {proposal.authorRole}</dd>
+        <dd class="meta-value">
+          <ProposalAuthorAvatar {proposal} /> {proposal.authorName} · {proposal.authorRole}
+        </dd>
       </div>
       <div class="meta-item">
         <dt class="meta-label">PRAZO DA VOTAÇÃO</dt>

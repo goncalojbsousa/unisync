@@ -9,6 +9,8 @@ export interface ElectionCandidateDto {
   userId: string;
   name: string;
   studentNumber: string;
+  /** foto atual do candidato, ou null se nao tiver */
+  image: string | null;
   pitch: string;
   votes?: number;
   percent?: number;
@@ -38,7 +40,8 @@ export function toElectionDto(
   doc: DelegateElectionDoc,
   course: CourseDoc | undefined,
   votes: DelegateElectionVoteDoc[],
-  actorId: string
+  actorId: string,
+  images: Map<string, string>
 ): ElectionDto {
   const totalVotes = votes.length;
   const eligible = Math.max(1, doc.eligibleVotersCount);
@@ -63,6 +66,7 @@ export function toElectionDto(
         userId: candidate.userId,
         name: candidate.name,
         studentNumber: candidate.studentNumber,
+        image: images.get(candidate.userId) ?? null,
         pitch: candidate.pitch,
       };
     }
@@ -73,6 +77,7 @@ export function toElectionDto(
       userId: candidate.userId,
       name: candidate.name,
       studentNumber: candidate.studentNumber,
+      image: images.get(candidate.userId) ?? null,
       pitch: candidate.pitch,
       votes: candidateVotes,
       percent,

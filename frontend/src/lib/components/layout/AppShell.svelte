@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
   import { page } from "$app/state";
-  import { userHasRole } from "$lib/auth/roles";
+  import { getUserImage, userHasRole } from "$lib/auth/roles";
   import DesktopSidebar from "$lib/components/layout/DesktopSidebar.svelte";
   import MobileChrome from "$lib/components/layout/MobileChrome.svelte";
   import {
@@ -12,7 +12,6 @@
   import TopBar, { type TopBarAction } from "$lib/components/layout/TopBar.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import { notificationsStore } from "$lib/notifications/store.svelte";
-  import { getUserInitials } from "$lib/onboarding/catalog";
 
   interface Props {
     courseLabel: string;
@@ -27,7 +26,7 @@
     bleed?: boolean;
     /** Sem largura máxima (ex.: calendário). */
     wide?: boolean;
-    onAddAssessment?: () => void;
+    onAddAssessment: () => void;
     secondaryAction?: TopBarAction;
     children: Snippet;
   }
@@ -56,7 +55,7 @@
 
   const activePath = $derived(page.url.pathname);
   const isProfileActive = $derived(isNavItemActive("perfil", activePath));
-  const userInitials = $derived(getUserInitials(userName));
+  const userImage = $derived(getUserImage(page.data.user));
   const mobileRolePrefix = $derived(userRoleLabel.split("·")[0]?.trim() || "Estudante");
   const unitsLabel = $derived(`${unitsCount} ${unitsCount === 1 ? "UC ativa" : "UCs ativas"}`);
 </script>
@@ -67,6 +66,7 @@
     {activePath}
     {assessmentsCount}
     {userName}
+    {userImage}
     {userRoleLabel}
     {profileHref}
     {isProfileActive}
@@ -74,7 +74,7 @@
   />
 
   <div class="main-column">
-    <MobileChrome mode="header" {userName} {userInitials} {mobileRolePrefix} {profileHref} />
+    <MobileChrome mode="header" {userName} {userImage} {mobileRolePrefix} {profileHref} />
 
     <TopBar {courseLabel} {schoolLabel} {onAddAssessment} {secondaryAction} />
 

@@ -9,6 +9,7 @@
     activePath: string;
     assessmentsCount: number;
     userName: string;
+    userImage: string | null;
     userRoleLabel: string;
     profileHref: string;
     isProfileActive: boolean;
@@ -20,6 +21,7 @@
     activePath,
     assessmentsCount,
     userName,
+    userImage,
     userRoleLabel,
     profileHref,
     isProfileActive,
@@ -60,7 +62,13 @@
   {/each}
 
   <div class="sidebar-bottom">
-    <SidebarUserMenu {userName} {userRoleLabel} {profileHref} active={isProfileActive} />
+    <SidebarUserMenu
+      {userName}
+      {userImage}
+      {userRoleLabel}
+      {profileHref}
+      active={isProfileActive}
+    />
     <div class="sidebar-foot" title={`1.º semestre · 15 semanas · ${unitsLabel}`}>
       <span>ANO 2025/26</span>
       <span class="foot-dot" role="img" aria-label="Semestre a decorrer"></span>

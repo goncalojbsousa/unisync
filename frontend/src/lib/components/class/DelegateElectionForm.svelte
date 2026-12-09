@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Avatar from "$lib/components/ui/Avatar.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import TextInput from "$lib/components/ui/TextInput.svelte";
@@ -8,7 +9,6 @@
     formatElectionDateTime,
     formatPercentPt,
   } from "$lib/elections/service";
-  import { getUserInitials } from "$lib/onboarding/catalog";
 
   interface Props {
     election: ElectionItem;
@@ -81,7 +81,9 @@
   </p>
 
   <div class="voted-box">
-    <span class="avatar" aria-hidden="true">{getUserInitials(votedCandidate.name)}</span>
+    <span class="avatar" aria-hidden="true"
+      ><Avatar name={votedCandidate.name} image={votedCandidate.image} /></span
+    >
     <div>
       <MonoLabel tone="calm">O teu voto</MonoLabel>
       <strong>{votedCandidate.name}</strong>
@@ -124,7 +126,9 @@
           }}
         >
           <div class="candidate-header">
-            <span class="avatar small" aria-hidden="true">{getUserInitials(candidate.name)}</span>
+            <span class="avatar small" aria-hidden="true"
+              ><Avatar name={candidate.name} image={candidate.image} /></span
+            >
             <div class="candidate-identity">
               <strong>{candidate.name}</strong>
               <span class="meta-mono">N.º {candidate.studentNumber}</span>

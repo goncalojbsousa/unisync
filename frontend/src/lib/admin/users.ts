@@ -6,6 +6,7 @@ export interface ManagedUser {
   name: string;
   email: string;
   role: UserRole;
+  image: string | null;
   banned: boolean;
   banReason?: string | null;
   studentNumber?: string | null;
@@ -64,6 +65,7 @@ function mapRawUser(raw: Record<string, unknown>): ManagedUser {
     name: String(raw.name ?? "Utilizador"),
     email: String(raw.email ?? ""),
     role: normalizeRole(typeof raw.role === "string" ? raw.role : undefined),
+    image: typeof raw.image === "string" ? raw.image : null,
     banned: Boolean(raw.banned),
     banReason: typeof raw.banReason === "string" ? raw.banReason : null,
     studentNumber: typeof raw.studentNumber === "string" ? raw.studentNumber : null,

@@ -21,6 +21,8 @@ export interface ProposalDto {
   justification: string;
   authorName: string;
   authorRole: string;
+  /** foto atual do autor, ou null se nao tiver */
+  authorImage: string | null;
   currentDate: string;
   currentTime: string;
   currentWeek: number;
@@ -102,7 +104,8 @@ export function toProposalDto(
   doc: ProposalDoc,
   unit: CourseUnitDoc | undefined,
   votes: ProposalVoteDoc[],
-  actorId: string
+  actorId: string,
+  authorImage: string | null
 ): ProposalDto {
   let votesFor = 0;
   let votesAgainst = 0;
@@ -133,6 +136,7 @@ export function toProposalDto(
     justification: doc.justification,
     authorName: doc.authorName,
     authorRole: doc.authorRole,
+    authorImage,
     currentDate: toDateIso(doc.currentDate),
     currentTime: toTimeString(doc.currentDate),
     currentWeek: doc.currentWeekNumber,

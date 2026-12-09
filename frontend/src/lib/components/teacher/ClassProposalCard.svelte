@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatWeekdayDate } from "$lib/calendar/week";
+  import ProposalAuthorAvatar from "$lib/components/proposals/ProposalAuthorAvatar.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import type { DashboardAssessment } from "$lib/dashboard/data";
@@ -108,8 +109,8 @@
       <p class="why">{proposal.justification}</p>
     {/if}
     <p class="by">
-      {proposal.authorName}, {proposal.authorRole.toLowerCase()} da {proposal.classScope} · votação
-      fecha
+      <ProposalAuthorAvatar {proposal} /> {proposal.authorName},
+      {proposal.authorRole.toLowerCase()} da {proposal.classScope} · votação fecha
       {formatShortProposalDate(proposal.deadlineDate, proposal.deadlineTime)}
     </p>
 

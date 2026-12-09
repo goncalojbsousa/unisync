@@ -16,6 +16,7 @@ import {
 import { countEnrolled, getActorScopeFilter, isEnrolledIn } from "../../lib/enrollments";
 import { notFound } from "../../lib/errors";
 import { parseObjectId } from "../../lib/http";
+import { findUserImages } from "../../lib/users";
 import type { RequestActor } from "../../plugins/auth.plugin";
 import { io } from "../../ws/socket";
 import { mapAssessmentTypeToLabel } from "../assessments/assessments.mapper";
@@ -51,11 +52,12 @@ export async function getProposalDto(
   const doc = await c.proposals.findOne({ _id: proposalId });
   if (!doc) return null;
 
-  const [unit, votes] = await Promise.all([
+  const [unit, votes, images] = await Promise.all([
     c.courseUnits.findOne({ _id: doc.courseUnitId }),
     c.proposalVotes.find({ proposalId }).toArray(),
+    findUserImages([doc.createdBy]),
   ]);
-  return toProposalDto(doc, unit ?? undefined, votes, actorId);
+  return toProposalDto(doc, unit ?? undefined, votes, actorId, images.get(doc.createdBy) ?? null);
 }
 
 // Lista as propostas do semestre ativo, das mais recentes para as mais antigas
@@ -73,9 +75,10 @@ export async function listProposals(actor: RequestActor): Promise<ProposalDto[]>
   if (docs.length === 0) return [];
 
   const proposalIds = docs.map((d) => d._id);
-  const [unitMap, votes] = await Promise.all([
+  const [unitMap, votes, images] = await Promise.all([
     getCourseUnitMap(docs.map((d) => d.courseUnitId)),
     c.proposalVotes.find({ proposalId: { $in: proposalIds } }).toArray(),
+    findUserImages(docs.map((d) => d.createdBy)),
   ]);
 
   const votesByProposal = new Map<string, ProposalVoteDoc[]>();
@@ -91,7 +94,8 @@ export async function listProposals(actor: RequestActor): Promise<ProposalDto[]>
       doc,
       unitMap.get(doc.courseUnitId.toHexString()),
       votesByProposal.get(doc._id.toHexString()) ?? [],
-      actor.id
+      actor.id,
+      images.get(doc.createdBy) ?? null
     )
   );
 }

@@ -17,6 +17,7 @@ export interface ProposalItem {
   justification: string;
   authorName: string;
   authorRole: string;
+  authorImage: string | null;
   currentDate: string;
   currentTime: string;
   currentWeek: number;
@@ -146,6 +147,7 @@ export function createNewProposal(input: {
     justification: input.justification.trim(),
     authorName: input.authorName,
     authorRole: "Delegado(a)",
+    authorImage: null,
     currentDate: input.currentDate,
     currentTime: input.currentTime,
     currentWeek,

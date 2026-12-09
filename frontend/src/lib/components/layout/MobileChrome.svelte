@@ -2,12 +2,13 @@
   import NavIcon from "$lib/components/layout/NavIcon.svelte";
   import NotificationsMenu from "$lib/components/layout/NotificationsMenu.svelte";
   import { isNavItemActive, type NavItem } from "$lib/components/layout/navigation";
+  import Avatar from "$lib/components/ui/Avatar.svelte";
   import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
 
   interface Props {
     mode: "header" | "bottom";
     userName?: string;
-    userInitials?: string;
+    userImage?: string | null;
     mobileRolePrefix?: string;
     profileHref?: string;
     items?: NavItem[];
@@ -17,7 +18,7 @@
   let {
     mode,
     userName = "",
-    userInitials = "",
+    userImage = null,
     mobileRolePrefix = "Estudante",
     profileHref = "/perfil",
     items = [],
@@ -34,7 +35,7 @@
     <div class="mobile-actions">
       <NotificationsMenu theme="dark" />
       <a class="mobile-avatar" href={profileHref} title={userName} aria-label="Perfil">
-        {userInitials}
+        <Avatar name={userName} image={userImage} />
       </a>
     </div>
   </header>

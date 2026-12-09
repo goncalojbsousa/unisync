@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProposalAuthorAvatar from "$lib/components/proposals/ProposalAuthorAvatar.svelte";
   import {
     formatShortProposalDate,
     getProposalStatusLabel,
@@ -27,7 +28,9 @@
 <section class="proposal-card" aria-label="Detalhes da proposta">
   <div class="badges-row">
     <span class="status-pill status-{proposal.status}">{statusLabel}</span>
-    <span class="author-pill">{proposal.authorName} · {proposal.authorRole}</span>
+    <span class="author-pill"
+      ><ProposalAuthorAvatar {proposal} /> {proposal.authorName} · {proposal.authorRole}</span
+    >
   </div>
 
   <div class="copy-block">

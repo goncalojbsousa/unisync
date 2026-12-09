@@ -1,22 +1,21 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { logoutSession } from "$lib/auth/service";
-  import { getUserInitials } from "$lib/onboarding/catalog";
+  import Avatar from "$lib/components/ui/Avatar.svelte";
 
   interface Props {
     userName: string;
+    userImage: string | null;
     userRoleLabel: string;
     profileHref: string;
     active?: boolean;
   }
 
-  let { userName, userRoleLabel, profileHref, active = false }: Props = $props();
+  let { userName, userImage, userRoleLabel, profileHref, active = false }: Props = $props();
 
   let isOpen = $state(false);
   let isLoggingOut = $state(false);
   let anchorEl = $state<HTMLDivElement | null>(null);
-
-  const userInitials = $derived(getUserInitials(userName));
 
   async function handleLogout() {
     isLoggingOut = true;
@@ -105,7 +104,7 @@
       isOpen = !isOpen;
     }}
   >
-    <span class="user-avatar" aria-hidden="true">{userInitials}</span>
+    <span class="user-avatar" aria-hidden="true"><Avatar name={userName} image={userImage} /></span>
     <span class="user-copy">
       <strong class="user-name">{userName}</strong>
       <span class="user-role">{active ? "Perfil e preferências" : userRoleLabel}</span>
