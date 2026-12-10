@@ -43,6 +43,15 @@ async function seedTestEnrollments(
   }
 }
 
+// Associa um docente de teste às UCs que leciona
+async function seedTaughtUnits(userId: string, eiUnits: CourseUnitDoc[], account: SeedTestAccount) {
+  const unitIds = eiUnits.filter((u) => account.units?.includes(u.acronym)).map((u) => u._id);
+  await getCollections().courseUnits.updateMany(
+    { _id: { $in: unitIds } },
+    { $addToSet: { teacherIds: userId } }
+  );
+}
+
 // Cria as contas de teste (ignorado em produção) e devolve mapa email -> userId
 export async function seedTestAccounts(
   termId: ObjectId,
@@ -83,7 +92,9 @@ export async function seedTestAccounts(
       const userId = typeof user.id === "string" && user.id ? user.id : user._id.toHexString();
       userIdByEmail.set(account.email, userId);
 
-      if (account.role !== "teacher") {
+      if (account.role === "teacher") {
+        await seedTaughtUnits(userId, eiUnits, account);
+      } else {
         await seedTestEnrollments(userId, termId, eiUnits, account);
       }
     }

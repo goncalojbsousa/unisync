@@ -7,6 +7,7 @@ import { connectMongo, disconnectMongo } from "./mongo";
 import { seedTestAccounts } from "./seed/accounts.seed";
 import { seedAssessments } from "./seed/assessments.seed";
 import { seedCatalog } from "./seed/catalog.seed";
+import { seedChat } from "./seed/chat.seed";
 import { seedElections } from "./seed/elections.seed";
 import { seedNotifications } from "./seed/notifications.seed";
 import { seedProposals } from "./seed/proposals.seed";
@@ -27,11 +28,12 @@ async function resetDevCollections() {
     c.delegateElections.deleteMany({}),
     c.delegateElectionVotes.deleteMany({}),
     c.notifications.deleteMany({}),
+    c.chatMessages.deleteMany({}),
   ]);
   console.log("[seed] Coleções de desenvolvimento limpas (--reset).");
 }
 
-// Orquestrador do seed: semestre, catálogo, contas, avaliações, propostas, eleições e notificações
+// Orquestrador do seed: semestre, catálogo, contas, avaliações, propostas, eleições, notificações e conversas
 async function seed() {
   const db = await connectMongo();
   await ensureIndexes(db);
@@ -75,9 +77,10 @@ async function seed() {
 
   const unitByAcronym = new Map(eiUnits.map((u) => [u.acronym, u]));
   const ids = await seedAssessments(term._id, unitByAcronym, now);
-  await seedProposals(term._id, unitByAcronym, ids, now);
+  await seedProposals(term._id, unitByAcronym, ids, userIdByEmail, now);
   await seedElections(eiCourse._id, term._id, userIdByEmail, now);
   await seedNotifications(userIdByEmail, now);
+  await seedChat(term._id, unitByAcronym, userIdByEmail, now);
 }
 
 seed()

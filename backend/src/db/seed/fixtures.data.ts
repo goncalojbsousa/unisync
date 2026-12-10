@@ -218,6 +218,7 @@ export interface SeedTestAccount {
   role: "student" | "delegate" | "teacher" | "admin";
   studentNumber?: string;
   className?: string;
+  /** UCs em que está inscrito ou, no caso dos docentes, que leciona */
   units?: readonly string[];
 }
 
@@ -243,7 +244,7 @@ export const TEST_ACCOUNTS: readonly SeedTestAccount[] = [
     className: "Turma A",
     units: ["ALGA", "AED", "AM", "ASC", "MD", "PI", "IT"],
   },
-  { name: "Docente Teste", email: "docente@ipvc.pt", role: "teacher" },
+  { name: "Docente Teste", email: "docente@ipvc.pt", role: "teacher", units: ["AED", "PI"] },
   {
     name: "Admin Teste",
     email: "admin@ipvc.pt",
@@ -313,5 +314,89 @@ export const TEST_ACCOUNTS: readonly SeedTestAccount[] = [
     name: "Prof. Ana Carvalho",
     email: "ana.carvalho@ipvc.pt",
     role: "teacher",
+    units: ["AM", "MD"],
+  },
+];
+
+export interface SeedChatMessage {
+  email: string;
+  content: string;
+  /** Há quantos minutos foi enviada */
+  minutesAgo: number;
+}
+
+export interface SeedChatRoom {
+  /** Sigla da UC, no caso da sala de uma UC */
+  unit?: string;
+  /** Emails dos dois participantes, no caso de uma conversa individual */
+  participants?: readonly [string, string];
+  messages: readonly SeedChatMessage[];
+}
+
+// Conversas de exemplo, com as mensagens da mais antiga para a mais recente
+// Sem unit nem participants é a sala da Turma A do 1.º ano
+export const SAMPLE_CHAT_ROOMS: readonly SeedChatRoom[] = [
+  {
+    messages: [
+      {
+        email: "delegado@ipvc.pt",
+        content: "Bom dia! Abri a votação para mover o teste de MD. Votem até ao fim do prazo.",
+        minutesAgo: 1530,
+      },
+      {
+        email: "pedro.costa@ipvc.pt",
+        content: "Já votei a favor. A semana 9 está impossível com quatro avaliações.",
+        minutesAgo: 1512,
+      },
+      {
+        email: "joana.ribeiro@ipvc.pt",
+        content: "Alguém quer juntar um grupo de estudo para AM na quinta à tarde?",
+        minutesAgo: 95,
+      },
+      { email: "aluno@ipvc.pt", content: "Eu alinho. Na biblioteca às 15h?", minutesAgo: 88 },
+    ],
+  },
+  {
+    unit: "AED",
+    messages: [
+      {
+        email: "ines.martins@ipvc.pt",
+        content: "No projeto, a árvore tem de ser balanceada ou basta uma árvore binária simples?",
+        minutesAgo: 240,
+      },
+      {
+        email: "docente@ipvc.pt",
+        content: "Basta uma árvore binária de pesquisa. O balanceamento é valorizado como extra.",
+        minutesAgo: 215,
+      },
+      { email: "ines.martins@ipvc.pt", content: "Perfeito, obrigada!", minutesAgo: 212 },
+    ],
+  },
+  {
+    unit: "MD",
+    messages: [
+      {
+        email: "ana.carvalho@ipvc.pt",
+        content: "Os exercícios de relações de equivalência já estão disponíveis no Moodle.",
+        minutesAgo: 2880,
+      },
+      {
+        email: "delegado@ipvc.pt",
+        content: "Obrigada, professora. A turma está a votar uma nova data para o teste.",
+        minutesAgo: 2845,
+      },
+    ],
+  },
+  {
+    participants: ["aluno@ipvc.pt", "joana.ribeiro@ipvc.pt"],
+    messages: [
+      {
+        email: "joana.ribeiro@ipvc.pt",
+        content: "Olá! Consegues levar os teus apontamentos de AM na quinta?",
+        minutesAgo: 80,
+      },
+      { email: "aluno@ipvc.pt", content: "Claro, levo o caderno todo.", minutesAgo: 74 },
+      { email: "joana.ribeiro@ipvc.pt", content: "Boa, obrigada!", minutesAgo: 73 },
+    ],
   },
 ];
