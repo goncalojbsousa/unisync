@@ -4,6 +4,8 @@ import type {
   AssessmentCommentDoc,
   AssessmentDoc,
   AvatarDoc,
+  ChatMessageDoc,
+  ChatReadDoc,
   CourseDoc,
   CourseUnitDoc,
   DelegateElectionDoc,
@@ -31,6 +33,8 @@ export const COLLECTIONS = {
   delegateElectionVotes: "delegate_election_votes",
   notifications: "notifications",
   notificationPreferences: "notification_preferences",
+  chatMessages: "chat_messages",
+  chatReads: "chat_reads",
   avatars: "avatars",
 } as const;
 
@@ -48,6 +52,8 @@ export interface UniSyncCollections {
   delegateElectionVotes: Collection<DelegateElectionVoteDoc>;
   notifications: Collection<NotificationDoc>;
   notificationPreferences: Collection<NotificationPrefsDoc>;
+  chatMessages: Collection<ChatMessageDoc>;
+  chatReads: Collection<ChatReadDoc>;
   avatars: Collection<AvatarDoc>;
 }
 
@@ -71,6 +77,8 @@ export function getCollections(db: Db = getDb()): UniSyncCollections {
     notificationPreferences: db.collection<NotificationPrefsDoc>(
       COLLECTIONS.notificationPreferences
     ),
+    chatMessages: db.collection<ChatMessageDoc>(COLLECTIONS.chatMessages),
+    chatReads: db.collection<ChatReadDoc>(COLLECTIONS.chatReads),
     avatars: db.collection<AvatarDoc>(COLLECTIONS.avatars),
   };
 }

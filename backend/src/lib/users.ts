@@ -11,6 +11,11 @@ export interface UserSummary {
   image: string | null;
 }
 
+// resultado da pesquisa de utilizadores
+export interface UserSearchResult extends UserSummary {
+  studentNumber: string | null;
+}
+
 interface RawUserDoc {
   _id?: ObjectId | string;
   id?: string;
@@ -18,6 +23,7 @@ interface RawUserDoc {
   email?: string;
   role?: string;
   image?: string | null;
+  studentNumber?: string | null;
 }
 
 export function getUserId(doc: Pick<RawUserDoc, "_id" | "id">): string {
@@ -53,6 +59,59 @@ export async function findUsersByIds(ids: string[]): Promise<UserSummary[]> {
     .toArray()) as RawUserDoc[];
 
   return docs.map(toUserSummary);
+}
+
+// letras com acento equivalentes, para "ines" encontrar "Inês"
+const ACCENT_VARIANTS: Record<string, string> = {
+  a: "[aáàâãäAÁÀÂÃÄ]",
+  e: "[eéèêëEÉÈÊË]",
+  i: "[iíìîïIÍÌÎÏ]",
+  o: "[oóòôõöOÓÒÔÕÖ]",
+  u: "[uúùûüUÚÙÛÜ]",
+  c: "[cçCÇ]",
+  n: "[nñNÑ]",
+};
+
+// converte o texto escrito num padrao que ignora acentos e trata os simbolos como texto normal
+function toSearchPattern(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/[aeioucn]/g, (letter) => ACCENT_VARIANTS[letter] ?? letter);
+}
+
+// pesquisa por nome (todas as palavras, por qualquer ordem) ou pelo inicio do numero de aluno
+// sem texto devolve os primeiros por ordem alfabetica
+export async function searchUsers(
+  query: string,
+  excludeUserId: string,
+  limit: number
+): Promise<UserSearchResult[]> {
+  const words = query.trim().split(/\s+/).filter(Boolean).map(toSearchPattern);
+  const matches =
+    words.length === 0
+      ? {}
+      : {
+          $or: [
+            { $and: words.map((word) => ({ name: { $regex: word, $options: "i" } })) },
+            { studentNumber: { $regex: `^${words.join("")}`, $options: "i" } },
+          ],
+        };
+
+  const docs = (await getDb()
+    .collection("user")
+    .find(
+      { $and: [matches, { $nor: [userIdFilter([excludeUserId])] }, { banned: { $ne: true } }] },
+      { projection: { id: 1, name: 1, email: 1, role: 1, image: 1, studentNumber: 1 } }
+    )
+    .collation({ locale: "pt", strength: 1 })
+    .sort({ name: 1, _id: 1 })
+    .limit(limit)
+    .toArray()) as RawUserDoc[];
+
+  return docs.map((doc) => ({ ...toUserSummary(doc), studentNumber: doc.studentNumber ?? null }));
 }
 
 // fotos atuais de varios utilizadores (id -> endereco), so de quem tem foto

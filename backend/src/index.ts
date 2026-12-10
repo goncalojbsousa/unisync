@@ -2,6 +2,7 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { ensureIndexes } from "./db/indexes";
 import { connectMongo, disconnectMongo } from "./db/mongo";
+import { registerChatSocket } from "./modules/chat/chat.socket";
 import { closeExpiredElections } from "./modules/elections/elections.lifecycle";
 import { closeExpiredProposals } from "./modules/proposals/proposals.lifecycle";
 import { io, socketEngine } from "./ws/socket";
@@ -23,6 +24,7 @@ async function bootstrap() {
   }
 
   const app = createApp();
+  registerChatSocket();
   // o socket.io usa o mesmo servidor http do bun para os websockets
   const { websocket } = socketEngine.handler();
 

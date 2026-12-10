@@ -7,6 +7,7 @@ import { AppError } from "./lib/errors";
 import { apiError } from "./lib/http";
 import { assessmentsRoutes } from "./modules/assessments/assessments.routes";
 import { avatarsRoutes } from "./modules/avatars/avatars.routes";
+import { chatRoutes } from "./modules/chat/chat.routes";
 import { classRoutes } from "./modules/class/class.routes";
 import { electionsRoutes } from "./modules/elections/elections.routes";
 import { healthRoutes } from "./modules/health/health.routes";
@@ -83,5 +84,6 @@ export function createApp() {
         .use(notificationsRoutes)
         .use(electionsRoutes)
         .use(classRoutes)
+        .use(chatRoutes)
     );
 }

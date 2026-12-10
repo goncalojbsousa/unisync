@@ -105,5 +105,24 @@ export async function ensureIndexes(db: Db = getDb()): Promise<void> {
       { userId: 1 },
       { unique: true, name: "notification_preferences_user_uidx" }
     ),
+
+    // mensagens do chat: historico de uma sala, da mais recente para a mais antiga
+    c.chatMessages.createIndex(
+      { academicTermId: 1, roomKey: 1, _id: -1 },
+      { name: "chat_messages_term_room_id_idx" }
+    ),
+    // conversas individuais de um utilizador (as outras mensagens nao tem participantes)
+    c.chatMessages.createIndex(
+      { participantIds: 1, academicTermId: 1, _id: -1 },
+      {
+        name: "chat_messages_participant_term_id_idx",
+        partialFilterExpression: { participantIds: { $exists: true } },
+      }
+    ),
+    // um registo de leitura por utilizador e sala
+    c.chatReads.createIndex(
+      { userId: 1, academicTermId: 1, roomKey: 1 },
+      { unique: true, name: "chat_reads_user_term_room_uidx" }
+    ),
   ]);
 }

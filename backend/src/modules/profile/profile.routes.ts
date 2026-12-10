@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
 import { apiError } from "../../lib/http";
 import { authPlugin } from "../../plugins/auth.plugin";
+import { leaveRevokedRooms } from "../chat/chat.socket";
 import {
   getUserNotificationPrefs,
   updateUserNotificationPrefs,
@@ -27,6 +28,7 @@ export const profileRoutes = new Elysia({ prefix: "/me", tags: ["Perfil"] })
       if (!data) {
         return status(400, apiError("INVALID_ENROLLMENT", "UC ou turma inválida."));
       }
+      await leaveRevokedRooms(actor);
       return { data };
     },
     {

@@ -2,6 +2,7 @@ import { Server as BunEngine } from "@socket.io/bun-engine";
 import { Server as SocketIOServer } from "socket.io";
 import { env } from "../config/env";
 import { auth } from "../lib/auth";
+import type { RequestActor } from "../plugins/auth.plugin";
 import type {
   ClientToServerEvents,
   InterServerEvents,
@@ -9,7 +10,7 @@ import type {
   SocketData,
 } from "../types/socket";
 
-// servidor socket.io, usado para enviar atualizacoes em tempo real (votos ao vivo)
+// servidor socket.io, usado para enviar atualizacoes em tempo real (votos, notificacoes e chat)
 export const io = new SocketIOServer<
   ClientToServerEvents,
   ServerToClientEvents,
@@ -29,17 +30,26 @@ export const socketEngine = new BunEngine({
 
 io.bind(socketEngine);
 
+// le o cookie da ligacao e devolve o utilizador da sessao, ou null se nao houver sessao valida
+export async function getSocketActor(cookie = ""): Promise<RequestActor | null> {
+  const session = await auth.api.getSession({ headers: new Headers({ cookie }) });
+  if (!session) return null;
+  return {
+    id: session.user.id,
+    name: session.user.name || "Estudante",
+    role: session.user.role ?? "student",
+  };
+}
+
 // antes de aceitar a ligacao le o cookie e valida a sessao no better auth
 // sem sessao valida a ligacao e recusada
 io.use(async (socket, next) => {
   try {
-    const session = await auth.api.getSession({
-      headers: new Headers({ cookie: socket.handshake.headers.cookie ?? "" }),
-    });
-    if (!session) {
+    const actor = await getSocketActor(socket.handshake.headers.cookie);
+    if (!actor) {
       return next(new Error("UNAUTHORIZED"));
     }
-    socket.data.userId = session.user.id;
+    socket.data.userId = actor.id;
     next();
   } catch {
     next(new Error("UNAUTHORIZED"));
