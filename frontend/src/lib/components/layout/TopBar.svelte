@@ -86,17 +86,19 @@
         <span>{secondaryAction.label}</span>
       </Button>
     {/if}
-    <Button onclick={onAddAssessment}>
-      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M8 3.5v9M3.5 8h9"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-        />
-      </svg>
-      <span>Adicionar avaliação</span>
-    </Button>
+    {#if onAddAssessment}
+      <Button onclick={onAddAssessment}>
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M8 3.5v9M3.5 8h9"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+          />
+        </svg>
+        <span>Adicionar avaliação</span>
+      </Button>
+    {/if}
   </div>
 </header>
 

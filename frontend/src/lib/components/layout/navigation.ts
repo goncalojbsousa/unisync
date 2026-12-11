@@ -2,6 +2,7 @@ export type NavItemId =
   | "calendario"
   | "avaliacoes"
   | "turma"
+  | "conversas"
   | "docente"
   | "admin-utilizadores"
   | "admin-avaliacoes"
@@ -25,6 +26,13 @@ const ALL_NAV_ITEMS: readonly NavItem[] = [
   { id: "calendario", label: "Calendário", href: "/", section: "geral" },
   { id: "avaliacoes", label: "Avaliações", href: "/avaliacoes", section: "geral" },
   { id: "turma", label: "Turma", href: "/turma", section: "geral" },
+  {
+    id: "conversas",
+    label: "Conversas",
+    shortLabel: "Chat",
+    href: "/conversas",
+    section: "geral",
+  },
   {
     id: "docente",
     label: "Vista docente",
@@ -83,6 +91,7 @@ export function isNavItemActive(itemId: NavItemId, activePath: string): boolean 
   if (itemId === "avaliacoes") return activePath.startsWith("/avaliacoes");
   if (itemId === "turma")
     return activePath.startsWith("/turma") || activePath.startsWith("/eleicao");
+  if (itemId === "conversas") return activePath.startsWith("/conversas");
   if (itemId === "docente") return activePath.startsWith("/docente");
   if (itemId === "admin-utilizadores") return activePath.startsWith("/admin/utilizadores");
   if (itemId === "admin-avaliacoes") return activePath.startsWith("/admin/avaliacoes");

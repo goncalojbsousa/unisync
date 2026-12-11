@@ -26,7 +26,10 @@
     bleed?: boolean;
     /** Sem largura máxima (ex.: calendário). */
     wide?: boolean;
-    onAddAssessment: () => void;
+    /** Ocupa exatamente a altura do ecrã; a página gere o próprio scroll (ex.: conversas). */
+    fill?: boolean;
+    /** Sem esta função o botão "Adicionar avaliação" não aparece. */
+    onAddAssessment?: () => void;
     secondaryAction?: TopBarAction;
     children: Snippet;
   }
@@ -41,6 +44,7 @@
     profileHref = "/perfil",
     bleed = false,
     wide = false,
+    fill = false,
     onAddAssessment,
     secondaryAction,
     children,
@@ -60,7 +64,7 @@
   const unitsLabel = $derived(`${unitsCount} ${unitsCount === 1 ? "UC ativa" : "UCs ativas"}`);
 </script>
 
-<div class="app-shell">
+<div class="app-shell" class:fill>
   <DesktopSidebar
     sections={sidebarSections}
     {activePath}
@@ -78,25 +82,29 @@
 
     <TopBar {courseLabel} {schoolLabel} {onAddAssessment} {secondaryAction} />
 
-    <main class="page-content" class:bleed class:wide>
-      <div class="mobile-cta">
-        <Button size="lg" fullWidth onclick={onAddAssessment}>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M8 3.5v9M3.5 8h9"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-            />
-          </svg>
-          <span>Adicionar avaliação</span>
-        </Button>
-        {#if secondaryAction}
-          <Button variant="ghost" size="lg" fullWidth onclick={secondaryAction.onclick}>
-            {secondaryAction.label}
-          </Button>
-        {/if}
-      </div>
+    <main class="page-content" class:bleed class:wide class:fill>
+      {#if onAddAssessment || secondaryAction}
+        <div class="mobile-cta">
+          {#if onAddAssessment}
+            <Button size="lg" fullWidth onclick={onAddAssessment}>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M8 3.5v9M3.5 8h9"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span>Adicionar avaliação</span>
+            </Button>
+          {/if}
+          {#if secondaryAction}
+            <Button variant="ghost" size="lg" fullWidth onclick={secondaryAction.onclick}>
+              {secondaryAction.label}
+            </Button>
+          {/if}
+        </div>
+      {/if}
 
       {@render children()}
     </main>
@@ -129,6 +137,30 @@
   }
 
   .page-content.bleed {
+    padding: 0;
+    gap: 0;
+  }
+
+  .app-shell.fill {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .app-shell.fill .main-column {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* No fluxo da página, a barra inferior não tapa o conteúdo */
+  .app-shell.fill > :global(.bottom-nav) {
+    position: static;
+  }
+
+  .page-content.fill {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
     padding: 0;
     gap: 0;
   }

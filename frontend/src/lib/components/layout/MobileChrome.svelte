@@ -119,16 +119,21 @@
     border-top: 1px solid var(--color-hero-border);
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    /* Colunas iguais; se as etiquetas não couberem (admin), a barra desliza na horizontal */
+    grid-auto-columns: minmax(max-content, 1fr);
+    overflow-x: auto;
+    scrollbar-width: none;
     padding: var(--space-2) var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom));
   }
 
   .bottom-link {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--space-1);
-    padding: var(--space-1) 0;
+    padding: var(--space-1);
+    white-space: nowrap;
     font-size: var(--text-2xs);
     font-weight: 600;
     color: var(--color-hero-muted);

@@ -39,6 +39,19 @@
       stroke-width="1.6"
       stroke-linejoin="round"
     />
+  {:else if id === "conversas"}
+    <path
+      d="M5 4H15C16.1 4 17 4.9 17 6V12C17 13.1 16.1 14 15 14H9.5L6 16.8V14H5C3.9 14 3 13.1 3 12V6C3 4.9 3.9 4 5 4Z"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M6.5 7.7H13.5M6.5 10.5H11"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    />
   {:else if id === "docente"}
     <path
       d="M10 4L17 7.5L10 11L3 7.5L10 4Z"
