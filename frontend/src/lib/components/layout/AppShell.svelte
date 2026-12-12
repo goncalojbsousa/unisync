@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from "svelte";
   import { page } from "$app/state";
   import { getUserImage, userHasRole } from "$lib/auth/roles";
+  import { chatUnread } from "$lib/chat/unread.svelte";
   import DesktopSidebar from "$lib/components/layout/DesktopSidebar.svelte";
   import MobileChrome from "$lib/components/layout/MobileChrome.svelte";
   import {
@@ -51,6 +52,7 @@
   }: Props = $props();
 
   onMount(() => notificationsStore.connect());
+  onMount(() => chatUnread.connect(() => page.data.user?.id ?? null));
 
   const canSeeTeacherView = $derived(userHasRole(page.data.user, "teacher", "admin"));
   const canSeeAdminView = $derived(userHasRole(page.data.user, "admin"));
@@ -69,6 +71,7 @@
     sections={sidebarSections}
     {activePath}
     {assessmentsCount}
+    unreadMessages={chatUnread.total}
     {userName}
     {userImage}
     {userRoleLabel}
@@ -110,7 +113,12 @@
     </main>
   </div>
 
-  <MobileChrome mode="bottom" items={visibleNavItems} {activePath} />
+  <MobileChrome
+    mode="bottom"
+    items={visibleNavItems}
+    {activePath}
+    unreadMessages={chatUnread.total}
+  />
 </div>
 
 <style>

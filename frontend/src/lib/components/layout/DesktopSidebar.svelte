@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UnreadBadge from "$lib/components/chat/UnreadBadge.svelte";
   import NavIcon from "$lib/components/layout/NavIcon.svelte";
   import { isNavItemActive, type NavSection } from "$lib/components/layout/navigation";
   import SidebarUserMenu from "$lib/components/layout/SidebarUserMenu.svelte";
@@ -8,6 +9,7 @@
     sections: NavSection[];
     activePath: string;
     assessmentsCount: number;
+    unreadMessages: number;
     userName: string;
     userImage: string | null;
     userRoleLabel: string;
@@ -20,6 +22,7 @@
     sections,
     activePath,
     assessmentsCount,
+    unreadMessages,
     userName,
     userImage,
     userRoleLabel,
@@ -55,6 +58,9 @@
           <span>{item.label}</span>
           {#if item.id === "avaliacoes" && assessmentsCount > 0}
             <span class="nav-count num">{assessmentsCount}</span>
+          {/if}
+          {#if item.id === "conversas"}
+            <span class="nav-badge"><UnreadBadge count={unreadMessages} /></span>
           {/if}
         </a>
       {/each}
@@ -175,6 +181,11 @@
     font-size: var(--text-xs);
     font-weight: 700;
     color: var(--color-primary);
+  }
+
+  .nav-badge {
+    margin-left: auto;
+    display: inline-flex;
   }
 
   .sidebar-bottom {

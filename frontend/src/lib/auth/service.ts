@@ -1,3 +1,4 @@
+import { chatUnread } from "$lib/chat/unread.svelte";
 import { notificationsStore } from "$lib/notifications/store.svelte";
 import { authClient } from "./client";
 
@@ -143,6 +144,7 @@ export async function registerWithEmail(payload: RegisterPayload): Promise<AuthA
 
 export async function logoutSession(): Promise<void> {
   notificationsStore.reset();
+  chatUnread.reset();
   try {
     await authClient.signOut();
   } catch {

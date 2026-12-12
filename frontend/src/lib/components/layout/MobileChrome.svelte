@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UnreadBadge from "$lib/components/chat/UnreadBadge.svelte";
   import NavIcon from "$lib/components/layout/NavIcon.svelte";
   import NotificationsMenu from "$lib/components/layout/NotificationsMenu.svelte";
   import { isNavItemActive, type NavItem } from "$lib/components/layout/navigation";
@@ -13,6 +14,7 @@
     profileHref?: string;
     items?: NavItem[];
     activePath?: string;
+    unreadMessages?: number;
   }
 
   let {
@@ -23,6 +25,7 @@
     profileHref = "/perfil",
     items = [],
     activePath = "/",
+    unreadMessages = 0,
   }: Props = $props();
 </script>
 
@@ -51,6 +54,9 @@
       >
         <span class="bottom-icon" aria-hidden="true"><NavIcon id={item.id} /></span>
         <span>{item.shortLabel ?? item.label}</span>
+        {#if item.id === "conversas"}
+          <span class="bottom-badge"><UnreadBadge count={unreadMessages} /></span>
+        {/if}
       </a>
     {/each}
   </nav>
@@ -152,6 +158,14 @@
   .bottom-icon {
     width: 1.25rem;
     height: 1.25rem;
+    display: inline-flex;
+  }
+
+  /* No canto do ícone */
+  .bottom-badge {
+    position: absolute;
+    top: -0.125rem;
+    left: calc(50% + 0.25rem);
     display: inline-flex;
   }
 
