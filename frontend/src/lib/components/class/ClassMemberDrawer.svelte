@@ -2,11 +2,10 @@
   import { ROLE_SUMMARY } from "$lib/admin/users";
   import type { UserRole } from "$lib/auth/roles";
   import type { ClassMember, ClassOverview } from "$lib/class/service";
-  import Button from "$lib/components/ui/Button.svelte";
+  import MemberContactActions from "$lib/components/class/MemberContactActions.svelte";
   import Drawer from "$lib/components/ui/Drawer.svelte";
   import Pill from "$lib/components/ui/Pill.svelte";
   import { getCourseLabel, getUserInitials } from "$lib/onboarding/catalog";
-  import { copyTextToClipboard } from "$lib/utils/clipboard";
 
   interface Props {
     member: ClassMember | null;
@@ -15,13 +14,6 @@
   }
 
   let { member, overview = null, onClose }: Props = $props();
-
-  let copiedEmail = $state(false);
-
-  $effect(() => {
-    void member?.id;
-    copiedEmail = false;
-  });
 
   function resolveRole(role: string | undefined): UserRole {
     if (role === "delegate" || role === "teacher" || role === "admin") return role;
@@ -41,15 +33,6 @@
         : "—"
   );
   const classLabel = $derived(member?.className ?? overview?.baseClass ?? "—");
-
-  async function handleCopyEmail(email: string) {
-    copiedEmail = await copyTextToClipboard(email);
-    if (copiedEmail) {
-      setTimeout(() => {
-        copiedEmail = false;
-      }, 2000);
-    }
-  }
 </script>
 
 {#if member}
@@ -189,58 +172,7 @@
     </section>
 
     {#snippet footer()}
-      {#if member.email}
-        {@const memberEmail = member.email}
-        <div class="drawer-actions">
-          <Button
-            size="sm"
-            fullWidth
-            onclick={() => {
-              window.location.href = `mailto:${memberEmail}`;
-            }}
-          >
-            <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect
-                x="2"
-                y="3.5"
-                width="12"
-                height="9"
-                rx="1.5"
-                stroke="currentColor"
-                stroke-width="1.4"
-              />
-              <path
-                d="M2.5 4.5L8 8.5L13.5 4.5"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <span>Enviar email</span>
-          </Button>
-
-          <Button variant="ghost" size="sm" fullWidth onclick={() => handleCopyEmail(memberEmail)}>
-            <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect
-                x="5.5"
-                y="5.5"
-                width="8"
-                height="8"
-                rx="1.5"
-                stroke="currentColor"
-                stroke-width="1.4"
-              />
-              <path
-                d="M10.5 5.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75V9.25A1.25 1.25 0 0 0 3.75 10.5H5.5"
-                stroke="currentColor"
-                stroke-width="1.4"
-              />
-            </svg>
-            <span>{copiedEmail ? "Email copiado" : "Copiar email"}</span>
-          </Button>
-        </div>
-      {/if}
+      <MemberContactActions {member} />
     {/snippet}
   </Drawer>
 {/if}
@@ -499,17 +431,5 @@
     margin: 0;
     font-size: var(--text-xs);
     color: var(--color-text-muted);
-  }
-
-  .drawer-actions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .btn-icon {
-    width: 0.9rem;
-    height: 0.9rem;
-    flex-shrink: 0;
   }
 </style>

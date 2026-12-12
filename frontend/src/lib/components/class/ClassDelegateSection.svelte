@@ -3,12 +3,12 @@
   import type { ClassMember, ClassOverview } from "$lib/class/service";
   import DelegateElectionForm from "$lib/components/class/DelegateElectionForm.svelte";
   import DelegateElectionResults from "$lib/components/class/DelegateElectionResults.svelte";
+  import MemberContactActions from "$lib/components/class/MemberContactActions.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import type { ElectionItem } from "$lib/elections/service";
   import { getUserInitials } from "$lib/onboarding/catalog";
   import { getProposalTotalVotes, type ProposalItem } from "$lib/proposals/data";
-  import { copyTextToClipboard } from "$lib/utils/clipboard";
 
   interface Props {
     delegate: ClassMember | null;
@@ -45,21 +45,11 @@
   }: Props = $props();
 
   let showClosedResults = $state(false);
-  let copiedEmail = $state(false);
 
   const hasOpenElection = $derived(activeElection?.status === "open");
   const hasClosedElection = $derived(activeElection?.status === "closed");
   const featuredProposal = $derived(openProposals[0] ?? null);
   const featuredVotes = $derived(featuredProposal ? getProposalTotalVotes(featuredProposal) : 0);
-
-  async function handleCopyEmail(email: string) {
-    copiedEmail = await copyTextToClipboard(email);
-    if (copiedEmail) {
-      setTimeout(() => {
-        copiedEmail = false;
-      }, 2000);
-    }
-  }
 </script>
 
 <aside class="panel" aria-label="Representação e eleição do delegado">
@@ -94,32 +84,7 @@
       avaliação.
     </p>
 
-    <div class="contact-actions">
-      <a class="contact-btn primary" href={`mailto:${delegate.email}`}>
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <rect
-            x="2"
-            y="3.5"
-            width="12"
-            height="9"
-            rx="1.5"
-            stroke="currentColor"
-            stroke-width="1.4"
-          />
-          <path
-            d="M2.5 4.5L8 8.5L13.5 4.5"
-            stroke="currentColor"
-            stroke-width="1.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-        <span>Enviar email</span>
-      </a>
-      <button type="button" class="contact-btn" onclick={() => handleCopyEmail(delegate.email)}>
-        {copiedEmail ? "Email copiado" : "Copiar email"}
-      </button>
-    </div>
+    <div class="contact-actions"><MemberContactActions member={delegate} layout="row" /></div>
 
     {#if overview}
       <dl class="mandate-list" aria-label="Resumo do mandato">
@@ -336,48 +301,6 @@
 
   .contact-actions {
     margin-top: var(--space-4);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-2);
-  }
-
-  .contact-btn {
-    height: 2.25rem;
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    text-decoration: none;
-    transition:
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .contact-btn.primary {
-    background-color: var(--color-hero-bg);
-    border-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
-  }
-
-  .contact-btn svg {
-    width: 0.9rem;
-    height: 0.9rem;
-    flex-shrink: 0;
-  }
-
-  .contact-btn:hover {
-    border-color: var(--color-border-strong);
-  }
-
-  .contact-btn.primary:hover {
-    opacity: 0.92;
   }
 
   .mandate-list {
