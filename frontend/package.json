@@ -11,6 +11,7 @@
     "typecheck": "bun ../node_modules/@sveltejs/kit/svelte-kit.js sync && bun ../node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@unisync/shared": "workspace:*",
     "better-auth": "^1.2.12",
     "socket.io-client": "^4.8.1"
   },

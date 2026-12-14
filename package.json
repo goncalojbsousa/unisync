@@ -4,7 +4,8 @@
   "description": "UniSync — Plataforma académica colaborativa",
   "workspaces": [
     "backend",
-    "frontend"
+    "frontend",
+    "shared"
   ],
   "scripts": {
     "dev": "bun run --parallel dev:backend dev:frontend",
