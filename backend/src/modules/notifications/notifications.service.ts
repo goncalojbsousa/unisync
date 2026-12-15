@@ -1,7 +1,9 @@
+import { HIGH_LOAD_COUNT } from "@unisync/shared/semester";
 import { ObjectId } from "mongodb";
 import { getCollections } from "../../db/collections";
 import type { NotificationDoc, NotificationRelatedEntity, NotificationType } from "../../db/models";
 import { getActiveTermId } from "../../lib/academic";
+import { findEnrolledUserIds } from "../../lib/enrollments";
 import { notFound } from "../../lib/errors";
 import { parseObjectId } from "../../lib/http";
 import { io } from "../../ws/socket";
@@ -9,7 +11,6 @@ import { type NotificationDto, toNotificationDto } from "./notifications.mapper"
 import { filterUsersByNotificationPref, type NotificationPrefKey } from "./notifications.prefs";
 
 const DEFAULT_LIST_LIMIT = 30;
-const CRITICAL_WEEK_THRESHOLD = 4;
 
 export interface NotificationListResult {
   items: NotificationDto[];
@@ -38,10 +39,9 @@ export async function listMyNotifications(
   limit = DEFAULT_LIST_LIMIT
 ): Promise<NotificationListResult> {
   const c = getCollections();
-  const safeLimit = Math.min(Math.max(1, limit), 100);
 
   const [docs, unreadCount] = await Promise.all([
-    c.notifications.find({ userId }).sort({ createdAt: -1 }).limit(safeLimit).toArray(),
+    c.notifications.find({ userId }).sort({ createdAt: -1 }).limit(limit).toArray(),
     c.notifications.countDocuments({ userId, isRead: false }),
   ]);
 
@@ -107,35 +107,13 @@ export async function notifyUsers(input: CreateNotificationInput): Promise<void>
   }
 }
 
-/** Encontra os alunos inscritos numa UC e turma (ou todas as turmas) no semestre ativo. */
-export async function findEnrolledUserIds(
-  courseUnitId: ObjectId,
-  classScope: string,
-  excludeUserId?: string
-): Promise<string[]> {
-  const termId = await getActiveTermId();
-  const filter: Record<string, unknown> = { courseUnitId, academicTermId: termId };
-  if (classScope !== "all") {
-    filter.className = classScope;
-  }
-
-  const enrollments = await getCollections()
-    .enrollments.find(filter, { projection: { userId: 1 } })
-    .toArray();
-
-  return Array.from(
-    new Set(enrollments.map((item) => item.userId).filter((id) => id !== excludeUserId))
-  );
-}
-
 /** Notifica os alunos inscritos numa UC e turma, ignorando o autor da ação. */
 export async function notifyEnrolledUsers(input: NotifyEnrolledInput): Promise<void> {
-  const userIds = await findEnrolledUserIds(
-    input.courseUnitId,
-    input.classScope,
-    input.excludeUserId
-  );
-  await notifyUsers({ ...input, userIds });
+  const enrolledIds = await findEnrolledUserIds(input.courseUnitId, input.classScope);
+  await notifyUsers({
+    ...input,
+    userIds: enrolledIds.filter((id) => id !== input.excludeUserId),
+  });
 }
 
 /** Verifica se algum aluno atingiu semana sobrecarregada (>= 4 avaliações) e avisa sem duplicar. */
@@ -152,36 +130,37 @@ export async function checkAndNotifyCriticalWeek(
   const termId = await getActiveTermId();
   const weekKey = `${termId.toHexString()}:w${weekNumber}`;
 
-  for (const userId of eligibleIds) {
-    const alreadyAlerted = await c.notifications.findOne({
-      userId,
+  const [alertedIds, enrollments, assessments] = await Promise.all([
+    c.notifications.distinct("userId", {
+      userId: { $in: eligibleIds },
       type: "critical_week",
       "relatedEntity.id": weekKey,
+    }),
+    c.enrollments.find({ userId: { $in: eligibleIds }, academicTermId: termId }).toArray(),
+    c.assessments.find({ academicTermId: termId, weekNumber }).toArray(),
+  ]);
+
+  for (const userId of eligibleIds) {
+    if (alertedIds.includes(userId)) continue;
+
+    const myEnrollments = enrollments.filter((item) => item.userId === userId);
+    const count = assessments.filter((assessment) =>
+      myEnrollments.some(
+        (item) =>
+          item.courseUnitId.equals(assessment.courseUnitId) &&
+          ["all", item.className].includes(assessment.classScope)
+      )
+    ).length;
+    if (count < HIGH_LOAD_COUNT) continue;
+
+    await notifyUsers({
+      userIds: [userId],
+      type: "critical_week",
+      title: `Semana ${weekNumber} sobrecarregada: ${count} avaliações`,
+      body: `Tens ${count} avaliações marcadas na semana ${weekNumber}. Consulta a carga do semestre para te organizares.`,
+      actionLabel: "Ver carga",
+      actionUrl: "/avaliacoes",
+      relatedEntity: { kind: "assessment", id: weekKey },
     });
-    if (alreadyAlerted) continue;
-
-    const enrollments = await c.enrollments.find({ userId, academicTermId: termId }).toArray();
-    if (enrollments.length === 0) continue;
-
-    const count = await c.assessments.countDocuments({
-      academicTermId: termId,
-      weekNumber,
-      $or: enrollments.map((e) => ({
-        courseUnitId: e.courseUnitId,
-        classScope: { $in: ["all", e.className] },
-      })),
-    });
-
-    if (count >= CRITICAL_WEEK_THRESHOLD) {
-      await notifyUsers({
-        userIds: [userId],
-        type: "critical_week",
-        title: `Semana ${weekNumber} sobrecarregada: ${count} avaliações`,
-        body: `Tens ${count} avaliações marcadas na semana ${weekNumber}. Consulta a carga do semestre para te organizares.`,
-        actionLabel: "Ver carga",
-        actionUrl: "/avaliacoes",
-        relatedEntity: { kind: "assessment", id: weekKey },
-      });
-    }
   }
 }

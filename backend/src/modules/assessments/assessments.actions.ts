@@ -1,130 +1,102 @@
-import { getCollections } from "../../db/collections";
+import type { AssessmentDoc } from "../../db/models";
 import { isEnrolledIn, seesAllUnits } from "../../lib/enrollments";
-import { conflict, forbidden, notFound } from "../../lib/errors";
+import { conflict, forbidden } from "../../lib/errors";
 import type { RequestActor } from "../../plugins/auth.plugin";
-import { io } from "../../ws/socket";
-import { notifyEnrolledUsers } from "../notifications/notifications.service";
+import {
+  type CreateNotificationInput,
+  notifyEnrolledUsers,
+} from "../notifications/notifications.service";
 import type { AssessmentDto } from "./assessments.mapper";
-import { buildSchedulePatch, hydrateAssessmentDto, requireAssessment } from "./assessments.service";
+import { buildSchedulePatch, requireAssessment, saveAssessment } from "./assessments.service";
 
-async function assertCanActOnAssessment(
-  actor: RequestActor,
-  courseUnitId: Parameters<typeof isEnrolledIn>[1],
-  classScope: string
-): Promise<void> {
-  if (seesAllUnits(actor)) return;
-  const enrolled = await isEnrolledIn(actor.id, courseUnitId, classScope);
-  if (!enrolled) {
-    throw forbidden("Só os alunos inscritos nesta UC e turma podem validar esta avaliação.");
-  }
-}
-
-// Um aluno confirma que a data está certa (cada aluno conta uma vez; datas oficiais não precisam de confirmação)
-export async function confirmAssessment(id: string, actor: RequestActor): Promise<AssessmentDto> {
-  const existing = await requireAssessment(id);
-  if (existing.status === "official") {
+// Procura a avaliação e verifica se o utilizador pode validar a data
+// (datas oficiais só mudam por votação, e os alunos têm de estar inscritos)
+async function requireReviewableAssessment(
+  id: string,
+  actor: RequestActor
+): Promise<AssessmentDoc> {
+  const assessment = await requireAssessment(id);
+  if (assessment.status === "official") {
     throw conflict(
       "ASSESSMENT_OFFICIAL",
       "Esta data já é oficial. Para propor alteração, abre uma votação."
     );
   }
-  await assertCanActOnAssessment(actor, existing.courseUnitId, existing.classScope);
+  if (
+    !seesAllUnits(actor) &&
+    !(await isEnrolledIn(actor.id, assessment.courseUnitId, assessment.classScope))
+  ) {
+    throw forbidden("Só os alunos inscritos nesta UC e turma podem validar esta avaliação.");
+  }
+  return assessment;
+}
 
+// Avisa a turma sem atrasar a resposta ao pedido
+function notifyClass(
+  assessment: AssessmentDoc,
+  actor: RequestActor,
+  message: Pick<CreateNotificationInput, "type" | "title" | "body">
+): void {
+  void notifyEnrolledUsers({
+    ...message,
+    courseUnitId: assessment.courseUnitId,
+    classScope: assessment.classScope,
+    excludeUserId: actor.id,
+    prefKey: "newAssessments",
+    actionLabel: "Ver avaliação",
+    actionUrl: "/",
+    relatedEntity: { kind: "assessment", id: assessment._id.toHexString() },
+  }).catch((err) => console.error(`[notifications] Erro ao notificar ${message.type}:`, err));
+}
+
+// Um aluno confirma que a data está certa (cada aluno conta uma vez)
+export async function confirmAssessment(id: string, actor: RequestActor): Promise<AssessmentDto> {
+  const existing = await requireReviewableAssessment(id, actor);
   const alreadyConfirmed = existing.confirmations.some((item) => item.userId === actor.id);
-  const now = new Date();
-  const nextConfirmations = alreadyConfirmed
-    ? existing.confirmations
-    : [...existing.confirmations, { userId: actor.id, confirmedAt: now }];
 
-  const updated = await getCollections().assessments.findOneAndUpdate(
-    { _id: existing._id },
-    {
-      $set: {
-        status: "confirmed",
-        confirmations: nextConfirmations,
-        updatedAt: now,
-      },
-    },
-    { returnDocument: "after" }
-  );
-  if (!updated) throw notFound("Avaliação não encontrada.");
+  const dto = await saveAssessment(existing, {
+    status: "confirmed",
+    confirmations: alreadyConfirmed
+      ? existing.confirmations
+      : [...existing.confirmations, { userId: actor.id, confirmedAt: new Date() }],
+  });
 
-  const dto = await hydrateAssessmentDto(updated);
-
-  if (existing.status === "pending" && updated.status === "confirmed") {
-    void notifyEnrolledUsers({
-      courseUnitId: updated.courseUnitId,
-      classScope: updated.classScope,
-      excludeUserId: actor.id,
-      prefKey: "newAssessments",
+  if (existing.status === "pending") {
+    notifyClass(existing, actor, {
       type: "assessment_confirmed",
       title: `${dto.unitAcronym} confirmada pela turma`,
       body: `${dto.title} passou a confirmada após validação de colegas.`,
-      actionLabel: "Ver avaliação",
-      actionUrl: "/",
-      relatedEntity: { kind: "assessment", id: updated._id.toHexString() },
-    }).catch((err) => console.error("[notifications] Erro ao notificar confirmação:", err));
+    });
   }
-
-  io.emit("assessment:updated", { assessmentId: dto.id });
   return dto;
 }
 
-// Um aluno contesta a data (datas oficiais só podem ser alteradas via votação)
+// Um aluno contesta a data
 export async function contestAssessment(
   id: string,
   actor: RequestActor,
   reason?: string
 ): Promise<AssessmentDto> {
-  const existing = await requireAssessment(id);
-  if (existing.status === "official") {
-    throw conflict(
-      "ASSESSMENT_OFFICIAL",
-      "Esta data já é oficial. Para propor alteração, abre uma votação."
-    );
-  }
-  await assertCanActOnAssessment(actor, existing.courseUnitId, existing.classScope);
-
-  const now = new Date();
+  const existing = await requireReviewableAssessment(id, actor);
   const trimmedReason = reason?.trim();
   const report = {
     userId: actor.id,
     ...(trimmedReason ? { reason: trimmedReason } : {}),
-    createdAt: now,
+    createdAt: new Date(),
   };
-  const nextReports = [...existing.reports.filter((item) => item.userId !== actor.id), report];
 
-  const updated = await getCollections().assessments.findOneAndUpdate(
-    { _id: existing._id },
-    {
-      $set: {
-        status: "contested",
-        reports: nextReports,
-        updatedAt: now,
-      },
-    },
-    { returnDocument: "after" }
-  );
-  if (!updated) throw notFound("Avaliação não encontrada.");
+  const dto = await saveAssessment(existing, {
+    status: "contested",
+    reports: [...existing.reports.filter((item) => item.userId !== actor.id), report],
+  });
 
-  const dto = await hydrateAssessmentDto(updated);
-
-  void notifyEnrolledUsers({
-    courseUnitId: updated.courseUnitId,
-    classScope: updated.classScope,
-    excludeUserId: actor.id,
-    prefKey: "newAssessments",
+  notifyClass(existing, actor, {
     type: "assessment_contested",
     title: `Data de ${dto.unitAcronym} contestada`,
     body: trimmedReason
       ? `${actor.name} reportou: "${trimmedReason}".`
       : `${actor.name} reportou uma possível alteração em ${dto.title}.`,
-    actionLabel: "Ver avaliação",
-    actionUrl: "/",
-    relatedEntity: { kind: "assessment", id: updated._id.toHexString() },
-  }).catch((err) => console.error("[notifications] Erro ao notificar contestação:", err));
-
-  io.emit("assessment:updated", { assessmentId: dto.id });
+  });
   return dto;
 }
 
@@ -132,42 +104,21 @@ export async function contestAssessment(
 export async function markAssessmentOfficial(
   id: string,
   actor: RequestActor,
-  schedule?: { date?: string; time?: string }
+  schedule: { date?: string; time?: string } = {}
 ): Promise<AssessmentDto> {
   const existing = await requireAssessment(id);
-  const now = new Date();
-  const schedulePatch = schedule ? buildSchedulePatch(existing, schedule) : {};
 
-  const updated = await getCollections().assessments.findOneAndUpdate(
-    { _id: existing._id },
-    {
-      $set: {
-        ...schedulePatch,
-        status: "official",
-        officialConfirmedBy: actor.id,
-        officialConfirmedAt: now,
-        updatedAt: now,
-      },
-    },
-    { returnDocument: "after" }
-  );
-  if (!updated) throw notFound("Avaliação não encontrada.");
+  const dto = await saveAssessment(existing, {
+    ...buildSchedulePatch(existing, schedule),
+    status: "official",
+    officialConfirmedBy: actor.id,
+    officialConfirmedAt: new Date(),
+  });
 
-  const dto = await hydrateAssessmentDto(updated);
-
-  void notifyEnrolledUsers({
-    courseUnitId: updated.courseUnitId,
-    classScope: updated.classScope,
-    excludeUserId: actor.id,
-    prefKey: "newAssessments",
+  notifyClass(existing, actor, {
     type: "assessment_official",
     title: `Data de ${dto.unitAcronym} é oficial`,
-    body: `${actor.name} confirmou oficialmente ${dto.title} na semana ${updated.weekNumber}.`,
-    actionLabel: "Ver avaliação",
-    actionUrl: "/",
-    relatedEntity: { kind: "assessment", id: updated._id.toHexString() },
-  }).catch((err) => console.error("[notifications] Erro ao notificar data oficial:", err));
-
-  io.emit("assessment:updated", { assessmentId: dto.id });
+    body: `${actor.name} confirmou oficialmente ${dto.title} na semana ${dto.week}.`,
+  });
   return dto;
 }

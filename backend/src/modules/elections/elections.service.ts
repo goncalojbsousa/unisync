@@ -2,11 +2,12 @@ import { ObjectId } from "mongodb";
 import { getCollections } from "../../db/collections";
 import type { DelegateElectionDoc, ElectionCandidate } from "../../db/models";
 import { getActiveTermId } from "../../lib/academic";
-import { assertValidVotingDeadline } from "../../lib/date";
-import { badRequest, conflict, notFound } from "../../lib/errors";
+import { assertValidVotingDeadline, getClosingNoticeLimit } from "../../lib/date";
+import { courseYearKey, findCourseYearUserIds, getUserCourseYears } from "../../lib/enrollments";
+import { badRequest, conflict, forbidden, notFound } from "../../lib/errors";
 import { parseObjectId } from "../../lib/http";
 import { findUserImages } from "../../lib/users";
-import type { RequestActor } from "../../plugins/auth.plugin";
+import { hasRole, type RequestActor } from "../../plugins/auth.plugin";
 import { io } from "../../ws/socket";
 import { notifyUsers } from "../notifications/notifications.service";
 import { closeExpiredElections, finalizeElection } from "./elections.lifecycle";
@@ -15,8 +16,8 @@ import { type ElectionDto, toElectionDto } from "./elections.mapper";
 export interface CreateElectionInput {
   courseCode: string;
   curricularYear: number;
-  deadlineDate: string;
-  deadlineTime: string;
+  /** instante ISO, já convertido da hora local de quem abre a eleição */
+  deadlineAt: string;
   candidates: ElectionCandidate[];
 }
 
@@ -29,12 +30,13 @@ export interface AddCandidateInput {
 
 async function hydrateElection(doc: DelegateElectionDoc, actorId: string): Promise<ElectionDto> {
   const collections = getCollections();
-  const [course, votes, images] = await Promise.all([
+  const [course, votes, images, courseYears] = await Promise.all([
     collections.courses.findOne({ _id: doc.courseId }),
     collections.delegateElectionVotes.find({ electionId: doc._id }).toArray(),
     findUserImages(doc.candidates.map((candidate) => candidate.userId)),
+    getUserCourseYears(actorId),
   ]);
-  return toElectionDto(doc, course ?? undefined, votes, actorId, images);
+  return toElectionDto(doc, course ?? undefined, votes, actorId, images, courseYears);
 }
 
 async function requireElection(id: string): Promise<DelegateElectionDoc> {
@@ -46,19 +48,20 @@ async function requireElection(id: string): Promise<DelegateElectionDoc> {
   return doc;
 }
 
-async function countEligibleVoters(courseId: ObjectId, curricularYear: number): Promise<number> {
-  const collections = getCollections();
-  const termId = await getActiveTermId();
-  const units = await collections.courseUnits
-    .find({ courseId, curricularYear }, { projection: { _id: 1 } })
-    .toArray();
-  if (units.length === 0) return 1;
+async function requireOpenElection(id: string): Promise<DelegateElectionDoc> {
+  const doc = await requireElection(id);
+  if (doc.status !== "open") throw electionClosed();
+  return doc;
+}
 
-  const userIds = await collections.enrollments.distinct("userId", {
-    academicTermId: termId,
-    courseUnitId: { $in: units.map((unit) => unit._id) },
-  });
-  return Math.max(1, userIds.length);
+function electionClosed() {
+  return conflict("ELECTION_CLOSED", "Esta eleição já está encerrada.");
+}
+
+/** Só vota ou se candidata quem tem UCs do curso e ano da eleição. */
+async function belongsToElection(doc: DelegateElectionDoc, userId: string): Promise<boolean> {
+  const courseYears = await getUserCourseYears(userId);
+  return courseYears.has(courseYearKey(doc.courseId, doc.curricularYear));
 }
 
 /** Lista as eleições do semestre ativo, das mais recentes para as mais antigas. */
@@ -76,12 +79,13 @@ export async function listElections(actor: RequestActor): Promise<ElectionDto[]>
   const courseIds = Array.from(new Set(docs.map((doc) => doc.courseId.toHexString()))).map(
     (id) => new ObjectId(id)
   );
-  const [courses, allVotes, images] = await Promise.all([
+  const [courses, allVotes, images, courseYears] = await Promise.all([
     collections.courses.find({ _id: { $in: courseIds } }).toArray(),
     collections.delegateElectionVotes
       .find({ electionId: { $in: docs.map((doc) => doc._id) } })
       .toArray(),
     findUserImages(docs.flatMap((doc) => doc.candidates.map((candidate) => candidate.userId))),
+    getUserCourseYears(actor.id),
   ]);
 
   const courseById = new Map(courses.map((course) => [course._id.toHexString(), course]));
@@ -99,7 +103,8 @@ export async function listElections(actor: RequestActor): Promise<ElectionDto[]>
       courseById.get(doc.courseId.toHexString()),
       votesByElection.get(doc._id.toHexString()) ?? [],
       actor.id,
-      images
+      images,
+      courseYears
     )
   );
 }
@@ -118,7 +123,7 @@ export async function createElection(
     throw badRequest("INVALID_COURSE", "Curso não encontrado.");
   }
 
-  const deadlineAt = assertValidVotingDeadline(input.deadlineDate, input.deadlineTime, "eleição");
+  const deadlineAt = assertValidVotingDeadline(input.deadlineAt, "eleição");
   const now = new Date();
 
   const existingOpen = await collections.delegateElections.findOne({
@@ -146,15 +151,20 @@ export async function createElection(
     });
   }
 
-  const eligibleVotersCount = await countEligibleVoters(course._id, input.curricularYear);
+  const voterIds = await findCourseYearUserIds(course._id, input.curricularYear);
+  if (candidates.some((candidate) => !voterIds.includes(candidate.userId))) {
+    throw badRequest("INVALID_CANDIDATE", "Os candidatos têm de ser alunos deste curso e ano.");
+  }
   const doc: DelegateElectionDoc = {
     _id: new ObjectId(),
     courseId: course._id,
     academicTermId: termId,
     curricularYear: input.curricularYear,
     status: "open",
-    eligibleVotersCount,
+    eligibleVotersCount: Math.max(1, voterIds.length),
     deadlineAt,
+    // numa eleição curta o aviso de abertura já chega
+    ...(deadlineAt <= getClosingNoticeLimit() ? { closingNoticeSentAt: now } : {}),
     candidates,
     createdAt: now,
     updatedAt: now,
@@ -162,28 +172,16 @@ export async function createElection(
 
   await collections.delegateElections.insertOne(doc);
 
-  const units = await collections.courseUnits
-    .find(
-      { courseId: course._id, curricularYear: input.curricularYear },
-      { projection: { _id: 1 } }
-    )
-    .toArray();
-  if (units.length > 0) {
-    const recipientIds = await collections.enrollments.distinct("userId", {
-      academicTermId: termId,
-      courseUnitId: { $in: units.map((unit) => unit._id) },
-    });
-    void notifyUsers({
-      userIds: recipientIds.filter((id) => id !== actor.id),
-      prefKey: "classVotes",
-      type: "election_opened",
-      title: `Eleição do delegado aberta (${course.code} · ${input.curricularYear}.º ano)`,
-      body: "Já podes escolher quem vai representar a turma neste semestre.",
-      actionLabel: "Votar agora",
-      actionUrl: "/turma",
-      relatedEntity: { kind: "election", id: doc._id.toHexString() },
-    }).catch((err) => console.error("[elections] Erro ao notificar abertura:", err));
-  }
+  void notifyUsers({
+    userIds: voterIds.filter((id) => id !== actor.id),
+    prefKey: "classVotes",
+    type: "election_opened",
+    title: `Eleição do delegado aberta (${course.code} · ${input.curricularYear}.º ano)`,
+    body: "Já podes escolher quem vai representar a turma neste semestre.",
+    actionLabel: "Votar agora",
+    actionUrl: "/turma",
+    relatedEntity: { kind: "election", id: doc._id.toHexString() },
+  }).catch((err) => console.error("[elections] Erro ao notificar abertura:", err));
 
   const dto = await hydrateElection(doc, actor.id);
   io.emit("election:created", { electionId: dto.id });
@@ -196,12 +194,8 @@ export async function addElectionCandidate(
   input: AddCandidateInput,
   actor: RequestActor
 ): Promise<ElectionDto> {
-  const doc = await requireElection(id);
-  if (doc.status !== "open") {
-    throw conflict("ELECTION_CLOSED", "Esta eleição já está encerrada.");
-  }
-
-  const isPrivileged = actor.role === "admin" || actor.role === "teacher";
+  const doc = await requireOpenElection(id);
+  const isPrivileged = hasRole(actor, "admin", "teacher");
   const userId = isPrivileged && input.userId?.trim() ? input.userId.trim() : actor.id;
   const name = isPrivileged && input.name?.trim() ? input.name.trim() : actor.name;
   const pitch = input.pitch.trim();
@@ -211,6 +205,9 @@ export async function addElectionCandidate(
   }
   if (doc.candidates.some((item) => item.userId === userId)) {
     throw conflict("CANDIDATE_EXISTS", "Este utilizador já é candidato nesta eleição.");
+  }
+  if (!(await belongsToElection(doc, userId))) {
+    throw forbidden("Só os alunos deste curso e ano se podem candidatar.");
   }
 
   const candidate: ElectionCandidate = {
@@ -225,7 +222,7 @@ export async function addElectionCandidate(
     { $push: { candidates: candidate }, $set: { updatedAt: new Date() } },
     { returnDocument: "after" }
   );
-  if (!updated) throw conflict("ELECTION_CLOSED", "Esta eleição já está encerrada.");
+  if (!updated) throw electionClosed();
 
   const dto = await hydrateElection(updated, actor.id);
   io.emit("election:updated", { electionId: dto.id });
@@ -238,13 +235,11 @@ export async function voteInElection(
   candidateUserId: string,
   actor: RequestActor
 ): Promise<ElectionDto> {
-  const doc = await requireElection(id);
-  if (doc.status !== "open") {
-    throw conflict("ELECTION_CLOSED", "Esta eleição já está encerrada.");
+  const doc = await requireOpenElection(id);
+  if (!(await belongsToElection(doc, actor.id))) {
+    throw forbidden("Só os alunos deste curso e ano podem votar.");
   }
-
-  const validCandidate = doc.candidates.some((item) => item.userId === candidateUserId);
-  if (!validCandidate) {
+  if (!doc.candidates.some((item) => item.userId === candidateUserId)) {
     throw badRequest("INVALID_CANDIDATE", "Candidato não encontrado nesta eleição.");
   }
 
@@ -271,10 +266,6 @@ export async function voteInElection(
 /** Encerra uma eleição manualmente e atribui o papel de delegado ao vencedor. */
 export async function closeElection(id: string, actor: RequestActor): Promise<ElectionDto> {
   const doc = await requireElection(id);
-  if (doc.status !== "open") {
-    return hydrateElection(doc, actor.id);
-  }
-
-  const closed = await finalizeElection(doc);
+  const closed = doc.status === "open" ? await finalizeElection(doc) : doc;
   return hydrateElection(closed, actor.id);
 }

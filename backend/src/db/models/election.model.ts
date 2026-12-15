@@ -1,7 +1,5 @@
 import type { ObjectId } from "mongodb";
 
-// ainda nao ha rotas para as eleicoes, so o modelo
-
 export type DelegateElectionStatus = "open" | "closed";
 
 // aluno que se candidatou a delegado
@@ -22,6 +20,8 @@ export interface DelegateElectionDoc {
   status: DelegateElectionStatus;
   eligibleVotersCount: number;
   deadlineAt: Date;
+  /** quando foi enviado o aviso de que a eleicao esta quase a fechar */
+  closingNoticeSentAt?: Date;
   candidates: ElectionCandidate[];
   winnerUserId?: string;
   closedAt?: Date;

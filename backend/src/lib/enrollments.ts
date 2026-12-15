@@ -2,7 +2,7 @@ import type { ObjectId } from "mongodb";
 import { getCollections } from "../db/collections";
 import type { EnrollmentDoc } from "../db/models";
 import { hasRole, type RequestActor } from "../plugins/auth.plugin";
-import { getActiveTermId } from "./academic";
+import { getActiveTermId, getCourseUnitMap } from "./academic";
 
 // funcoes partilhadas sobre inscricoes, usadas nas avaliacoes e nas propostas
 
@@ -58,6 +58,43 @@ export async function isEnrolledIn(
 ): Promise<boolean> {
   const query = await scopeQuery(courseUnitId, classScope);
   return (await getCollections().enrollments.countDocuments({ ...query, userId })) > 0;
+}
+
+// ids dos alunos inscritos na uc e turma, sem repetidos
+export async function findEnrolledUserIds(
+  courseUnitId: ObjectId,
+  classScope: string
+): Promise<string[]> {
+  const query = await scopeQuery(courseUnitId, classScope);
+  return getCollections().enrollments.distinct("userId", query);
+}
+
+// alunos inscritos em pelo menos uma uc do curso e ano, no semestre ativo
+// sao eles que podem votar e candidatar-se na eleicao do delegado
+export async function findCourseYearUserIds(
+  courseId: ObjectId,
+  curricularYear: number
+): Promise<string[]> {
+  const c = getCollections();
+  const termId = await getActiveTermId();
+  const unitIds = await c.courseUnits.distinct("_id", { courseId, curricularYear });
+  return c.enrollments.distinct("userId", {
+    academicTermId: termId,
+    courseUnitId: { $in: unitIds },
+  });
+}
+
+// cursos e anos em que o utilizador tem ucs, no formato de courseYearKey
+export async function getUserCourseYears(userId: string): Promise<Set<string>> {
+  const enrollments = await getUserEnrollments(userId);
+  const units = await getCourseUnitMap(enrollments.map((item) => item.courseUnitId));
+  return new Set(
+    [...units.values()].map((unit) => courseYearKey(unit.courseId, unit.curricularYear))
+  );
+}
+
+export function courseYearKey(courseId: ObjectId, curricularYear: number): string {
+  return `${courseId.toHexString()}:${curricularYear}`;
 }
 
 // conta os alunos inscritos na uc e turma (base do quorum das propostas)

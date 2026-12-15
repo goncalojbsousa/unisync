@@ -7,7 +7,15 @@ import { getCollections } from "../db/collections";
 import { getDb } from "../db/mongo";
 
 // so emails deste dominio podem criar conta
-export const INSTITUTIONAL_EMAIL_DOMAIN = "@ipvc.pt";
+const INSTITUTIONAL_EMAIL_DOMAIN = "@ipvc.pt";
+
+function assertInstitutionalEmail(email: string): void {
+  if (email.toLowerCase().endsWith(INSTITUTIONAL_EMAIL_DOMAIN)) return;
+  throw new APIError("BAD_REQUEST", {
+    code: "INVALID_EMAIL_DOMAIN",
+    message: `Email não permitido. Utiliza um endereço terminado em ${INSTITUTIONAL_EMAIL_DOMAIN}.`,
+  });
+}
 
 // configuracao do better auth: contas com email e palavra passe, guardadas no mongo
 // as sessoes ficam num cookie e sao validadas em cada pedido
@@ -27,12 +35,7 @@ export const auth = betterAuth({
         // corre antes de criar qualquer conta (registo ou criada pelo admin)
         // recusa emails que nao sejam do dominio institucional
         before: async (user) => {
-          if (!user.email.toLowerCase().endsWith(INSTITUTIONAL_EMAIL_DOMAIN)) {
-            throw new APIError("BAD_REQUEST", {
-              code: "INVALID_EMAIL_DOMAIN",
-              message: `Email não permitido. Utiliza um endereço terminado em ${INSTITUTIONAL_EMAIL_DOMAIN}.`,
-            });
-          }
+          assertInstitutionalEmail(user.email);
           // a foto so pode ser definida pela rota /me/avatar, que valida a imagem
           return { data: { ...user, image: null } };
         },
@@ -51,15 +54,7 @@ export const auth = betterAuth({
             });
           }
           // garante que a alteracao de email tambem respeita o dominio institucional
-          if (
-            typeof user.email === "string" &&
-            !user.email.toLowerCase().endsWith(INSTITUTIONAL_EMAIL_DOMAIN)
-          ) {
-            throw new APIError("BAD_REQUEST", {
-              code: "INVALID_EMAIL_DOMAIN",
-              message: `Email não permitido. Utiliza um endereço terminado em ${INSTITUTIONAL_EMAIL_DOMAIN}.`,
-            });
-          }
+          if (typeof user.email === "string") assertInstitutionalEmail(user.email);
         },
       },
     },

@@ -2,8 +2,8 @@ import type { ObjectId } from "mongodb";
 
 // tipos de notificacao que um utilizador pode receber
 export type NotificationType =
-  | "proposal_vote"
   | "proposal_opened"
+  | "proposal_closing"
   | "proposal_closed"
   | "critical_week"
   | "assessment_created"
@@ -11,8 +11,8 @@ export type NotificationType =
   | "assessment_confirmed"
   | "assessment_official"
   | "election_opened"
-  | "election_closed"
-  | "onboarding_ready";
+  | "election_closing"
+  | "election_closed";
 
 export interface NotificationPrefsDoc {
   _id: ObjectId;
@@ -25,7 +25,7 @@ export interface NotificationPrefsDoc {
 
 // aquilo a que a notificacao se refere, para abrir a pagina certa
 export interface NotificationRelatedEntity {
-  kind: "assessment" | "proposal" | "election" | "enrollment";
+  kind: "assessment" | "proposal" | "election";
   id: string;
 }
 

@@ -28,8 +28,7 @@ export const electionsRoutes = new Elysia({
       body: t.Object({
         courseCode: t.String({ minLength: 1 }),
         curricularYear: t.Number({ minimum: 1, maximum: 5 }),
-        deadlineDate: t.String({ minLength: 1 }),
-        deadlineTime: t.String({ minLength: 1 }),
+        deadlineAt: t.String({ minLength: 1 }),
         candidates: t.Array(
           t.Object({
             userId: t.String({ minLength: 1 }),

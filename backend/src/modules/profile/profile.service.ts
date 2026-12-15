@@ -49,7 +49,7 @@ export async function listMyEnrollments(userId: string): Promise<EnrollmentDto[]
 }
 
 // substitui todas as inscricoes do utilizador no semestre ativo pela lista nova
-// primeiro valida tudo e so depois apaga as antigas, assim um erro nao deixa o perfil a meio
+// primeiro valida tudo, assim uma uc invalida nao altera nada
 // devolve null se alguma uc ou turma nao existir
 export async function replaceMyEnrollments(
   userId: string,
@@ -78,10 +78,25 @@ export async function replaceMyEnrollments(
     });
   }
 
-  // troca as inscricoes antigas pelas novas
-  const c = getCollections();
-  await c.enrollments.deleteMany({ userId, academicTermId: termId });
-  if (docs.length > 0) await c.enrollments.insertMany(docs);
+  // grava primeiro as novas e so no fim remove as que sairam da lista
+  // se algo falhar a meio, o aluno nunca fica sem as inscricoes que ja tinha
+  const { enrollments } = getCollections();
+  if (docs.length > 0) {
+    await enrollments.bulkWrite(
+      docs.map(({ className, isRetake, updatedAt, ...identity }) => ({
+        updateOne: {
+          filter: { userId, courseUnitId: identity.courseUnitId, academicTermId: termId },
+          update: { $set: { className, isRetake, updatedAt }, $setOnInsert: identity },
+          upsert: true,
+        },
+      }))
+    );
+  }
+  await enrollments.deleteMany({
+    userId,
+    academicTermId: termId,
+    courseUnitId: { $nin: docs.map((doc) => doc.courseUnitId) },
+  });
 
   return listMyEnrollments(userId);
 }

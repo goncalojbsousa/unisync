@@ -43,6 +43,8 @@ export interface ProposalDoc {
   eligibleVotersCount: number;
   /** quando a votacao termina */
   deadlineAt: Date;
+  /** quando foi enviado o aviso de que a votacao esta quase a fechar */
+  closingNoticeSentAt?: Date;
   status: ProposalStatus;
   teacherDecision?: ProposalTeacherDecision;
   createdAt: Date;

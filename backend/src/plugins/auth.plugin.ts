@@ -15,53 +15,39 @@ export function hasRole(actor: RequestActor, ...roles: UserRole[]): boolean {
   return roles.includes(actor.role as UserRole);
 }
 
+// Lê a sessão do pedido e devolve o utilizador, ou null se não houver sessão válida
+export async function getAuthSession(headers: Headers) {
+  const session = await auth.api.getSession({ headers });
+  if (!session) return null;
+
+  const { user } = session;
+  const actor: RequestActor = {
+    id: user.id,
+    name: user.name || "Estudante",
+    role: user.role ?? "student",
+  };
+  return { user, actor };
+}
+
+const UNAUTHORIZED = apiError("UNAUTHORIZED", "Sessão inválida ou inexistente.");
+
 // Macros de autenticação e autorização para as rotas Elysia
 export const authPlugin = new Elysia({ name: "auth-plugin" }).macro({
   requireAuth: {
     async resolve({ status, request: { headers } }) {
-      const session = await auth.api.getSession({ headers });
-
-      if (!session) {
-        return status(401, apiError("UNAUTHORIZED", "Sessão inválida ou inexistente."));
-      }
-
-      const actor: RequestActor = {
-        id: session.user.id,
-        name: session.user.name || "Estudante",
-        role: session.user.role ?? "student",
-      };
-
-      return {
-        user: session.user,
-        session: session.session,
-        actor,
-      };
+      const session = await getAuthSession(headers);
+      return session ?? status(401, UNAUTHORIZED);
     },
   },
   requireRoles(roles: UserRole[]) {
     return {
       async resolve({ status, request: { headers } }) {
-        const session = await auth.api.getSession({ headers });
-
-        if (!session) {
-          return status(401, apiError("UNAUTHORIZED", "Sessão inválida ou inexistente."));
-        }
-
-        const actor: RequestActor = {
-          id: session.user.id,
-          name: session.user.name || "Estudante",
-          role: session.user.role ?? "student",
-        };
-
-        if (!hasRole(actor, ...roles)) {
+        const session = await getAuthSession(headers);
+        if (!session) return status(401, UNAUTHORIZED);
+        if (!hasRole(session.actor, ...roles)) {
           return status(403, apiError("FORBIDDEN", "Não tens permissão para realizar esta ação."));
         }
-
-        return {
-          user: session.user,
-          session: session.session,
-          actor,
-        };
+        return session;
       },
     };
   },

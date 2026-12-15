@@ -1,5 +1,5 @@
 import { t } from "elysia";
-import { DATE_PATTERN, OPTIONAL_TIME_PATTERN, TIME_PATTERN } from "../../lib/date";
+import { DATE_PATTERN, OPTIONAL_TIME_PATTERN } from "../../lib/date";
 
 export const createProposalBodySchema = t.Object({
   assessmentId: t.String({ minLength: 1 }),
@@ -7,8 +7,7 @@ export const createProposalBodySchema = t.Object({
   justification: t.String({ minLength: 1 }),
   proposedDate: t.String({ pattern: DATE_PATTERN }),
   proposedTime: t.Optional(t.String({ pattern: OPTIONAL_TIME_PATTERN })),
-  deadlineDate: t.String({ pattern: DATE_PATTERN }),
-  deadlineTime: t.String({ pattern: TIME_PATTERN }),
+  deadlineAt: t.String({ minLength: 1 }),
   quorumPercent: t.Optional(t.Number({ minimum: 10, maximum: 100 })),
 });
 

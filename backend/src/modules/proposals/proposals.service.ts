@@ -9,8 +9,9 @@ import type {
 import { getActiveTermId, getCourseUnitMap } from "../../lib/academic";
 import {
   assertValidVotingDeadline,
-  getSemesterWeekFromDateIso,
+  getClosingNoticeLimit,
   parseUtcDateTime,
+  requireSemesterWeek,
   toTimeString,
 } from "../../lib/date";
 import { countEnrolled, getActorScopeFilter, isEnrolledIn } from "../../lib/enrollments";
@@ -30,27 +31,19 @@ import {
 } from "./proposals.mapper";
 
 // Procura uma proposta pelo ID (já com o estado atualizado se o prazo expirou)
-export async function findProposal(id: string): Promise<ProposalDoc | null> {
-  const proposalId = parseObjectId(id);
-  if (!proposalId) return null;
-  await closeExpiredProposals();
-  return getCollections().proposals.findOne({ _id: proposalId });
-}
-
 export async function requireProposal(id: string): Promise<ProposalDoc> {
-  const doc = await findProposal(id);
+  await closeExpiredProposals();
+  const proposalId = parseObjectId(id);
+  const doc = proposalId && (await getCollections().proposals.findOne({ _id: proposalId }));
   if (!doc) throw notFound("Proposta não encontrada.");
   return doc;
 }
 
 // Carrega a proposta, a UC e os votos e devolve no formato DTO
-export async function getProposalDto(
-  proposalId: ObjectId,
-  actorId: string
-): Promise<ProposalDto | null> {
+export async function getProposalDto(proposalId: ObjectId, actorId: string): Promise<ProposalDto> {
   const c = getCollections();
   const doc = await c.proposals.findOne({ _id: proposalId });
-  if (!doc) return null;
+  if (!doc) throw notFound("Proposta não encontrada.");
 
   const [unit, votes, images] = await Promise.all([
     c.courseUnits.findOne({ _id: doc.courseUnitId }),
@@ -106,7 +99,7 @@ export async function createProposal(
   assessment: AssessmentDoc,
   actor: RequestActor
 ): Promise<ProposalDto> {
-  const deadlineAt = assertValidVotingDeadline(input.deadlineDate, input.deadlineTime, "votação");
+  const deadlineAt = assertValidVotingDeadline(input.deadlineAt, "votação");
   const now = new Date();
 
   const c = getCollections();
@@ -114,7 +107,7 @@ export async function createProposal(
   const unitAcronym = unit?.acronym ?? "UC";
   const typeLabel = mapAssessmentTypeToLabel(assessment.type);
   const currentWeek = assessment.weekNumber;
-  const proposedWeek = getSemesterWeekFromDateIso(input.proposedDate);
+  const proposedWeek = requireSemesterWeek(input.proposedDate);
   const proposedTime = input.proposedTime?.trim() || toTimeString(assessment.date);
 
   const title =
@@ -143,6 +136,8 @@ export async function createProposal(
       await countEnrolled(assessment.courseUnitId, assessment.classScope)
     ),
     deadlineAt,
+    // numa votação curta o aviso de abertura já chega
+    ...(deadlineAt <= getClosingNoticeLimit() ? { closingNoticeSentAt: now } : {}),
     status: "open",
     createdAt: now,
     updatedAt: now,
@@ -174,7 +169,7 @@ export async function createProposal(
     relatedEntity: { kind: "proposal", id: doc._id.toHexString() },
   }).catch((err) => console.error("[notifications] Erro ao notificar proposta aberta:", err));
 
-  const dto = (await getProposalDto(doc._id, actor.id)) as ProposalDto;
+  const dto = await getProposalDto(doc._id, actor.id);
   io.emit("proposal:created", { proposalId: dto.id });
   return dto;
 }
@@ -202,9 +197,7 @@ export async function voteOnProposal(
   );
   await c.proposals.updateOne({ _id: proposal._id }, { $set: { updatedAt: now } });
 
-  const dto = await getProposalDto(proposal._id, actor.id);
-  if (!dto) throw notFound("Proposta não encontrada.");
-  return dto;
+  return getProposalDto(proposal._id, actor.id);
 }
 
 // Remove a proposta e todos os seus votos

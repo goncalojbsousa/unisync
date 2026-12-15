@@ -61,12 +61,6 @@ export async function ensureIndexes(db: Db = getDb()): Promise<void> {
     ),
     c.assessments.createIndex({ status: 1 }, { name: "assessments_status_idx" }),
 
-    // comentarios das avaliacoes
-    c.assessmentComments.createIndex(
-      { assessmentId: 1, createdAt: 1 },
-      { name: "assessment_comments_assessment_created_idx" }
-    ),
-
     // propostas de mudanca de data
     c.proposals.createIndex(
       { academicTermId: 1, status: 1, deadlineAt: 1 },

@@ -37,7 +37,6 @@ export interface AssessmentReport {
   userId: string;
   reason?: string;
   createdAt: Date;
-  resolvedAt?: Date;
 }
 
 export interface AssessmentDoc {
@@ -49,11 +48,9 @@ export interface AssessmentDoc {
   type: AssessmentType;
   title: string;
   date: Date;
-  /** hora de fim opcional no formato hh:mm */
-  endTime?: string;
   /** true se a avaliacao tem hora marcada */
   hasTime: boolean;
-  /** semana do semestre, de 1 a 15 */
+  /** semana do semestre, a contar de 1 */
   weekNumber: number;
   /** peso na nota final, em percentagem */
   weight: number;
@@ -66,16 +63,6 @@ export interface AssessmentDoc {
   officialConfirmedAt?: Date;
   confirmations: AssessmentConfirmation[];
   reports: AssessmentReport[];
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// comentario de um utilizador numa avaliacao
-export interface AssessmentCommentDoc {
-  _id: ObjectId;
-  assessmentId: ObjectId;
-  authorId: string;
-  content: string;
   createdAt: Date;
   updatedAt: Date;
 }

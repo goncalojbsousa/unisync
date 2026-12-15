@@ -2,8 +2,6 @@ import { ObjectId } from "mongodb";
 import { getCollections } from "../db/collections";
 import type { CourseUnitDoc } from "../db/models";
 
-// turmas que cada uc tem por defeito
-export const DEFAULT_CLASSES = ["Turma A", "Turma B", "Turma C"] as const;
 export const ALL_CLASSES_LABEL = "Todas as turmas";
 
 // na base de dados todas as turmas guardam-se como all

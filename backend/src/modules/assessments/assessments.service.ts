@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getCollections } from "../../db/collections";
-import type { AssessmentDoc, CourseUnitDoc } from "../../db/models";
+import type { AssessmentDoc } from "../../db/models";
 import {
   findCourseUnit,
   getActiveTermId,
@@ -9,8 +9,8 @@ import {
   normalizeClassScope,
 } from "../../lib/academic";
 import {
-  getSemesterWeekFromDateIso,
   parseDateAndOptionalTime,
+  requireSemesterWeek,
   toDateIso,
   toTimeString,
 } from "../../lib/date";
@@ -32,16 +32,6 @@ import {
   toAssessmentDto,
 } from "./assessments.mapper";
 
-// Carrega a UC associada (se não vier já carregada) e converte o documento em DTO
-export async function hydrateAssessmentDto(
-  doc: AssessmentDoc,
-  unit?: CourseUnitDoc | null
-): Promise<AssessmentDto> {
-  const resolvedUnit =
-    unit ?? (await getCollections().courseUnits.findOne({ _id: doc.courseUnitId }));
-  return toAssessmentDto(doc, resolvedUnit ?? undefined);
-}
-
 // Constrói o patch de data/hora/semana preservando a data ou hora existente quando só um campo é enviado
 export function buildSchedulePatch(
   existing: AssessmentDoc,
@@ -50,33 +40,43 @@ export function buildSchedulePatch(
   if (input.date === undefined && input.time === undefined) return {};
 
   const targetDateIso = input.date ?? toDateIso(existing.date);
-  const targetTime =
-    input.time !== undefined
-      ? input.time
-      : existing.hasTime
-        ? toTimeString(existing.date)
-        : undefined;
+  const targetTime = input.time ?? (existing.hasTime ? toTimeString(existing.date) : undefined);
 
   const { date, hasTime } = parseDateAndOptionalTime(targetDateIso, targetTime);
   return {
     date,
     hasTime,
-    weekNumber: getSemesterWeekFromDateIso(targetDateIso),
+    weekNumber: requireSemesterWeek(targetDateIso),
   };
 }
 
 // Procura uma avaliação pelo ID ou lança 404
 export async function requireAssessment(id: string): Promise<AssessmentDoc> {
-  const doc = await findAssessment(id);
+  const assessmentId = parseObjectId(id);
+  const doc = assessmentId && (await getCollections().assessments.findOne({ _id: assessmentId }));
   if (!doc) throw notFound("Avaliação não encontrada.");
   return doc;
 }
 
-// Procura uma avaliação pelo ID (devolve null se inválida ou inexistente)
-export async function findAssessment(id: string): Promise<AssessmentDoc | null> {
-  const objectId = parseObjectId(id);
-  if (!objectId) return null;
-  return getCollections().assessments.findOne({ _id: objectId });
+// Guarda as alterações, avisa os clientes ligados e devolve a avaliação atualizada
+export async function saveAssessment(
+  existing: AssessmentDoc,
+  patch: Partial<AssessmentDoc>
+): Promise<AssessmentDto> {
+  const c = getCollections();
+  const [updated, unit] = await Promise.all([
+    c.assessments.findOneAndUpdate(
+      { _id: existing._id },
+      { $set: { ...patch, updatedAt: new Date() } },
+      { returnDocument: "after" }
+    ),
+    c.courseUnits.findOne({ _id: existing.courseUnitId }),
+  ]);
+  if (!updated) throw notFound("Avaliação não encontrada.");
+
+  const dto = toAssessmentDto(updated, unit ?? undefined);
+  io.emit("assessment:updated", { assessmentId: dto.id });
+  return dto;
 }
 
 // Lista as avaliações do semestre ativo, ordenadas por data
@@ -127,7 +127,7 @@ export async function createAssessment(
     title: input.title?.trim() || `${unit.acronym} · ${typeLabel}`,
     date,
     hasTime,
-    weekNumber: getSemesterWeekFromDateIso(input.date),
+    weekNumber: requireSemesterWeek(input.date),
     weight: Math.round(input.weight),
     source: {
       type: dbSourceType,
@@ -182,18 +182,13 @@ export async function updateAssessment(
   actor: RequestActor
 ): Promise<AssessmentDto> {
   const existing = await requireAssessment(id);
-  const c = getCollections();
-  const unit = await c.courseUnits.findOne({ _id: existing.courseUnitId });
-  const now = new Date();
-  const patch: Partial<AssessmentDoc> = {
-    updatedAt: now,
-    ...buildSchedulePatch(existing, { date: input.date, time: input.time }),
-  };
+  const patch = buildSchedulePatch(existing, input);
 
   if (input.type) patch.type = mapAssessmentTypeToDb(input.type);
   if (input.title?.trim()) patch.title = input.title.trim();
   if (input.classScope !== undefined) {
     const normalized = normalizeClassScope(input.classScope);
+    const unit = await getCollections().courseUnits.findOne({ _id: existing.courseUnitId });
     if (unit && !isValidClassScope(unit, normalized)) {
       throw badRequest("INVALID_INPUT", "Turma inválida para esta UC.");
     }
@@ -204,20 +199,11 @@ export async function updateAssessment(
     patch.status = input.status;
     if (input.status === "official") {
       patch.officialConfirmedBy = actor.id;
-      patch.officialConfirmedAt = now;
+      patch.officialConfirmedAt = new Date();
     }
   }
 
-  const updated = await c.assessments.findOneAndUpdate(
-    { _id: existing._id },
-    { $set: patch },
-    { returnDocument: "after" }
-  );
-  if (!updated) throw notFound("Avaliação não encontrada.");
-
-  const dto = await hydrateAssessmentDto(updated, unit);
-  io.emit("assessment:updated", { assessmentId: dto.id });
-  return dto;
+  return saveAssessment(existing, patch);
 }
 
 // Remove uma avaliação pelo ObjectId

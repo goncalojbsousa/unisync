@@ -16,7 +16,7 @@ export interface UserSearchResult extends UserSummary {
   studentNumber: string | null;
 }
 
-interface RawUserDoc {
+export interface RawUserDoc {
   _id?: ObjectId | string;
   id?: string;
   name?: string;
@@ -39,7 +39,7 @@ export function userIdFilter(ids: string[]) {
   return { $or: [{ id: { $in: ids } }, { _id: { $in: objectIds } }] };
 }
 
-function toUserSummary(doc: RawUserDoc): UserSummary {
+export function toUserSummary(doc: RawUserDoc): UserSummary {
   return {
     id: getUserId(doc),
     name: doc.name?.trim() || "Estudante",

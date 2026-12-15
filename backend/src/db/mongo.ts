@@ -7,19 +7,14 @@ const mongoClient = new MongoClient(env.mongodbUri, {
   serverSelectionTimeoutMS: 5000,
 });
 
-let connected = false;
-
 // devolve a base de dados indicada no MONGODB_URI
 export function getDb(): Db {
   return mongoClient.db();
 }
 
-// liga ao mongo so uma vez, chamadas seguintes reutilizam a ligacao
+// liga ao mongo (se ja estiver ligado, o cliente reutiliza a ligacao)
 export async function connectMongo(): Promise<Db> {
-  if (!connected) {
-    await mongoClient.connect();
-    connected = true;
-  }
+  await mongoClient.connect();
   return getDb();
 }
 
@@ -35,9 +30,5 @@ export async function pingMongo(): Promise<boolean> {
 
 // fecha a ligacao ao desligar o servidor ou no fim do seed
 export async function disconnectMongo(): Promise<void> {
-  try {
-    await mongoClient.close();
-  } finally {
-    connected = false;
-  }
+  await mongoClient.close();
 }

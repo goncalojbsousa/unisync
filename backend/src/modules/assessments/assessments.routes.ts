@@ -7,6 +7,7 @@ import {
   contestAssessment,
   markAssessmentOfficial,
 } from "./assessments.actions";
+import { getClassLoad } from "./assessments.load";
 import {
   contestAssessmentBodySchema,
   createAssessmentBodySchema,
@@ -40,6 +41,11 @@ export const assessmentsRoutes = new Elysia({ prefix: "/assessments", tags: ["Av
       detail: { summary: "Criar nova avaliação no MongoDB" },
     }
   )
+  .get("/:id/class-load", async ({ params }) => ({ data: await getClassLoad(params.id) }), {
+    requireRoles: ["teacher", "admin"],
+    params: idParamsSchema,
+    detail: { summary: "Carga semanal agregada dos alunos de uma avaliação (docente/admin)" },
+  })
   .post(
     "/:id/confirm",
     async ({ params, actor }) => ({ data: await confirmAssessment(params.id, actor) }),

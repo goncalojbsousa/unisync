@@ -3,8 +3,14 @@ import { env } from "./config/env";
 import { ensureIndexes } from "./db/indexes";
 import { connectMongo, disconnectMongo } from "./db/mongo";
 import { registerChatSocket } from "./modules/chat/chat.socket";
-import { closeExpiredElections } from "./modules/elections/elections.lifecycle";
-import { closeExpiredProposals } from "./modules/proposals/proposals.lifecycle";
+import {
+  closeExpiredElections,
+  notifyClosingElections,
+} from "./modules/elections/elections.lifecycle";
+import {
+  closeExpiredProposals,
+  notifyClosingProposals,
+} from "./modules/proposals/proposals.lifecycle";
 import { io, socketEngine } from "./ws/socket";
 
 const EXPIRY_CHECK_INTERVAL_MS = 60_000;
@@ -42,11 +48,14 @@ async function bootstrap() {
     }
   );
 
-  // verifica periodicamente votações e eleições expiradas para fechar e emitir em tempo real
+  // verifica periodicamente os prazos: fecha o que expirou e avisa do que está quase a fechar
   const expiryTimer = setInterval(() => {
-    void Promise.all([closeExpiredProposals(), closeExpiredElections()]).catch((error) =>
-      console.error("[lifecycle] Erro ao verificar prazos expirados:", error)
-    );
+    void Promise.all([
+      closeExpiredProposals(),
+      closeExpiredElections(),
+      notifyClosingProposals(),
+      notifyClosingElections(),
+    ]).catch((error) => console.error("[lifecycle] Erro ao verificar prazos:", error));
   }, EXPIRY_CHECK_INTERVAL_MS);
 
   // ao parar o servidor (ctrl+c) fecha o socket.io e a ligacao ao mongo

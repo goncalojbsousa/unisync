@@ -29,8 +29,8 @@ export interface ProposalDto {
   proposedDate: string;
   proposedTime: string;
   proposedWeek: number;
-  deadlineDate: string;
-  deadlineTime: string;
+  /** instante ISO em que a votação fecha */
+  deadlineAt: string;
   /** texto do tempo que falta, por exemplo faltam 3 dias */
   remainingLabel: string;
   quorumPercent: number;
@@ -56,8 +56,8 @@ export interface CreateProposalInput {
   proposedDate: string;
   /** vazia mantem a hora atual da avaliacao */
   proposedTime?: string;
-  deadlineDate: string;
-  deadlineTime: string;
+  /** instante ISO, já convertido da hora local de quem abre a votação */
+  deadlineAt: string;
   quorumPercent?: number;
 }
 
@@ -143,8 +143,7 @@ export function toProposalDto(
     proposedDate: toDateIso(doc.proposedDate),
     proposedTime: toTimeString(doc.proposedDate),
     proposedWeek: doc.proposedWeekNumber,
-    deadlineDate: toDateIso(doc.deadlineAt),
-    deadlineTime: toTimeString(doc.deadlineAt),
+    deadlineAt: doc.deadlineAt.toISOString(),
     remainingLabel: buildRemainingLabel(doc),
     quorumPercent: doc.quorumPercent,
     eligibleVotersCount: doc.eligibleVotersCount,

@@ -5,7 +5,7 @@ import { idParamsSchema } from "../../lib/http";
 import { authPlugin, hasRole } from "../../plugins/auth.plugin";
 import { io } from "../../ws/socket";
 import { requireAssessment } from "../assessments/assessments.service";
-import { closeProposal, decideProposal } from "./proposals.lifecycle";
+import { closeProposal, decideProposal } from "./proposals.actions";
 import {
   createProposalBodySchema,
   decideProposalBodySchema,
@@ -89,7 +89,10 @@ export const proposalsRoutes = new Elysia({ prefix: "/proposals", tags: ["Propos
     "/:id/decision",
     async ({ params, body, actor }) => {
       const proposal = await requireProposal(params.id);
-      if (proposal.status !== "approved" && proposal.status !== "open") {
+      if (proposal.status === "open") {
+        throw conflict("VOTING_OPEN", "Só podes decidir depois de a votação da turma terminar.");
+      }
+      if (proposal.status !== "approved") {
         throw conflict("ALREADY_DECIDED", "Esta proposta já não pode ser decidida.");
       }
 
@@ -100,7 +103,9 @@ export const proposalsRoutes = new Elysia({ prefix: "/proposals", tags: ["Propos
       requireRoles: ["teacher", "admin"],
       params: idParamsSchema,
       body: decideProposalBodySchema,
-      detail: { summary: "Decisão do docente sobre uma proposta (docente/admin)" },
+      detail: {
+        summary: "Decisão do docente sobre uma proposta aprovada pela turma (docente/admin)",
+      },
     }
   )
   .delete(
