@@ -1,6 +1,6 @@
+import { ACTIVE_SEMESTER, SEMESTER_END_UTC, SEMESTER_START_UTC } from "@unisync/shared/semester";
 import { ObjectId } from "mongodb";
 import { env } from "../config/env";
-import { SEMESTER_END_UTC, SEMESTER_START_UTC } from "../lib/date";
 import { getCollections } from "./collections";
 import { ensureIndexes } from "./indexes";
 import { connectMongo, disconnectMongo } from "./mongo";
@@ -11,6 +11,7 @@ import { seedChat } from "./seed/chat.seed";
 import { seedElections } from "./seed/elections.seed";
 import { seedNotifications } from "./seed/notifications.seed";
 import { seedProposals } from "./seed/proposals.seed";
+import { seedStudents } from "./seed/students.seed";
 
 const shouldReset = process.argv.includes("--reset");
 
@@ -21,6 +22,7 @@ async function resetDevCollections() {
 
   const c = getCollections();
   await Promise.all([
+    c.courseUnits.deleteMany({}),
     c.enrollments.deleteMany({}),
     c.assessments.deleteMany({}),
     c.proposals.deleteMany({}),
@@ -29,11 +31,12 @@ async function resetDevCollections() {
     c.delegateElectionVotes.deleteMany({}),
     c.notifications.deleteMany({}),
     c.chatMessages.deleteMany({}),
+    c.chatReads.deleteMany({}),
   ]);
   console.log("[seed] Coleções de desenvolvimento limpas (--reset).");
 }
 
-// Orquestrador do seed: semestre, catálogo, contas, avaliações, propostas, eleições, notificações e conversas
+// Orquestrador do seed: semestre, catálogo, alunos, contas, avaliações, propostas, eleições, notificações e conversas
 async function seed() {
   const db = await connectMongo();
   await ensureIndexes(db);
@@ -44,20 +47,29 @@ async function seed() {
 
   const c = getCollections(db);
   const now = new Date();
+  const { academicYear, semester, weeks } = ACTIVE_SEMESTER;
+
+  // só pode haver um semestre ativo de cada vez
+  await c.academicTerms.updateMany(
+    { isActive: true, $nor: [{ academicYear, semester }] },
+    { $set: { isActive: false, updatedAt: now } }
+  );
 
   const term = await c.academicTerms.findOneAndUpdate(
-    { academicYear: "2025/26", semester: 1 },
+    { academicYear, semester },
     {
-      $setOnInsert: {
-        _id: new ObjectId(),
-        academicYear: "2025/26",
-        semester: 1,
+      $set: {
+        isActive: true,
         startDate: new Date(SEMESTER_START_UTC),
         endDate: new Date(SEMESTER_END_UTC),
-        totalWeeks: 15,
-        isActive: true,
-        createdAt: now,
+        totalWeeks: weeks,
         updatedAt: now,
+      },
+      $setOnInsert: {
+        _id: new ObjectId(),
+        academicYear,
+        semester,
+        createdAt: now,
       },
     },
     { upsert: true, returnDocument: "after" }
@@ -69,6 +81,8 @@ async function seed() {
 
   await seedCatalog(now);
 
+  await seedStudents(term._id, term.startDate, now);
+
   const eiCourse = await c.courses.findOne({ institution: "UNIPVC", code: "EI" });
   if (!eiCourse) return;
 
@@ -76,10 +90,10 @@ async function seed() {
   const userIdByEmail = await seedTestAccounts(term._id, eiUnits);
 
   const unitByAcronym = new Map(eiUnits.map((u) => [u.acronym, u]));
-  const ids = await seedAssessments(term._id, unitByAcronym, now);
-  await seedProposals(term._id, unitByAcronym, ids, userIdByEmail, now);
-  await seedElections(eiCourse._id, term._id, userIdByEmail, now);
-  await seedNotifications(userIdByEmail, now);
+  await seedAssessments(term._id, unitByAcronym, userIdByEmail, now);
+  await seedProposals(term._id, unitByAcronym, userIdByEmail, now);
+  await seedElections(eiCourse._id, term._id, userIdByEmail);
+  await seedNotifications(term._id, userIdByEmail, now);
   await seedChat(term._id, unitByAcronym, userIdByEmail, now);
 }
 

@@ -16,6 +16,7 @@ Calendário colaborativo de avaliações para a comunidade do IPVC.
 ```text
 ├── backend/            # API REST, Better Auth, MongoDB e Socket.IO
 ├── frontend/           # App Svelte 5
+├── shared/             # Catálogo de cursos e semestre, usados pelo backend e frontend
 ├── mockups/            # Mockups de referência
 ├── docker-compose.yml  # MongoDB local
 └── biome.json          # Regras de formatação e lint
@@ -31,7 +32,7 @@ bun install
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 
-# 3. Subir o MongoDB e popular dados base (semestre, curso e UCs)
+# 3. Subir o MongoDB e popular dados base (semestre, cursos da ESTG, UCs e alunos)
 bun run db:up
 bun run db:seed
 
@@ -45,7 +46,7 @@ Endereços locais:
 - API: `http://localhost:3000/api/v1/health`
 - OpenAPI: `http://localhost:3000/docs`
 
-Contas de teste criadas pelo `bun run db:seed` (fora de produção), todas com a palavra-passe `unisync123`:
+Contas de teste criadas pelo `bun run db:seed`, todas com a palavra-passe `unisync123`:
 
 | Papel    | Email              |
 | -------- | ------------------ |
@@ -53,3 +54,11 @@ Contas de teste criadas pelo `bun run db:seed` (fora de produção), todas com a
 | Delegado | `delegado@ipvc.pt` |
 | Docente  | `docente@ipvc.pt`  |
 | Admin    | `admin@ipvc.pt`    |
+
+Os dados de exemplo são do 1.º semestre de 2026/27, com as datas do calendário escolar da ESTG. Para apagar os dados de desenvolvimento (UCs, inscrições, avaliações, votações, notificações e conversas) e voltar a criá-los, mantendo as contas:
+
+```bash
+bun run db:seed --reset
+```
+
+O seed cria também 15 alunos de exemplo em cada turma (13 cursos, 3 anos, turmas A a C), com a mesma palavra-passe. O email segue o formato `aluno.<curso><ano><turma><número>@ipvc.pt`, por exemplo `aluno.ei1a01@ipvc.pt` ou `aluno.tur3c15@ipvc.pt`.

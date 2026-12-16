@@ -1,154 +1,109 @@
+import { getSemesterWeek } from "@unisync/shared/semester";
 import { ObjectId } from "mongodb";
+import { toDateIso } from "../../lib/date";
+import { countEnrolled } from "../../lib/enrollments";
 import { getCollections } from "../collections";
-import type { CourseUnitDoc, ProposalDoc, ProposalVoteChoice } from "../models";
-import type { SeedAssessmentIds } from "./assessments.seed";
+import type { CourseUnitDoc, ProposalVoteChoice } from "../models";
+import { findSeedStudentIds, findSeedTeacherId } from "./assessments.seed";
+import { buildSampleProposals, type SeedProposalFixture } from "./fixtures.data";
 
+// Votos de alunos inscritos na UC, segundo as percentagens do exemplo
 async function seedVotes(
   proposalId: ObjectId,
-  counts: { for: number; against: number; abstain: number },
-  voterPrefix: string,
-  now: Date
-) {
-  const choices: ProposalVoteChoice[] = [
-    ...Array<ProposalVoteChoice>(counts.for).fill("for"),
-    ...Array<ProposalVoteChoice>(counts.against).fill("against"),
-    ...Array<ProposalVoteChoice>(counts.abstain).fill("abstain"),
-  ];
+  voterIds: string[],
+  eligibleCount: number,
+  proposal: SeedProposalFixture
+): Promise<void> {
+  const choices = (["for", "against", "abstain"] as const).flatMap((choice) =>
+    Array<ProposalVoteChoice>(Math.round((eligibleCount * proposal.votes[choice]) / 100)).fill(
+      choice
+    )
+  );
+  const votedAt = new Date(proposal.createdAt.getTime() + 3_600_000);
   await getCollections().proposalVotes.insertMany(
-    choices.map((choice, idx) => ({
+    choices.slice(0, voterIds.length).map((choice, index) => ({
       _id: new ObjectId(),
       proposalId,
-      userId: `${voterPrefix}-${idx + 1}`,
+      userId: voterIds[index],
       choice,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: votedAt,
+      updatedAt: votedAt,
     }))
   );
 }
 
-// Cria três propostas de exemplo: aberta (MD), aprovada a aguardar docente (ASC) e confirmada (AED)
+// Uma proposta por decidir só faz sentido enquanto a avaliação não aconteceu
+function isStillRelevant(proposal: SeedProposalFixture, now: Date): boolean {
+  if (proposal.decision) return true;
+  return proposal.currentDate > now && proposal.currentDate > proposal.deadlineAt;
+}
+
+// Cria as propostas de exemplo e os respetivos votos (se o semestre ainda não tiver nenhuma)
 export async function seedProposals(
   termId: ObjectId,
   unitByAcronym: Map<string, CourseUnitDoc>,
-  ids: SeedAssessmentIds,
   userIdByEmail: Map<string, string>,
   now: Date
 ): Promise<void> {
   const c = getCollections();
-  const existingCount = await c.proposals.countDocuments({ academicTermId: termId });
-  if (existingCount > 0) return;
+  if ((await c.proposals.countDocuments({ academicTermId: termId })) > 0) return;
 
-  // em producao nao ha contas de teste
-  const delegateId = userIdByEmail.get("delegado@ipvc.pt") ?? "seed-delegate";
-  const mdUnit = unitByAcronym.get("MD");
-  const aedUnit = unitByAcronym.get("AED");
-  const ascUnit = unitByAcronym.get("ASC");
+  const delegateId = userIdByEmail.get("delegado@ipvc.pt");
+  const pedroId = userIdByEmail.get("pedro.costa@ipvc.pt");
+  if (!delegateId || !pedroId) return;
 
-  if (mdUnit) {
-    const openProposalId = new ObjectId();
-    const openProposal: ProposalDoc = {
-      _id: openProposalId,
-      assessmentId: ids.mdAssessmentId,
-      courseUnitId: mdUnit._id,
+  let insertedTotal = 0;
+  for (const item of buildSampleProposals(now)) {
+    const unit = unitByAcronym.get(item.acronym);
+    const assessment =
+      unit &&
+      (await c.assessments.findOne({
+        academicTermId: termId,
+        courseUnitId: unit._id,
+        title: item.assessmentTitle,
+      }));
+    if (!assessment || !isStillRelevant(item, now)) continue;
+
+    const eligibleVotersCount = await countEnrolled(unit._id, "all");
+    const proposalId = new ObjectId();
+    await c.proposals.insertOne({
+      _id: proposalId,
+      assessmentId: assessment._id,
+      courseUnitId: unit._id,
       academicTermId: termId,
       classScope: "all",
       createdBy: delegateId,
       authorName: "Delegada Teste",
       authorRole: "Delegado(a)",
-      assessmentType: "Teste escrito",
-      title: "Mover o teste de MD da semana 9 para a 10",
-      justification:
-        "Temos quatro avaliações na semana 9 (AM, AED, ASC e MD). A semana 10 está mais leve e dá margem para preparar melhor o teste.",
-      currentDate: new Date("2025-11-14T11:00:00.000Z"),
-      currentWeekNumber: 9,
-      proposedDate: new Date("2025-11-21T11:00:00.000Z"),
-      proposedWeekNumber: 10,
+      assessmentType: item.assessmentType,
+      title: item.title,
+      justification: item.justification,
+      currentDate: item.currentDate,
+      currentWeekNumber: getSemesterWeek(toDateIso(item.currentDate)),
+      proposedDate: item.proposedDate,
+      proposedWeekNumber: getSemesterWeek(toDateIso(item.proposedDate)),
       quorumPercent: 50,
-      eligibleVotersCount: 42,
-      deadlineAt: new Date(Date.now() + 2 * 86_400_000),
-      status: "open",
-      createdAt: now,
-      updatedAt: now,
-    };
-    await c.proposals.insertOne(openProposal);
-    await seedVotes(openProposalId, { for: 16, against: 4, abstain: 2 }, "seed-voter", now);
+      eligibleVotersCount,
+      deadlineAt: item.deadlineAt,
+      status: item.status,
+      ...(item.decision
+        ? {
+            teacherDecision: {
+              decidedBy: findSeedTeacherId(item.acronym, userIdByEmail) ?? "",
+              approved: true,
+              ...item.decision,
+            },
+          }
+        : {}),
+      createdAt: item.createdAt,
+      updatedAt:
+        item.decision?.decidedAt ?? (item.status === "open" ? item.createdAt : item.deadlineAt),
+    });
+    // a delegada e o Pedro votam a favor, seguidos dos alunos gerados
+    const studentIds = await findSeedStudentIds(unit._id, "all", userIdByEmail);
+    await seedVotes(proposalId, [delegateId, pedroId, ...studentIds], eligibleVotersCount, item);
+    insertedTotal += 1;
   }
 
-  if (ascUnit) {
-    const approvedProposalId = new ObjectId();
-    const approvedProposal: ProposalDoc = {
-      _id: approvedProposalId,
-      assessmentId: ids.ascAssessmentId,
-      courseUnitId: ascUnit._id,
-      academicTermId: termId,
-      classScope: "all",
-      createdBy: delegateId,
-      authorName: "Delegada Teste",
-      authorRole: "Delegado(a)",
-      assessmentType: "Entrega de projeto",
-      title: "Adiar a entrega de ASC da semana 9 para a 10",
-      justification:
-        "A entrega coincide na mesma semana com os testes de AM, AED e MD. A turma aprovou passar para 20 de novembro.",
-      currentDate: new Date("2025-11-13T23:59:00.000Z"),
-      currentWeekNumber: 9,
-      proposedDate: new Date("2025-11-20T23:59:00.000Z"),
-      proposedWeekNumber: 10,
-      quorumPercent: 50,
-      eligibleVotersCount: 42,
-      deadlineAt: new Date(now.getTime() - 12 * 3_600_000),
-      status: "approved",
-      createdAt: new Date(now.getTime() - 3 * 86_400_000),
-      updatedAt: new Date(now.getTime() - 12 * 3_600_000),
-    };
-    await c.proposals.insertOne(approvedProposal);
-    await seedVotes(
-      approvedProposalId,
-      { for: 26, against: 3, abstain: 2 },
-      "seed-approved-voter",
-      now
-    );
-  }
-
-  if (aedUnit) {
-    const closedProposalId = new ObjectId();
-    const closedProposal: ProposalDoc = {
-      _id: closedProposalId,
-      assessmentId: ids.aedAssessmentId,
-      courseUnitId: aedUnit._id,
-      academicTermId: termId,
-      classScope: "all",
-      createdBy: delegateId,
-      authorName: "Delegada Teste",
-      authorRole: "Delegado(a)",
-      assessmentType: "Entrega de projeto",
-      title: "Adiar a entrega do projeto de AED para a semana 7",
-      justification:
-        "Coincidia com entregas laboratoriais na semana 6. O adiamento permitiu concluir os testes em laboratório.",
-      currentDate: new Date("2025-10-23T23:59:00.000Z"),
-      currentWeekNumber: 6,
-      proposedDate: new Date("2025-10-30T23:59:00.000Z"),
-      proposedWeekNumber: 7,
-      quorumPercent: 50,
-      eligibleVotersCount: 42,
-      deadlineAt: new Date("2025-10-19T18:00:00.000Z"),
-      status: "confirmed_by_teacher",
-      teacherDecision: {
-        decidedBy: "seed-teacher",
-        approved: true,
-        note: "Nova data confirmada pelo docente para 30 de outubro.",
-        decidedAt: now,
-      },
-      createdAt: new Date(now.getTime() - 7 * 86_400_000),
-      updatedAt: new Date(now.getTime() - 6 * 86_400_000),
-    };
-    await c.proposals.insertOne(closedProposal);
-    await seedVotes(
-      closedProposalId,
-      { for: 28, against: 3, abstain: 2 },
-      "seed-closed-voter",
-      now
-    );
-  }
-
-  console.log("[seed] 3 propostas e votos predefinidos criados.");
+  console.log(`[seed] ${insertedTotal} propostas de exemplo criadas.`);
 }

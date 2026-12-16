@@ -1,14 +1,13 @@
+import { COURSE_CATALOG, DEFAULT_CLASSES, SCHOOL_NAME } from "@unisync/shared/catalog";
 import { ObjectId } from "mongodb";
-import { DEFAULT_CLASSES } from "../../lib/academic";
 import { getCollections } from "../collections";
-import { IPVC_COURSES } from "./catalog.data";
 
 // Cria os cursos e as UCs do IPVC (upsert idempotente)
 export async function seedCatalog(now: Date): Promise<void> {
   const c = getCollections();
   let totalUnits = 0;
 
-  for (const course of IPVC_COURSES) {
+  for (const course of COURSE_CATALOG) {
     const courseResult = await c.courses.findOneAndUpdate(
       { institution: "UNIPVC", code: course.code },
       {
@@ -16,7 +15,7 @@ export async function seedCatalog(now: Date): Promise<void> {
           _id: new ObjectId(),
           name: course.name,
           code: course.code,
-          school: course.school,
+          school: SCHOOL_NAME,
           institution: "UNIPVC",
           yearsCount: 3,
           createdAt: now,
@@ -34,17 +33,15 @@ export async function seedCatalog(now: Date): Promise<void> {
       await c.courseUnits.updateOne(
         { courseId: courseResult._id, acronym },
         {
+          // corrige também as UCs criadas por versões anteriores do catálogo
+          $set: { name, curricularYear, semester, updatedAt: now },
           $setOnInsert: {
             _id: new ObjectId(),
             courseId: courseResult._id,
-            name,
             acronym,
-            curricularYear,
-            semester,
             classes: [...DEFAULT_CLASSES],
             teacherIds: [],
             createdAt: now,
-            updatedAt: now,
           },
         },
         { upsert: true }
@@ -54,6 +51,6 @@ export async function seedCatalog(now: Date): Promise<void> {
   }
 
   console.log(
-    `[seed] Catálogo oficial IPVC pronto (${IPVC_COURSES.length} cursos, ${totalUnits} UCs).`
+    `[seed] Catálogo oficial IPVC pronto (${COURSE_CATALOG.length} cursos, ${totalUnits} UCs).`
   );
 }
