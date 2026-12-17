@@ -1,9 +1,16 @@
+import { page } from "$app/state";
+import { userHasRole } from "$lib/auth/roles";
 import {
   type ClassOverview,
   type ClassOverviewFilter,
   fetchClassOverview,
 } from "$lib/class/service";
-import { buildSemesterWeeks, type DashboardAssessment } from "$lib/dashboard/data";
+import {
+  buildSemesterWeeks,
+  type DashboardAssessment,
+  type NewAssessment,
+  sortByDate,
+} from "$lib/dashboard/data";
 import {
   confirmAssessmentApi,
   contestAssessmentApi,
@@ -24,9 +31,10 @@ import { applyVotesUpdate } from "$lib/proposals/live";
 import { fetchProposals } from "$lib/proposals/service";
 import {
   subscribeAssessmentChanges,
-  subscribeElectionChanges,
   subscribeProposalChanges,
+  subscribeRealtimeEvents,
 } from "$lib/realtime/socket";
+import { replaceById } from "$lib/utils/collections";
 
 export function createClassPageState() {
   let overview = $state<ClassOverview | null>(null);
@@ -55,12 +63,10 @@ export function createClassPageState() {
   );
   const openProposals = $derived(proposals.filter((item) => item.status === "open"));
   const activeAssessment = $derived(
-    activeAssessmentId ? (assessments.find((item) => item.id === activeAssessmentId) ?? null) : null
+    assessments.find((item) => item.id === activeAssessmentId) ?? null
   );
   const selectedMember = $derived(
-    selectedMemberId
-      ? (overview?.members.find((item) => item.id === selectedMemberId) ?? null)
-      : null
+    overview?.members.find((item) => item.id === selectedMemberId) ?? null
   );
   const availableCourses = $derived(overview?.availableCourses ?? []);
   const activeCourseOption = $derived(
@@ -68,19 +74,17 @@ export function createClassPageState() {
   );
 
   const activeElection = $derived.by(() => {
-    const matching = overview
-      ? elections.filter(
-          (item) =>
-            item.courseCode === overview?.courseCode &&
-            item.curricularYear === overview?.curricularYear
-        )
-      : elections;
-    const pool = matching.length > 0 ? matching : elections;
+    const matching = elections.filter(
+      (item) =>
+        item.courseCode === overview?.courseCode && item.curricularYear === overview.curricularYear
+    );
+    // docentes e admin também gerem eleições de outros cursos; os alunos só veem a sua
+    const canManage = userHasRole(page.data.user, "admin", "teacher");
+    const pool = matching.length > 0 || !canManage ? matching : elections;
     return pool.find((item) => item.status === "open") ?? pool[0] ?? null;
   });
 
-  function getCurrentFilter(): ClassOverviewFilter | undefined {
-    if (!selectedCourseCode && !selectedYear && !selectedClassName) return undefined;
+  function getCurrentFilter(): ClassOverviewFilter {
     return {
       courseCode: selectedCourseCode || undefined,
       curricularYear: selectedYear ? Number(selectedYear) : undefined,
@@ -89,7 +93,7 @@ export function createClassPageState() {
   }
 
   function replaceElection(updated: ElectionItem) {
-    elections = elections.map((item) => (item.id === updated.id ? updated : item));
+    elections = replaceById(elections, updated);
   }
 
   async function refreshOverview() {
@@ -133,11 +137,11 @@ export function createClassPageState() {
     const unsubAssessments = subscribeAssessmentChanges(() => {
       void refreshAssessmentsAndOverview();
     });
-    const unsubElections = subscribeElectionChanges({
-      onChange: () => {
+    const unsubElections = subscribeRealtimeEvents({
+      "election:created": () => void refreshElections(),
+      "election:updated": () => void refreshElections(),
+      "election:closed": () => {
         void refreshElections();
-      },
-      onClosed: () => {
         void refreshOverview();
       },
     });
@@ -298,12 +302,16 @@ export function createClassPageState() {
     if (target) activeAssessmentId = target.id;
   }
 
+  /** Aplica a resposta da API à lista e atualiza os totais da turma. */
+  async function applyAssessmentUpdate(updated: DashboardAssessment) {
+    assessments = replaceById(assessments, updated);
+    overview = await fetchClassOverview(getCurrentFilter());
+  }
+
   async function confirmAssessment(id: string) {
     actionError = null;
     try {
-      const updated = await confirmAssessmentApi(id);
-      assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
-      overview = await fetchClassOverview(getCurrentFilter());
+      await applyAssessmentUpdate(await confirmAssessmentApi(id));
     } catch (err) {
       console.error("[turma] Erro ao confirmar avaliação:", err);
       actionError = "Não foi possível confirmar a data desta avaliação.";
@@ -313,22 +321,22 @@ export function createClassPageState() {
   async function contestAssessment(id: string) {
     actionError = null;
     try {
-      const updated = await contestAssessmentApi(id);
-      assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
-      overview = await fetchClassOverview(getCurrentFilter());
+      await applyAssessmentUpdate(await contestAssessmentApi(id));
     } catch (err) {
       console.error("[turma] Erro ao contestar avaliação:", err);
       actionError = "Não foi possível contestar a data desta avaliação.";
     }
   }
 
-  async function addAssessment(assessment: DashboardAssessment) {
+  async function addAssessment(assessment: NewAssessment) {
+    actionError = null;
     try {
       const created = await createAssessmentApi(assessment);
-      assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+      assessments = sortByDate([...assessments, created]);
       overview = await fetchClassOverview(getCurrentFilter());
     } catch (err) {
       console.error("[turma] Erro ao criar avaliação:", err);
+      actionError = "Não foi possível adicionar a avaliação. Tenta novamente.";
     }
   }
 
@@ -368,9 +376,6 @@ export function createClassPageState() {
     },
     get createElectionError() {
       return createElectionError;
-    },
-    set createElectionError(value: string | null) {
-      createElectionError = value;
     },
     get personalWeeks() {
       return personalWeeks;

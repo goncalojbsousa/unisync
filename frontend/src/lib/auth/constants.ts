@@ -1,17 +1,14 @@
+import { COURSE_CATALOG } from "@unisync/shared/catalog";
 import type { SelectOption } from "$lib/components/ui/SelectInput.svelte";
-import type { PreviewWeek, WeekLoadLevel } from "$lib/dashboard/types";
-
-export type { PreviewWeek, WeekLoadLevel };
+import type { PreviewWeek } from "$lib/dashboard/types";
 
 export const INSTITUTIONAL_EMAIL_DOMAIN = "@ipvc.pt";
 export const MIN_PASSWORD_LENGTH = 8;
 
-export const COURSE_OPTIONS: SelectOption[] = [
-  { value: "EI", label: "Engenharia Informática" },
-  { value: "ERSC", label: "Engenharia de Redes e Sistemas de Computadores" },
-  { value: "ECG", label: "Engenharia da Computação Gráfica e Multimédia" },
-  { value: "EM", label: "Engenharia Mecânica" },
-];
+export const COURSE_OPTIONS: SelectOption[] = COURSE_CATALOG.map((course) => ({
+  value: course.code,
+  label: course.name,
+}));
 
 export const CURRICULAR_YEAR_OPTIONS: SelectOption[] = [
   { value: "1", label: "1.º ano" },

@@ -1,24 +1,15 @@
 import { apiRequest } from "$lib/api/client";
-import type { ProposalItem, ProposalVoteChoice } from "$lib/proposals/data";
+import type { NewProposal, ProposalItem, ProposalVoteChoice } from "$lib/proposals/data";
 
 export async function fetchProposals(): Promise<ProposalItem[]> {
   const response = await apiRequest<ProposalItem[]>("/proposals");
   return response.data;
 }
 
-export async function createProposalApi(proposal: ProposalItem): Promise<ProposalItem> {
+export async function createProposalApi(proposal: NewProposal): Promise<ProposalItem> {
   const response = await apiRequest<ProposalItem>("/proposals", {
     method: "POST",
-    body: JSON.stringify({
-      assessmentId: proposal.assessmentId,
-      title: proposal.title,
-      justification: proposal.justification,
-      proposedDate: proposal.proposedDate,
-      proposedTime: proposal.proposedTime,
-      deadlineDate: proposal.deadlineDate,
-      deadlineTime: proposal.deadlineTime,
-      quorumPercent: proposal.quorumPercent,
-    }),
+    body: JSON.stringify(proposal),
   });
   return response.data;
 }

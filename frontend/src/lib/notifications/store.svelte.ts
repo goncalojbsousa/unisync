@@ -5,7 +5,7 @@ import {
   markAllNotificationsReadApi,
   markNotificationReadApi,
 } from "$lib/notifications/service";
-import { subscribeRealtimeEvent } from "$lib/realtime/socket";
+import { subscribeRealtimeEvents } from "$lib/realtime/socket";
 
 let items = $state<AppNotification[]>([]);
 let unreadCount = $state(0);
@@ -47,7 +47,7 @@ export const notificationsStore = {
     if (!browser) return () => {};
 
     void this.load();
-    return subscribeRealtimeEvent("notification:new", handleIncomingNotification);
+    return subscribeRealtimeEvents({ "notification:new": handleIncomingNotification });
   },
 
   async markRead(id: string): Promise<void> {

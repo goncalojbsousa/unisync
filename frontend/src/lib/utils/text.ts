@@ -7,3 +7,15 @@ export function normalizeSearchText(text: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 }
+
+/** Iniciais (até duas) mostradas quando não há fotografia. */
+export function getUserInitials(name: string): string {
+  return (
+    name
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "US"
+  );
+}

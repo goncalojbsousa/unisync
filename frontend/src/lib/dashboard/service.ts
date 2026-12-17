@@ -1,27 +1,22 @@
 import { apiRequest } from "$lib/api/client";
-import type { AssessmentStatus, AssessmentType, DashboardAssessment } from "$lib/dashboard/data";
+import type { AssessmentPatch, DashboardAssessment, NewAssessment } from "$lib/dashboard/data";
+import type { WeekLoad } from "$lib/teacher/load";
 
 export async function fetchAssessments(): Promise<DashboardAssessment[]> {
   const response = await apiRequest<DashboardAssessment[]>("/assessments");
   return response.data;
 }
 
-export async function createAssessmentApi(
-  assessment: DashboardAssessment
-): Promise<DashboardAssessment> {
+/** Carga semanal dos alunos de uma avaliação, uma entrada por semana do semestre. */
+export async function fetchClassLoad(assessmentId: string): Promise<WeekLoad[]> {
+  const response = await apiRequest<WeekLoad[]>(`/assessments/${assessmentId}/class-load`);
+  return response.data;
+}
+
+export async function createAssessmentApi(assessment: NewAssessment): Promise<DashboardAssessment> {
   const response = await apiRequest<DashboardAssessment>("/assessments", {
     method: "POST",
-    body: JSON.stringify({
-      unitId: assessment.unitId,
-      type: assessment.type,
-      title: assessment.title,
-      classScope: assessment.classScope,
-      date: assessment.date,
-      time: assessment.time,
-      weight: assessment.weight,
-      sourceKind: assessment.sourceKind,
-      sourceValue: assessment.sourceValue,
-    }),
+    body: JSON.stringify(assessment),
   });
   return response.data;
 }
@@ -33,13 +28,10 @@ export async function confirmAssessmentApi(id: string): Promise<DashboardAssessm
   return response.data;
 }
 
-export async function contestAssessmentApi(
-  id: string,
-  reason?: string
-): Promise<DashboardAssessment> {
+export async function contestAssessmentApi(id: string): Promise<DashboardAssessment> {
   const response = await apiRequest<DashboardAssessment>(`/assessments/${id}/contest`, {
     method: "POST",
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify({}),
   });
   return response.data;
 }
@@ -57,15 +49,7 @@ export async function setAssessmentOfficialApi(
 
 export async function updateAssessmentApi(
   id: string,
-  patch: {
-    type?: AssessmentType;
-    title?: string;
-    classScope?: string;
-    date?: string;
-    time?: string;
-    weight?: number;
-    status?: AssessmentStatus;
-  }
+  patch: AssessmentPatch
 ): Promise<DashboardAssessment> {
   const response = await apiRequest<DashboardAssessment>(`/assessments/${id}`, {
     method: "PATCH",

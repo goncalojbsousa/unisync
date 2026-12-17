@@ -3,11 +3,11 @@ import { browser } from "$app/environment";
 import { API_URL } from "$lib/config";
 import type { AppNotification } from "$lib/notifications/service";
 
-export interface AssessmentEventPayload {
+interface AssessmentEventPayload {
   assessmentId: string;
 }
 
-export interface ProposalEventPayload {
+interface ProposalEventPayload {
   proposalId: string;
   status?: string;
 }
@@ -19,11 +19,11 @@ export interface ProposalVotesUpdate {
   votesAbstain: number;
 }
 
-export interface ElectionEventPayload {
+interface ElectionEventPayload {
   electionId: string;
 }
 
-export interface RealtimeServerEvents {
+interface RealtimeServerEvents {
   "assessment:created": (payload: AssessmentEventPayload) => void;
   "assessment:updated": (payload: AssessmentEventPayload) => void;
   "assessment:deleted": (payload: AssessmentEventPayload) => void;
@@ -37,7 +37,7 @@ export interface RealtimeServerEvents {
   "notification:new": (payload: AppNotification) => void;
 }
 
-export type RealtimeEventName = keyof RealtimeServerEvents;
+type RealtimeEventName = keyof RealtimeServerEvents;
 
 let sharedSocket: Socket<RealtimeServerEvents> | null = null;
 let activeSubscribers = 0;
@@ -59,92 +59,40 @@ function releaseSocket(): void {
 }
 
 /**
- * Subscreve um evento Socket.IO na ligação partilhada do browser.
+ * Subscreve eventos Socket.IO na ligação partilhada do browser.
  * Devolve a função de limpeza para usar no onMount / $effect.
  */
-export function subscribeRealtimeEvent<E extends RealtimeEventName>(
-  event: E,
-  handler: RealtimeServerEvents[E]
-): () => void {
-  if (!browser) return () => {};
-
-  const socket = acquireSocket();
-  socket.on(event, handler as never);
-
-  return () => {
-    socket.off(event, handler as never);
-    releaseSocket();
-  };
-}
-
-/** Subscreve vários eventos Socket.IO em simultâneo na mesma ligação partilhada. */
 export function subscribeRealtimeEvents(handlers: Partial<RealtimeServerEvents>): () => void {
   if (!browser) return () => {};
 
-  const entries = Object.entries(handlers).filter(
-    (entry): entry is [RealtimeEventName, RealtimeServerEvents[RealtimeEventName]] =>
-      typeof entry[1] === "function"
-  );
-  if (entries.length === 0) return () => {};
-
+  const entries = Object.entries(handlers) as [RealtimeEventName, never][];
   const socket = acquireSocket();
-  for (const [event, listener] of entries) {
-    socket.on(event, listener as never);
-  }
+  for (const [event, handler] of entries) socket.on(event, handler);
 
   return () => {
-    for (const [event, listener] of entries) {
-      socket.off(event, listener as never);
-    }
+    for (const [event, handler] of entries) socket.off(event, handler);
     releaseSocket();
   };
 }
 
 /** Atalho para reagir a qualquer criação, edição, confirmação ou remoção de avaliações. */
 export function subscribeAssessmentChanges(onChange: () => void): () => void {
-  const trigger = () => onChange();
   return subscribeRealtimeEvents({
-    "assessment:created": trigger,
-    "assessment:updated": trigger,
-    "assessment:deleted": trigger,
+    "assessment:created": onChange,
+    "assessment:updated": onChange,
+    "assessment:deleted": onChange,
   });
 }
 
-/** Atalho para reagir à abertura, fecho ou remoção de propostas (e votos ao vivo). */
+/** Atalho para reagir aos votos ao vivo e à abertura, fecho ou remoção de propostas. */
 export function subscribeProposalChanges(callbacks: {
-  onVotes?: (update: ProposalVotesUpdate) => void;
-  onLifecycleChange?: () => void;
+  onVotes: (update: ProposalVotesUpdate) => void;
+  onLifecycleChange: () => void;
 }): () => void {
-  const handlers: Partial<RealtimeServerEvents> = {};
-  if (callbacks.onVotes) {
-    handlers["proposal:votes"] = callbacks.onVotes;
-  }
-  if (callbacks.onLifecycleChange) {
-    const trigger = () => callbacks.onLifecycleChange?.();
-    handlers["proposal:created"] = trigger;
-    handlers["proposal:closed"] = trigger;
-    handlers["proposal:deleted"] = trigger;
-  }
-  return subscribeRealtimeEvents(handlers);
-}
-
-/** Atalho para reagir à abertura, candidatura, voto ou fecho de eleições. */
-export function subscribeElectionChanges(callbacks: {
-  onChange?: () => void;
-  onClosed?: () => void;
-}): () => void {
-  const handlers: Partial<RealtimeServerEvents> = {};
-  if (callbacks.onChange) {
-    const trigger = () => callbacks.onChange?.();
-    handlers["election:created"] = trigger;
-    handlers["election:updated"] = trigger;
-    handlers["election:closed"] = () => {
-      callbacks.onChange?.();
-      callbacks.onClosed?.();
-    };
-  } else if (callbacks.onClosed) {
-    const trigger = () => callbacks.onClosed?.();
-    handlers["election:closed"] = trigger;
-  }
-  return subscribeRealtimeEvents(handlers);
+  return subscribeRealtimeEvents({
+    "proposal:votes": callbacks.onVotes,
+    "proposal:created": callbacks.onLifecycleChange,
+    "proposal:closed": callbacks.onLifecycleChange,
+    "proposal:deleted": callbacks.onLifecycleChange,
+  });
 }

@@ -1,5 +1,5 @@
 import { apiRequest } from "$lib/api/client";
-import { MONTHS_LONG_PT } from "$lib/utils/dates";
+import { formatClockTime, MONTHS_LONG_PT } from "$lib/utils/dates";
 
 export type ElectionStatus = "open" | "closed";
 
@@ -30,14 +30,16 @@ export interface ElectionItem {
     candidateUserId: string;
     votedAt: string;
   };
+  /** Só os alunos do curso e ano da eleição podem votar e candidatar-se. */
+  canParticipate: boolean;
   createdAt: string;
 }
 
 export interface CreateElectionPayload {
   courseCode: string;
   curricularYear: number;
-  deadlineDate: string;
-  deadlineTime: string;
+  /** Instante ISO em que a eleição fecha. */
+  deadlineAt: string;
   candidates: Array<{
     userId: string;
     name: string;
@@ -61,7 +63,7 @@ export async function createElectionApi(payload: CreateElectionPayload): Promise
 
 export async function addElectionCandidateApi(
   electionId: string,
-  payload: { userId?: string; name?: string; studentNumber?: string; pitch: string }
+  payload: { studentNumber: string; pitch: string }
 ): Promise<ElectionItem> {
   const response = await apiRequest<ElectionItem>(`/elections/${electionId}/candidates`, {
     method: "POST",
@@ -92,12 +94,8 @@ export async function closeElectionApi(electionId: string): Promise<ElectionItem
 export function formatElectionDateTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  const day = date.getDate();
-  const month = MONTHS_LONG_PT[date.getMonth()] ?? "";
-  const year = date.getFullYear();
-  const hh = String(date.getHours()).padStart(2, "0");
-  const mm = String(date.getMinutes()).padStart(2, "0");
-  return `${day} ${month} ${year} · ${hh}:${mm}`;
+  const month = MONTHS_LONG_PT[date.getMonth()];
+  return `${date.getDate()} ${month} ${date.getFullYear()} · ${formatClockTime(date)}`;
 }
 
 /** "Faltam 2 dias" / "Termina hoje" / "Encerrada" */

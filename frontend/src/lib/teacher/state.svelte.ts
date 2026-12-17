@@ -1,32 +1,37 @@
+import { getSemesterWeek, SEMESTER_WEEKS } from "@unisync/shared/semester";
 import type { SelectOption } from "$lib/components/ui/SelectInput.svelte";
 import {
   buildSemesterWeeks,
   type DashboardAssessment,
   getReferenceWeek,
-  getSemesterWeekFromDate,
+  type NewAssessment,
+  sortByDate,
 } from "$lib/dashboard/data";
 import {
   createAssessmentApi,
   fetchAssessments,
+  fetchClassLoad,
   setAssessmentOfficialApi,
 } from "$lib/dashboard/service";
 import { DEFAULT_PROPOSAL_DATE } from "$lib/dashboard/timeline";
-import type { ProposalItem } from "$lib/proposals/data";
-import { applyVotesUpdate, type ProposalVotesUpdate } from "$lib/proposals/live";
+import { isProposalPending, type ProposalItem } from "$lib/proposals/data";
+import { applyVotesUpdate } from "$lib/proposals/live";
 import { decideProposalApi, fetchProposals } from "$lib/proposals/service";
-import { formatLongDayMonth, shiftDateByWeeks } from "$lib/teacher/calendar";
+import type { ProposalVotesUpdate } from "$lib/realtime/socket";
+import { shiftDateByWeeks } from "$lib/teacher/calendar";
 import {
   buildCandidateComparisons,
-  buildWeekRangeDistributions,
-  formatCurrentTime,
-  getClassSizeForScope,
   orderProposalsForTeacher,
-  simulateWeekLoad,
+  type WeekLoad,
 } from "$lib/teacher/load";
+import { replaceById } from "$lib/utils/collections";
+import { formatClockTime, formatLongDayMonth, toLocalDateIso } from "$lib/utils/dates";
 
 export function createTeacherPageState() {
   let assessments = $state<DashboardAssessment[]>([]);
   let proposals = $state<ProposalItem[]>([]);
+  /** Carga da turma por semana, para cada avaliação já consultada. */
+  let loadsByAssessment = $state<Record<string, WeekLoad[]>>({});
   let isLoading = $state(true);
   let loadFailed = $state(false);
 
@@ -42,7 +47,7 @@ export function createTeacherPageState() {
   let drawerProposalId = $state<string | null>(null);
   let feedbackMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
-  let lastUpdatedAt = $state(formatCurrentTime());
+  let lastUpdatedAt = $state(formatClockTime(new Date()));
 
   const personalWeeks = $derived(buildSemesterWeeks(assessments));
   const todayWeek = $derived(getReferenceWeek(personalWeeks));
@@ -75,7 +80,7 @@ export function createTeacherPageState() {
     const scopes = Array.from(new Set(assessmentsInUnit.map((item) => item.classScope)));
     return scopes.map((scope) => ({
       value: scope,
-      label: `${scope} · ${getClassSizeForScope(scope)} estudantes`,
+      label: scope,
     }));
   });
 
@@ -96,81 +101,84 @@ export function createTeacherPageState() {
     }))
   );
 
+  function findOpenProposal(assessmentId: string): ProposalItem | undefined {
+    return proposals.find((item) => item.status === "open" && item.assessmentId === assessmentId);
+  }
+
+  // Sem escolha do docente mostra a avaliação em votação ou, se não houver, a próxima
   const selectedAssessment = $derived(
     assessmentsInClass.find((item) => item.id === selectedAssessmentId) ??
+      assessmentsInClass.find((item) => findOpenProposal(item.id)) ??
+      assessmentsInClass.find((item) => item.date >= toLocalDateIso(new Date())) ??
       assessmentsInClass[0] ??
       null
   );
 
   const orderedProposals = $derived(orderProposalsForTeacher(proposals, selectedAssessment));
-  const openProposals = $derived(
-    orderedProposals.filter((item) => item.status === "open" || item.status === "approved")
+  const openProposals = $derived(orderedProposals.filter(isProposalPending));
+  const concludedProposals = $derived(orderedProposals.filter((item) => !isProposalPending(item)));
+  const activeProposalIndex = $derived(
+    Math.max(
+      0,
+      openProposals.findIndex((item) => item.id === selectedProposalId)
+    )
   );
-  const concludedProposals = $derived(
-    orderedProposals.filter((item) => item.status !== "open" && item.status !== "approved")
-  );
-  const activeProposalIndex = $derived.by(() => {
-    if (openProposals.length === 0) return 0;
-    const idx = openProposals.findIndex((item) => item.id === selectedProposalId);
-    return Math.max(idx, 0);
-  });
   const activeProposal = $derived(openProposals[activeProposalIndex] ?? null);
-  const drawerProposal = $derived(
-    drawerProposalId ? (proposals.find((item) => item.id === drawerProposalId) ?? null) : null
-  );
+  const drawerProposal = $derived(proposals.find((item) => item.id === drawerProposalId) ?? null);
 
   function suggestCandidateFor(assessment: DashboardAssessment | null) {
     if (!assessment) return;
     feedbackMessage = null;
     errorMessage = null;
-    const matching = proposals.find(
-      (item) =>
-        item.status === "open" &&
-        (item.assessmentId === assessment.id ||
-          (item.unitAcronym === assessment.unitAcronym &&
-            item.classScope === assessment.classScope))
-    );
+    const matching = findOpenProposal(assessment.id);
     candidateDate = matching ? matching.proposedDate : shiftDateByWeeks(assessment.date, 2);
     candidateTime = matching?.proposedTime || assessment.time || "10:00";
   }
 
-  const totalStudents = $derived(
-    selectedAssessment ? getClassSizeForScope(selectedAssessment.classScope) : 42
+  // As cargas vêm da API e são pedidas de novo sempre que as avaliações mudam
+  $effect(() => {
+    void assessments;
+    if (selectedAssessment) void refreshClassLoad(selectedAssessment.id);
+    const proposalAssessmentId = activeProposal?.assessmentId;
+    if (proposalAssessmentId && proposalAssessmentId !== selectedAssessment?.id) {
+      void refreshClassLoad(proposalAssessmentId);
+    }
+  });
+
+  async function refreshClassLoad(assessmentId: string) {
+    try {
+      loadsByAssessment[assessmentId] = await fetchClassLoad(assessmentId);
+    } catch (err) {
+      console.error("[docente] Erro ao carregar a carga da turma:", err);
+      errorMessage = "Não foi possível carregar a carga da turma.";
+    }
+  }
+
+  const weekLoads = $derived(
+    (selectedAssessment && loadsByAssessment[selectedAssessment.id]) || []
   );
-  const candidateWeek = $derived(getSemesterWeekFromDate(candidateDate));
+  const totalStudents = $derived(weekLoads[0]?.totalStudents ?? 0);
+  const candidateWeek = $derived(getSemesterWeek(candidateDate));
   const comparisonItems = $derived(
-    selectedAssessment
-      ? buildCandidateComparisons(assessments, selectedAssessment, candidateDate, totalStudents)
+    selectedAssessment && weekLoads.length > 0
+      ? buildCandidateComparisons(weekLoads, selectedAssessment.date, candidateDate)
       : []
   );
 
   const distributions = $derived.by(() => {
     if (!selectedAssessment) return [];
-    const from = Math.max(1, Math.min(8, todayWeek, selectedAssessment.week));
-    return buildWeekRangeDistributions(
-      assessments,
-      selectedAssessment,
-      from,
-      Math.min(15, from + 7),
-      totalStudents
-    );
+    const from = Math.max(1, Math.min(SEMESTER_WEEKS - 7, todayWeek, selectedAssessment.week));
+    return weekLoads.slice(from - 1, from + 7);
   });
 
-  const unitAssessments = $derived(
-    [...assessmentsInClass].sort((a, b) => a.date.localeCompare(b.date))
-  );
+  const unitAssessments = $derived(sortByDate(assessmentsInClass));
 
   const proposalEffect = $derived.by(() => {
-    if (!activeProposal) return null;
-    const target =
-      assessments.find((item) => item.id === activeProposal.assessmentId) ?? selectedAssessment;
-    if (!target) return null;
-    const size = getClassSizeForScope(activeProposal.classScope);
+    const loads = loadsByAssessment[activeProposal?.assessmentId ?? ""];
+    if (!activeProposal || !loads) return null;
     return {
-      before: simulateWeekLoad(assessments, target, activeProposal.currentWeek, size)
-        .afterOverloadedCount,
-      after: simulateWeekLoad(assessments, target, activeProposal.proposedWeek, size)
-        .afterOverloadedCount,
+      before: loads[activeProposal.currentWeek - 1]?.afterOverloadedCount ?? 0,
+      after: loads[activeProposal.proposedWeek - 1]?.afterOverloadedCount ?? 0,
     };
   });
 
@@ -187,7 +195,7 @@ export function createTeacherPageState() {
       label: "Turma",
       options: classOptions,
       main: activeClassScope || "—",
-      sub: activeClassScope ? String(getClassSizeForScope(activeClassScope)) : undefined,
+      sub: totalStudents > 0 ? String(totalStudents) : undefined,
     },
     {
       id: "assessment",
@@ -232,7 +240,7 @@ export function createTeacherPageState() {
   async function refreshAssessments() {
     try {
       assessments = await fetchAssessments();
-      lastUpdatedAt = formatCurrentTime();
+      lastUpdatedAt = formatClockTime(new Date());
     } catch (err) {
       console.error("[docente] Erro ao sincronizar avaliações:", err);
     }
@@ -241,7 +249,7 @@ export function createTeacherPageState() {
   async function refreshProposals() {
     try {
       proposals = await fetchProposals();
-      lastUpdatedAt = formatCurrentTime();
+      lastUpdatedAt = formatClockTime(new Date());
     } catch (err) {
       console.error("[docente] Erro ao sincronizar propostas:", err);
     }
@@ -257,7 +265,7 @@ export function createTeacherPageState() {
       ]);
       assessments = loadedAssessments;
       proposals = loadedProposals;
-      lastUpdatedAt = formatCurrentTime();
+      lastUpdatedAt = formatClockTime(new Date());
       suggestCandidateFor(selectedAssessment);
     } catch (err) {
       console.error("[docente] Erro ao carregar dados da API:", err);
@@ -277,10 +285,8 @@ export function createTeacherPageState() {
         date: candidateDate,
         time: candidateTime || undefined,
       });
-      assessments = assessments
-        .map((item) => (item.id === updated.id ? updated : item))
-        .sort((a, b) => a.date.localeCompare(b.date));
-      lastUpdatedAt = formatCurrentTime();
+      assessments = sortByDate(replaceById(assessments, updated));
+      lastUpdatedAt = formatClockTime(new Date());
       feedbackMessage = `Data oficial definida para ${formatLongDayMonth(updated.date)}.`;
     } catch (err) {
       console.error("[docente] Erro ao definir data oficial:", err);
@@ -297,7 +303,7 @@ export function createTeacherPageState() {
     errorMessage = null;
     try {
       const updated = await decideProposalApi(id, approved, note);
-      proposals = proposals.map((item) => (item.id === updated.id ? updated : item));
+      proposals = replaceById(proposals, updated);
       if (approved) {
         assessments = await fetchAssessments();
         if (selectedAssessment && updated.assessmentId === selectedAssessment.id) {
@@ -308,7 +314,7 @@ export function createTeacherPageState() {
       } else {
         feedbackMessage = "Proposta rejeitada pelo docente.";
       }
-      lastUpdatedAt = formatCurrentTime();
+      lastUpdatedAt = formatClockTime(new Date());
       drawerProposalId = null;
     } catch (err) {
       console.error("[docente] Erro ao decidir proposta:", err);
@@ -318,14 +324,14 @@ export function createTeacherPageState() {
     }
   }
 
-  async function addAssessment(assessment: DashboardAssessment) {
+  async function addAssessment(assessment: NewAssessment) {
     try {
       const created = await createAssessmentApi(assessment);
-      assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+      assessments = sortByDate([...assessments, created]);
       selectedUnitAcronym = created.unitAcronym;
       selectedClassScope = created.classScope;
       selectedAssessmentId = created.id;
-      lastUpdatedAt = formatCurrentTime();
+      lastUpdatedAt = formatClockTime(new Date());
       suggestCandidateFor(created);
     } catch (err) {
       console.error("[docente] Erro ao criar avaliação:", err);

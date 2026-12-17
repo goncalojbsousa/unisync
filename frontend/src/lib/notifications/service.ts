@@ -1,6 +1,6 @@
 import { apiRequest } from "$lib/api/client";
 import type { NotificationPrefsState } from "$lib/profile/preferences";
-import { MONTHS_SHORT_PT } from "$lib/utils/dates";
+import { formatClockTime, MONTHS_SHORT_PT } from "$lib/utils/dates";
 
 export interface AppNotification {
   id: string;
@@ -63,21 +63,11 @@ export function formatNotificationTime(iso: string): string {
   if (diffMin < 1) return "Agora";
   if (diffMin < 60) return `Há ${diffMin} min`;
 
-  const hh = String(date.getHours()).padStart(2, "0");
-  const mm = String(date.getMinutes()).padStart(2, "0");
-  const isSameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-  if (isSameDay) return `Hoje · ${hh}:${mm}`;
+  if (date.toDateString() === now.toDateString()) return `Hoje · ${formatClockTime(date)}`;
 
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  const isYesterday =
-    date.getFullYear() === yesterday.getFullYear() &&
-    date.getMonth() === yesterday.getMonth() &&
-    date.getDate() === yesterday.getDate();
-  if (isYesterday) return `Ontem · ${hh}:${mm}`;
+  if (date.toDateString() === yesterday.toDateString()) return `Ontem · ${formatClockTime(date)}`;
 
   const month = MONTHS_SHORT_PT[date.getMonth()] ?? "";
   return `${date.getDate()} ${month}`;

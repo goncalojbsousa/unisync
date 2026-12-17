@@ -1,12 +1,20 @@
 export type UserRole = "student" | "delegate" | "teacher" | "admin";
 
-/** Endereço da fotografia do utilizador da sessão, ou null se não tiver. */
-export function getUserImage(user: unknown): string | null {
-  return (user as { image?: string | null } | null)?.image ?? null;
+/** Utilizador da sessão, disponível em todas as páginas em `page.data.user`. */
+export interface SessionUser {
+  id: string;
+  name: string;
+  image?: string | null;
+  role?: string | null;
 }
 
-/** Indica se o utilizador da sessão (`page.data.user`) tem um dos papéis indicados. */
-export function userHasRole(user: unknown, ...roles: UserRole[]): boolean {
-  const role = (user as { role?: string } | null)?.role;
-  return roles.includes(role as UserRole);
+/** Converte o papel guardado na conta; um papel vazio ou desconhecido conta como estudante. */
+export function normalizeRole(role: string | null | undefined): UserRole {
+  if (role === "delegate" || role === "teacher" || role === "admin") return role;
+  return "student";
+}
+
+/** Indica se o utilizador da sessão tem um dos papéis indicados. */
+export function userHasRole(user: SessionUser | null, ...roles: UserRole[]): boolean {
+  return user !== null && roles.includes(user.role as UserRole);
 }

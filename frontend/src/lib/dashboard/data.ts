@@ -1,13 +1,19 @@
-import { SEMESTER_START_UTC } from "$lib/dashboard/timeline";
+import {
+  getSemesterWeek,
+  HIGH_LOAD_COUNT,
+  MEDIUM_LOAD_COUNT,
+  SEMESTER_MAX_DATE,
+  SEMESTER_MIN_DATE,
+  SEMESTER_WEEKS,
+} from "@unisync/shared/semester";
 import type { PreviewWeek, WeekLoadLevel } from "$lib/dashboard/types";
 import {
   MONTHS_SHORT_PT,
   parseDateIsoUtc,
+  toLocalDateIso,
   WEEKDAYS_SUN_PT,
   WEEKDAYS_SUN_SHORT_PT,
 } from "$lib/utils/dates";
-
-export type { PreviewWeek, WeekLoadLevel };
 
 export type AssessmentStatus = "confirmed" | "official" | "pending" | "contested";
 
@@ -30,6 +36,14 @@ export const ASSESSMENT_TYPES: readonly AssessmentType[] = [
   "Exame",
 ];
 
+/** Âmbitos possíveis de uma avaliação, com a etiqueta curta usada nos formulários. */
+export const CLASS_SCOPE_CHOICES = [
+  { value: "Todas as turmas", short: "Todas" },
+  { value: "Turma A", short: "A" },
+  { value: "Turma B", short: "B" },
+  { value: "Turma C", short: "C" },
+] as const;
+
 export interface DashboardAssessment {
   id: string;
   date: string;
@@ -51,9 +65,33 @@ export interface DashboardAssessment {
   statusLabel: string;
 }
 
+/** Campos enviados à API para criar uma avaliação. */
+export type NewAssessment = Pick<
+  DashboardAssessment,
+  | "unitId"
+  | "type"
+  | "title"
+  | "classScope"
+  | "date"
+  | "time"
+  | "weight"
+  | "sourceKind"
+  | "sourceValue"
+>;
+
+/** Campos que a administração pode alterar numa avaliação. */
+export type AssessmentPatch = Pick<
+  DashboardAssessment,
+  "type" | "title" | "classScope" | "date" | "time" | "weight" | "status"
+>;
+
+export function sortByDate(assessments: DashboardAssessment[]): DashboardAssessment[] {
+  return [...assessments].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function getLoadLevel(count: number): WeekLoadLevel {
-  if (count >= 4) return "high";
-  if (count >= 2) return "medium";
+  if (count >= HIGH_LOAD_COUNT) return "high";
+  if (count >= MEDIUM_LOAD_COUNT) return "medium";
   return "low";
 }
 
@@ -63,13 +101,10 @@ export function getLoadLevelLabel(level: WeekLoadLevel): string {
   return "Calma";
 }
 
-export function getSemesterWeekFromDate(dateIso: string): number {
-  const parts = dateIso.split("-").map(Number);
-  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return 1;
-  const targetUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-  const diffDays = Math.floor((targetUtc - SEMESTER_START_UTC) / 86_400_000);
-  const week = Math.floor(diffDays / 7) + 1;
-  return Math.min(15, Math.max(1, week));
+export function getLoadPillTone(level: WeekLoadLevel): "calm" | "mid" | "heavy" {
+  if (level === "high") return "heavy";
+  if (level === "medium") return "mid";
+  return "calm";
 }
 
 export function formatAssessmentDateParts(dateIso: string): {
@@ -85,16 +120,13 @@ export function formatAssessmentDateParts(dateIso: string): {
   };
 }
 
-export function buildSemesterWeeks(
-  assessments: DashboardAssessment[],
-  totalWeeks = 15
-): PreviewWeek[] {
+export function buildSemesterWeeks(assessments: DashboardAssessment[]): PreviewWeek[] {
   const counts = new Map<number, number>();
   for (const item of assessments) {
     counts.set(item.week, (counts.get(item.week) ?? 0) + 1);
   }
 
-  return Array.from({ length: totalWeeks }, (_, index) => {
+  return Array.from({ length: SEMESTER_WEEKS }, (_, index) => {
     const week = index + 1;
     const count = counts.get(week) ?? 0;
     return {
@@ -108,18 +140,16 @@ export function buildSemesterWeeks(
 export function pickInitialWeek(weeks: PreviewWeek[]): number {
   const firstCritical = weeks.find((item) => item.level === "high");
   if (firstCritical) return firstCritical.week;
-  const firstNonEmpty = weeks.find((item) => item.count > 0);
-  return firstNonEmpty ? firstNonEmpty.week : 1;
+  return weeks.find((item) => item.count > 0)?.week ?? 1;
 }
 
 /**
- * Semana "de hoje" no semestre. Fora do semestre (o protótipo usa o calendário 2025/26),
+ * Semana "de hoje" no semestre (na pausa letiva é a seguinte). Fora do semestre
  * usa a semana antes da primeira semana crítica, para mostrar o que vem a seguir.
  */
-export function getReferenceWeek(weeks: PreviewWeek[], today: Date = new Date()): number {
-  const iso = today.toISOString().slice(0, 10);
-  const dayDiff = Math.floor((Date.parse(iso) - SEMESTER_START_UTC) / 86_400_000);
-  if (dayDiff >= 0 && dayDiff < weeks.length * 7) return Math.floor(dayDiff / 7) + 1;
+export function getReferenceWeek(weeks: PreviewWeek[]): number {
+  const today = toLocalDateIso(new Date());
+  if (today >= SEMESTER_MIN_DATE && today <= SEMESTER_MAX_DATE) return getSemesterWeek(today);
   return Math.max(1, pickInitialWeek(weeks) - 1);
 }
 

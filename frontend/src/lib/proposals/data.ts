@@ -1,5 +1,4 @@
-import { type AssessmentType, getSemesterWeekFromDate } from "$lib/dashboard/data";
-import { formatLongDayMonth, formatShortDayMonth } from "$lib/utils/dates";
+import type { AssessmentType } from "$lib/dashboard/data";
 
 export type ProposalStatus =
   "open" | "approved" | "rejected" | "expired" | "confirmed_by_teacher" | "declined_by_teacher";
@@ -24,8 +23,8 @@ export interface ProposalItem {
   proposedDate: string;
   proposedTime: string;
   proposedWeek: number;
-  deadlineDate: string;
-  deadlineTime: string;
+  /** Instante ISO em que a votação fecha. */
+  deadlineAt: string;
   remainingLabel: string;
   quorumPercent: number;
   eligibleVotersCount: number;
@@ -39,13 +38,17 @@ export interface ProposalItem {
   teacherDecisionNote?: string;
 }
 
-export function formatShortProposalDate(dateIso: string, time?: string): string {
-  return formatShortDayMonth(dateIso, time);
-}
-
-export function formatLongProposalDate(dateIso: string, time?: string): string {
-  return formatLongDayMonth(dateIso, time);
-}
+/** Campos enviados à API para abrir uma votação. */
+export type NewProposal = Pick<
+  ProposalItem,
+  | "assessmentId"
+  | "title"
+  | "justification"
+  | "proposedDate"
+  | "proposedTime"
+  | "deadlineAt"
+  | "quorumPercent"
+>;
 
 export function getShortAssessmentTypeLabel(type: AssessmentType): string {
   if (type === "Teste escrito" || type === "Teste prático") return "Teste";
@@ -70,6 +73,16 @@ export function getProposalStatusLabel(status: ProposalStatus): string {
   }
 }
 
+/** O docente só decide depois de a turma aprovar a proposta. */
+export function canTeacherDecide(proposal: ProposalItem): boolean {
+  return proposal.status === "approved";
+}
+
+/** Proposta ainda sem desfecho: em votação ou à espera do docente. */
+export function isProposalPending(proposal: ProposalItem): boolean {
+  return proposal.status === "open" || canTeacherDecide(proposal);
+}
+
 export function getVoteChoiceLabel(choice: ProposalVoteChoice | null): string {
   if (choice === "for") return "A favor";
   if (choice === "against") return "Contra";
@@ -77,18 +90,8 @@ export function getVoteChoiceLabel(choice: ProposalVoteChoice | null): string {
   return "Ainda não votaste";
 }
 
-export function formatProposalCountdown(
-  deadlineDate: string,
-  deadlineTime: string,
-  nowMs = Date.now()
-): string {
-  const time = deadlineTime || "23:59";
-  const targetMs = new Date(`${deadlineDate}T${time}:00Z`).getTime();
-  if (Number.isNaN(targetMs)) {
-    return `Fecha ${formatShortProposalDate(deadlineDate, deadlineTime)}`;
-  }
-
-  const diffMs = targetMs - nowMs;
+export function formatProposalCountdown(deadlineAt: string, nowMs: number): string {
+  const diffMs = Date.parse(deadlineAt) - nowMs;
   if (diffMs <= 0) return "Prazo terminado";
 
   const totalMinutes = Math.floor(diffMs / 60_000);
@@ -114,57 +117,4 @@ export function getProposalTotalVotes(proposal: ProposalItem): number {
 
 export function getProposalMinQuorumVotes(proposal: ProposalItem): number {
   return Math.ceil((proposal.eligibleVotersCount * proposal.quorumPercent) / 100);
-}
-
-export function createNewProposal(input: {
-  assessmentId?: string;
-  unitAcronym: string;
-  unitName: string;
-  classScope: string;
-  assessmentType: AssessmentType;
-  currentDate: string;
-  currentTime: string;
-  proposedDate: string;
-  proposedTime: string;
-  justification: string;
-  deadlineDate: string;
-  deadlineTime: string;
-  quorumPercent: number;
-  authorName: string;
-}): ProposalItem {
-  const currentWeek = getSemesterWeekFromDate(input.currentDate);
-  const proposedWeek = getSemesterWeekFromDate(input.proposedDate);
-  const typeShort = getShortAssessmentTypeLabel(input.assessmentType).toLowerCase();
-
-  return {
-    id: `prop-${Date.now()}`,
-    assessmentId: input.assessmentId,
-    unitAcronym: input.unitAcronym,
-    unitName: input.unitName,
-    classScope: input.classScope,
-    assessmentType: input.assessmentType,
-    title: `Mover ${typeShort} de ${input.unitAcronym} da semana ${currentWeek} para a ${proposedWeek}`,
-    justification: input.justification.trim(),
-    authorName: input.authorName,
-    authorRole: "Delegado(a)",
-    authorImage: null,
-    currentDate: input.currentDate,
-    currentTime: input.currentTime,
-    currentWeek,
-    proposedDate: input.proposedDate,
-    proposedTime: input.proposedTime,
-    proposedWeek,
-    deadlineDate: input.deadlineDate,
-    deadlineTime: input.deadlineTime,
-    remainingLabel: "Votação recente",
-    quorumPercent: input.quorumPercent,
-    eligibleVotersCount: 42,
-    votesFor: 1,
-    votesAgainst: 0,
-    votesAbstain: 0,
-    userVote: "for",
-    status: "open",
-    lastUpdatedLabel: "agora mesmo",
-    nextStepText: `A delegação da turma reúne o resultado e leva a proposta ao docente de ${input.unitAcronym}.`,
-  };
 }

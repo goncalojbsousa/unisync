@@ -1,12 +1,17 @@
+import { getSemesterWeek, isInSemester } from "@unisync/shared/semester";
 import type { AssessmentType, DashboardAssessment } from "$lib/dashboard/data";
-import { createNewProposal, formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
-import { getFutureDateIso, validateVotingDeadline } from "$lib/utils/dates";
+import { getShortAssessmentTypeLabel, type NewProposal } from "$lib/proposals/data";
+import {
+  formatShortDayMonth,
+  getFutureDateIso,
+  toDeadlineIso,
+  validateVotingDeadline,
+} from "$lib/utils/dates";
 
 export interface AssessmentCandidate {
   id: string;
   label: string;
   unitAcronym: string;
-  unitName: string;
   classScope: string;
   type: AssessmentType;
   date: string;
@@ -16,9 +21,8 @@ export interface AssessmentCandidate {
 export function buildProposalCandidates(assessments: DashboardAssessment[]): AssessmentCandidate[] {
   return assessments.map((item) => ({
     id: item.id,
-    label: `${item.type} de ${item.unitAcronym} · ${formatShortProposalDate(item.date)} (Sem. ${item.week})`,
+    label: `${item.type} de ${item.unitAcronym} · ${formatShortDayMonth(item.date)} (Sem. ${item.week})`,
     unitAcronym: item.unitAcronym,
-    unitName: item.unitName,
     classScope: item.classScope,
     type: item.type,
     date: item.date,
@@ -26,8 +30,7 @@ export function buildProposalCandidates(assessments: DashboardAssessment[]): Ass
   }));
 }
 
-export type ProposalFormResult =
-  { ok: true; proposal: ProposalItem } | { ok: false; error: string };
+export type ProposalFormResult = { ok: true; proposal: NewProposal } | { ok: false; error: string };
 
 export function validateAndBuildProposal(input: {
   selectedCandidate: AssessmentCandidate | null;
@@ -36,13 +39,18 @@ export function validateAndBuildProposal(input: {
   deadlineDate: string;
   deadlineTime: string;
   quorumPercent: string;
-  authorName: string;
 }): ProposalFormResult {
   if (!input.selectedCandidate) {
     return { ok: false, error: "Seleciona uma avaliação para propor alteração." };
   }
   if (!input.proposedDate) {
     return { ok: false, error: "Indica a nova data proposta." };
+  }
+  if (!isInSemester(input.proposedDate)) {
+    return {
+      ok: false,
+      error: "A nova data tem de estar dentro do semestre e fora da pausa letiva.",
+    };
   }
   if (!input.justification.trim()) {
     return {
@@ -55,34 +63,28 @@ export function validateAndBuildProposal(input: {
     return { ok: false, error: "O quórum mínimo deve estar entre 10% e 100%." };
   }
 
-  const resolvedDeadlineDate = input.deadlineDate || getFutureDateIso(3);
-  const resolvedDeadlineTime = input.deadlineTime || "18:00";
-  const deadlineError = validateVotingDeadline(
-    resolvedDeadlineDate,
-    resolvedDeadlineTime,
-    "votação"
-  );
+  const deadlineDate = input.deadlineDate || getFutureDateIso(3);
+  const deadlineTime = input.deadlineTime || "18:00";
+  const deadlineError = validateVotingDeadline(deadlineDate, deadlineTime, "votação");
   if (deadlineError) {
     return { ok: false, error: deadlineError };
   }
 
+  const { id, unitAcronym, type, date, time } = input.selectedCandidate;
+  const typeLabel = getShortAssessmentTypeLabel(type).toLowerCase();
+  const currentWeek = getSemesterWeek(date);
+  const proposedWeek = getSemesterWeek(input.proposedDate);
+
   return {
     ok: true,
-    proposal: createNewProposal({
-      assessmentId: input.selectedCandidate.id,
-      unitAcronym: input.selectedCandidate.unitAcronym,
-      unitName: input.selectedCandidate.unitName,
-      classScope: input.selectedCandidate.classScope,
-      assessmentType: input.selectedCandidate.type,
-      currentDate: input.selectedCandidate.date,
-      currentTime: input.selectedCandidate.time,
+    proposal: {
+      assessmentId: id,
+      title: `Mover ${typeLabel} de ${unitAcronym} da semana ${currentWeek} para a ${proposedWeek}`,
+      justification: input.justification.trim(),
       proposedDate: input.proposedDate,
-      proposedTime: input.selectedCandidate.time,
-      justification: input.justification,
-      deadlineDate: resolvedDeadlineDate,
-      deadlineTime: resolvedDeadlineTime,
+      proposedTime: time,
+      deadlineAt: toDeadlineIso(deadlineDate, deadlineTime),
       quorumPercent: parsedQuorum,
-      authorName: input.authorName || "Delegado(a)",
-    }),
+    },
   };
 }

@@ -52,14 +52,12 @@ export function saveOnboardingDraft(partial: Partial<OnboardingState>): Onboardi
 }
 
 export async function finishOnboarding(
-  data: Partial<Omit<OnboardingState, "completed">> &
-    Pick<OnboardingState, "userName" | "studentNumber" | "courseId" | "curricularYear" | "units">
+  data: Pick<
+    OnboardingState,
+    "userName" | "studentNumber" | "courseId" | "curricularYear" | "units"
+  >
 ): Promise<void> {
-  const finalState: OnboardingState = { ...loadOnboardingState(), ...data, completed: true };
-
-  if (browser) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(finalState));
-  }
+  saveOnboardingDraft({ ...data, completed: true });
 
   // Sincroniza com o Better Auth se existir sessão ativa (sem bloquear em modo offline/preview)
   try {

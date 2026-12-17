@@ -1,7 +1,8 @@
+import { getSemesterWeekStartDate, SEMESTER_WEEKS } from "@unisync/shared/semester";
 import type { DashboardAssessment } from "$lib/dashboard/data";
 import type { SelectedUnit } from "$lib/onboarding/catalog";
 import type { ProposalItem } from "$lib/proposals/data";
-import { formatDateIsoUtc } from "$lib/utils/dates";
+import { addDaysIso, MONTHS_LONG_PT, MONTHS_SHORT_PT, parseDateIsoUtc } from "$lib/utils/dates";
 
 export interface SemesterWeekMeta {
   week: number;
@@ -15,27 +16,36 @@ export interface TimelineTrack {
   name: string;
   classLabel: string;
   isRetake: boolean;
-  colorVar: string;
   colors: UcColors;
 }
 
-export const SEMESTER_WEEK_RANGES: readonly SemesterWeekMeta[] = [
-  { week: 1, range: "15–21 set.", label: "15–21 setembro" },
-  { week: 2, range: "22–28 set.", label: "22–28 setembro" },
-  { week: 3, range: "29 set–5 out", label: "29 set. – 5 outubro" },
-  { week: 4, range: "6–12 out.", label: "6–12 outubro" },
-  { week: 5, range: "13–19 out.", label: "13–19 outubro" },
-  { week: 6, range: "20–26 out.", label: "20–26 outubro" },
-  { week: 7, range: "27 out–2 nov", label: "27 out. – 2 novembro" },
-  { week: 8, range: "3–9 nov.", label: "3–9 novembro" },
-  { week: 9, range: "10–16 nov.", label: "10–16 novembro" },
-  { week: 10, range: "17–23 nov.", label: "17–23 novembro" },
-  { week: 11, range: "24–30 nov.", label: "24–30 novembro" },
-  { week: 12, range: "1–7 dez.", label: "1–7 dezembro" },
-  { week: 13, range: "8–14 dez.", label: "8–14 dezembro" },
-  { week: 14, range: "15–21 dez.", label: "15–21 dezembro" },
-  { week: 15, range: "22–28 dez.", label: "22–28 dezembro" },
-];
+/** Intervalo de dias de cada semana, por exemplo "3–9 nov." e "3–9 novembro". */
+function buildWeekMeta(week: number): SemesterWeekMeta {
+  const monday = parseDateIsoUtc(getSemesterWeekStartDate(week));
+  const sunday = parseDateIsoUtc(addDaysIso(getSemesterWeekStartDate(week), 6));
+  const [startDay, endDay] = [monday.getUTCDate(), sunday.getUTCDate()];
+  const startMonth = MONTHS_SHORT_PT[monday.getUTCMonth()];
+  const endMonth = MONTHS_SHORT_PT[sunday.getUTCMonth()];
+  const endMonthLong = MONTHS_LONG_PT[sunday.getUTCMonth()];
+
+  if (startMonth === endMonth) {
+    return {
+      week,
+      range: `${startDay}–${endDay} ${endMonth}.`,
+      label: `${startDay}–${endDay} ${endMonthLong}`,
+    };
+  }
+  return {
+    week,
+    range: `${startDay} ${startMonth}–${endDay} ${endMonth}`,
+    label: `${startDay} ${startMonth}. – ${endDay} ${endMonthLong}`,
+  };
+}
+
+export const SEMESTER_WEEK_RANGES: readonly SemesterWeekMeta[] = Array.from(
+  { length: SEMESTER_WEEKS },
+  (_, index) => buildWeekMeta(index + 1)
+);
 
 export interface UcColors {
   color: string;
@@ -56,11 +66,9 @@ export function ucStyle(colors: UcColors): string {
   return `--uc: ${colors.color}; --uc-soft: ${colors.soft}; --uc-ink: ${colors.ink};`;
 }
 
-export const SEMESTER_START_UTC = Date.UTC(2025, 8, 15);
-export const SEMESTER_MIN_DATE = "2025-09-15";
-export const SEMESTER_MAX_DATE = "2025-12-28";
-export const DEFAULT_ASSESSMENT_DATE = "2025-11-28";
-export const DEFAULT_PROPOSAL_DATE = "2025-11-24";
+/** Datas sugeridas nos formulários: segunda e sexta-feira da semana 11. */
+export const DEFAULT_PROPOSAL_DATE = getSemesterWeekStartDate(11);
+export const DEFAULT_ASSESSMENT_DATE = addDaysIso(DEFAULT_PROPOSAL_DATE, 4);
 
 export function getSemesterWeekMeta(week: number): SemesterWeekMeta {
   return (
@@ -72,44 +80,36 @@ export function getSemesterWeekMeta(week: number): SemesterWeekMeta {
   );
 }
 
-export function getSemesterWeekStartDate(week: number): string {
-  const clamped = Math.max(1, Math.min(15, Math.floor(week)));
-  return formatDateIsoUtc(new Date(SEMESTER_START_UTC + (clamped - 1) * 7 * 86_400_000));
-}
-
 export function buildTimelineTracks(
   units: SelectedUnit[],
   assessments: DashboardAssessment[]
 ): TimelineTrack[] {
   const byAcronym = new Map<string, TimelineTrack>();
 
+  function addTrack(track: Omit<TimelineTrack, "colors">) {
+    const key = track.acronym.toUpperCase();
+    if (!byAcronym.has(key)) {
+      byAcronym.set(key, { ...track, colors: getUcColors(byAcronym.size) });
+    }
+  }
+
   for (const unit of units) {
-    const key = unit.acronym.toUpperCase();
-    if (byAcronym.has(key)) continue;
-    const index = byAcronym.size;
-    byAcronym.set(key, {
+    addTrack({
       id: unit.unitId,
       acronym: unit.acronym,
       name: unit.name,
       classLabel: unit.className || `${unit.curricularYear}.º ano`,
       isRetake: unit.isRetake,
-      colorVar: getUcColors(index).color,
-      colors: getUcColors(index),
     });
   }
 
   for (const item of assessments) {
-    const key = item.unitAcronym.toUpperCase();
-    if (byAcronym.has(key)) continue;
-    const index = byAcronym.size;
-    byAcronym.set(key, {
-      id: item.unitId || key.toLowerCase(),
+    addTrack({
+      id: item.unitId || item.unitAcronym.toLowerCase(),
       acronym: item.unitAcronym,
       name: item.unitName,
       classLabel: item.classScope,
       isRetake: false,
-      colorVar: getUcColors(index).color,
-      colors: getUcColors(index),
     });
   }
 
@@ -126,15 +126,4 @@ export function isProposalTargetAssessment(
     assessment.unitAcronym.toUpperCase() === proposal.unitAcronym.toUpperCase() &&
     assessment.week === proposal.currentWeek
   );
-}
-
-export function getEffectiveAssessmentWeek(
-  assessment: DashboardAssessment,
-  proposal: ProposalItem | null,
-  simulateProposal: boolean
-): number {
-  if (simulateProposal && proposal && isProposalTargetAssessment(assessment, proposal)) {
-    return proposal.proposedWeek;
-  }
-  return assessment.week;
 }

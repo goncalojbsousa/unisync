@@ -1,6 +1,5 @@
+import { getSemesterWeekStartDate } from "@unisync/shared/semester";
 import type { AssessmentType, DashboardAssessment } from "$lib/dashboard/data";
-import { getSemesterWeekStartDate } from "$lib/dashboard/timeline";
-import type { WeekLoadLevel } from "$lib/dashboard/types";
 import {
   addDaysIso,
   MONTHS_LONG_PT,
@@ -12,13 +11,10 @@ import {
 } from "$lib/utils/dates";
 
 /** Primeira e última hora visíveis na grelha semanal. */
-export const DAY_START_HOUR = 8;
-export const DAY_END_HOUR = 19;
+const DAY_START_HOUR = 8;
+const DAY_END_HOUR = 19;
 /** Altura (px) de uma hora na grelha. */
 export const HOUR_HEIGHT = 48;
-
-export const WEEKDAY_LABELS = WEEKDAYS_MON_PT;
-export const WEEKDAY_SHORT = WEEKDAYS_MON_SHORT_PT;
 
 /** Duração estimada (minutos) de cada tipo de avaliação com hora marcada. */
 const TYPE_DURATION: Record<AssessmentType, number> = {
@@ -31,7 +27,6 @@ const TYPE_DURATION: Record<AssessmentType, number> = {
 };
 
 export interface WeekDay {
-  index: number;
   iso: string;
   day: number;
   month: number;
@@ -48,10 +43,17 @@ export interface TimedPlacement {
 
 export function buildWeekDays(week: number): WeekDay[] {
   const monday = getSemesterWeekStartDate(week);
-  return WEEKDAY_LABELS.map((label, index) => {
+  return WEEKDAYS_MON_PT.map((label, index) => {
     const iso = addDaysIso(monday, index);
     const [, month, day] = iso.split("-").map(Number);
-    return { index, iso, day, month, label, short: WEEKDAY_SHORT[index], isWeekend: index >= 5 };
+    return {
+      iso,
+      day,
+      month,
+      label,
+      short: WEEKDAYS_MON_SHORT_PT[index],
+      isWeekend: index >= 5,
+    };
   });
 }
 
@@ -93,6 +95,11 @@ export function isAllDayAssessment(assessment: DashboardAssessment): boolean {
   return assessment.type === "Entrega de projeto" || parseMinutes(assessment.time) === null;
 }
 
+/** "SIR · até 23:59" ou "SIR · todo o dia". */
+export function formatAllDayDetail(assessment: DashboardAssessment): string {
+  return `${assessment.unitAcronym} · ${assessment.time ? `até ${assessment.time}` : "todo o dia"}`;
+}
+
 export function getTimedPlacement(assessment: DashboardAssessment): TimedPlacement | null {
   const start = parseMinutes(assessment.time);
   if (start === null) return null;
@@ -112,12 +119,6 @@ export function getHourLabels(): string[] {
   return Array.from({ length: DAY_END_HOUR - DAY_START_HOUR }, (_, i) =>
     formatMinutes((DAY_START_HOUR + i) * 60)
   );
-}
-
-export function getLoadPillTone(level: WeekLoadLevel): "calm" | "mid" | "heavy" {
-  if (level === "high") return "heavy";
-  if (level === "medium") return "mid";
-  return "calm";
 }
 
 /** "Seg, 10 nov" */

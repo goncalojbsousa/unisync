@@ -1,5 +1,5 @@
 import { authClient } from "$lib/auth/client";
-import type { UserRole } from "$lib/auth/roles";
+import { normalizeRole, type UserRole } from "$lib/auth/roles";
 
 export interface ManagedUser {
   id: string;
@@ -8,12 +8,10 @@ export interface ManagedUser {
   role: UserRole;
   image: string | null;
   banned: boolean;
-  banReason?: string | null;
   studentNumber?: string | null;
   courseId?: string | null;
   curricularYear?: number | null;
   isWorkingStudent?: boolean;
-  createdAt?: string | Date;
 }
 
 export interface UpdateManagedUserInput {
@@ -53,13 +51,7 @@ export const ROLE_SUMMARY: Record<UserRole, { label: string; description: string
   },
 };
 
-function normalizeRole(role: string | null | undefined): UserRole {
-  if (role === "delegate" || role === "teacher" || role === "admin") return role;
-  return "student";
-}
-
 function mapRawUser(raw: Record<string, unknown>): ManagedUser {
-  const year = typeof raw.curricularYear === "number" ? raw.curricularYear : null;
   return {
     id: String(raw.id ?? ""),
     name: String(raw.name ?? "Utilizador"),
@@ -67,19 +59,20 @@ function mapRawUser(raw: Record<string, unknown>): ManagedUser {
     role: normalizeRole(typeof raw.role === "string" ? raw.role : undefined),
     image: typeof raw.image === "string" ? raw.image : null,
     banned: Boolean(raw.banned),
-    banReason: typeof raw.banReason === "string" ? raw.banReason : null,
     studentNumber: typeof raw.studentNumber === "string" ? raw.studentNumber : null,
     courseId: typeof raw.courseId === "string" ? raw.courseId : null,
-    curricularYear: year,
+    curricularYear: typeof raw.curricularYear === "number" ? raw.curricularYear : null,
     isWorkingStudent: Boolean(raw.isWorkingStudent),
-    createdAt: raw.createdAt as string | Date | undefined,
   };
 }
+
+// a pesquisa, os filtros e a paginação são feitos no browser, por isso carrega todas as contas
+const MAX_LISTED_USERS = 5000;
 
 export async function listManagedUsers(): Promise<ManagedUser[]> {
   const result = await authClient.admin.listUsers({
     query: {
-      limit: 200,
+      limit: MAX_LISTED_USERS,
       sortBy: "createdAt",
       sortDirection: "desc",
     },
@@ -139,7 +132,7 @@ export async function updateManagedUser(
     throw new Error(result.error.message || "Não foi possível atualizar o utilizador.");
   }
 
-  if (input.newPassword && input.newPassword.length > 0) {
+  if (input.newPassword) {
     const passwordResult = await authClient.admin.setUserPassword({
       userId,
       newPassword: input.newPassword,

@@ -60,22 +60,27 @@ export const WEEKDAYS_MON_INITIAL_PT = ["S", "T", "Q", "Q", "S", "S", "D"] as co
 
 /** Converte um objeto Date UTC para YYYY-MM-DD. */
 export function formatDateIsoUtc(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return date.toISOString().slice(0, 10);
 }
 
 /** Cria um Date UTC a partir de YYYY-MM-DD. */
 export function parseDateIsoUtc(dateIso: string): Date {
   const [y, m, d] = dateIso.split("-").map(Number);
-  return new Date(Date.UTC(y || 2025, (m || 1) - 1, d || 1));
+  return new Date(Date.UTC(y || 1970, (m || 1) - 1, d || 1));
 }
 
 /** Soma (ou subtrai) dias a uma data YYYY-MM-DD em UTC. */
 export function addDaysIso(dateIso: string, deltaDays: number): string {
-  const [y, m, d] = dateIso.split("-").map(Number);
-  return formatDateIsoUtc(new Date(Date.UTC(y || 2025, (m || 1) - 1, (d || 1) + deltaDays)));
+  const date = parseDateIsoUtc(dateIso);
+  date.setUTCDate(date.getUTCDate() + deltaDays);
+  return formatDateIsoUtc(date);
+}
+
+/** "09:05" (hora local). */
+export function formatClockTime(date: Date): string {
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
 }
 
 /** "14 novembro" (ou "14 novembro · 11:00" quando a hora é passada). */
@@ -97,10 +102,34 @@ export function formatShortDayMonth(dateIso: string, time?: string): string {
 /** Duração máxima permitida para votações de propostas e eleições (em dias). */
 export const MAX_VOTING_DURATION_DAYS = 14;
 
+/** Data de um instante em YYYY-MM-DD, na hora local. */
+export function toLocalDateIso(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** "14 nov. · 18:00", a partir de um instante ISO e na hora local. */
+export function formatShortDateTime(iso: string): string {
+  const date = new Date(iso);
+  return formatShortDayMonth(toLocalDateIso(date), formatClockTime(date));
+}
+
+/** "14 novembro · 18:00", a partir de um instante ISO e na hora local. */
+export function formatLongDateTime(iso: string): string {
+  const date = new Date(iso);
+  return formatLongDayMonth(toLocalDateIso(date), formatClockTime(date));
+}
+
 /** Devolve uma data futura em YYYY-MM-DD (ex.: hoje + 3 dias) para prazos por defeito. */
 export function getFutureDateIso(daysAhead: number): string {
-  const target = new Date(Date.now() + daysAhead * 86_400_000);
-  return formatDateIsoUtc(target);
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  return toLocalDateIso(date);
+}
+
+/** Converte a data e a hora escolhidas (hora local) num instante ISO para enviar à API. */
+export function toDeadlineIso(deadlineDate: string, deadlineTime: string): string {
+  return new Date(`${deadlineDate}T${deadlineTime}:00`).toISOString();
 }
 
 /** Valida data e hora limite de uma votação ou eleição. Devolve mensagem de erro ou null. */
@@ -112,7 +141,7 @@ export function validateVotingDeadline(
   if (!deadlineDate) {
     return `Indica a data de encerramento da ${entityLabel}.`;
   }
-  const deadlineMs = new Date(`${deadlineDate}T${deadlineTime || "18:00"}:00Z`).getTime();
+  const deadlineMs = new Date(`${deadlineDate}T${deadlineTime}:00`).getTime();
   const nowMs = Date.now();
   const maxMs = MAX_VOTING_DURATION_DAYS * 86_400_000;
 

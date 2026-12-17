@@ -1,12 +1,11 @@
-import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "$lib/dashboard/timeline";
 import {
-  addDaysIso,
-  formatLongDayMonth,
-  MONTHS_LONG_PT,
-  WEEKDAYS_MON_INITIAL_PT,
-} from "$lib/utils/dates";
-
-export { formatLongDayMonth };
+  getSemesterWeek,
+  getSemesterWeekStartDate,
+  isInSemester,
+  SEMESTER_MAX_DATE,
+  SEMESTER_MIN_DATE,
+} from "@unisync/shared/semester";
+import { addDaysIso, MONTHS_LONG_PT } from "$lib/utils/dates";
 
 export interface CalendarMonth {
   year: number;
@@ -19,11 +18,9 @@ interface CalendarDayCell {
   inSemester: boolean;
 }
 
-export const CALENDAR_WEEKDAYS = WEEKDAYS_MON_INITIAL_PT;
-
 export function parseDateMonth(dateIso: string): CalendarMonth {
-  const [year, month] = dateIso.split("-").map(Number);
-  if (!year || !month) return { year: 2025, month: 11 };
+  // com a data vazia mostra o início do semestre
+  const [year, month] = (dateIso || SEMESTER_MIN_DATE).split("-").map(Number);
   return { year, month };
 }
 
@@ -68,7 +65,7 @@ export function buildMonthGrid(target: CalendarMonth): Array<CalendarDayCell | n
 
   for (let day = 1; day <= daysInMonth; day++) {
     const dateIso = `${target.year}-${String(target.month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    const inSemester = dateIso >= SEMESTER_MIN_DATE && dateIso <= SEMESTER_MAX_DATE;
+    const inSemester = isInSemester(dateIso);
     cells.push({ dateIso, day, inSemester });
   }
 
@@ -76,8 +73,6 @@ export function buildMonthGrid(target: CalendarMonth): Array<CalendarDayCell | n
 }
 
 export function shiftDateByWeeks(dateIso: string, deltaWeeks: number): string {
-  const iso = addDaysIso(dateIso, deltaWeeks * 7);
-  if (iso < SEMESTER_MIN_DATE) return SEMESTER_MIN_DATE;
-  if (iso > SEMESTER_MAX_DATE) return SEMESTER_MAX_DATE;
-  return iso;
+  const weekday = (new Date(dateIso).getUTCDay() + 6) % 7;
+  return addDaysIso(getSemesterWeekStartDate(getSemesterWeek(dateIso) + deltaWeeks), weekday);
 }

@@ -1,10 +1,5 @@
-import {
-  type AssessmentSourceKind,
-  type AssessmentType,
-  type DashboardAssessment,
-  formatAssessmentDateParts,
-  getSemesterWeekFromDate,
-} from "$lib/dashboard/data";
+import { isInSemester } from "@unisync/shared/semester";
+import type { AssessmentSourceKind, AssessmentType, NewAssessment } from "$lib/dashboard/data";
 import type { SelectedUnit } from "$lib/onboarding/catalog";
 
 export interface AssessmentFormInput {
@@ -20,7 +15,7 @@ export interface AssessmentFormInput {
 }
 
 export type AssessmentFormResult =
-  { ok: true; assessment: DashboardAssessment } | { ok: false; error: string };
+  { ok: true; assessment: NewAssessment } | { ok: false; error: string };
 
 export function validateAndBuildAssessment(input: AssessmentFormInput): AssessmentFormResult {
   if (!input.selectedUnit) {
@@ -29,6 +24,9 @@ export function validateAndBuildAssessment(input: AssessmentFormInput): Assessme
 
   if (!input.date) {
     return { ok: false, error: "Indica a data da avaliação." };
+  }
+  if (!isInSemester(input.date)) {
+    return { ok: false, error: "A data tem de estar dentro do semestre e fora da pausa letiva." };
   }
 
   const parsedWeight = Number(input.weight);
@@ -53,37 +51,37 @@ export function validateAndBuildAssessment(input: AssessmentFormInput): Assessme
     return { ok: false, error: "Indica em que aula foi anunciada a avaliação." };
   }
 
-  const { day, month, weekday } = formatAssessmentDateParts(input.date);
-  const week = getSemesterWeekFromDate(input.date);
-  const metaParts = [
-    weekday,
-    input.time.trim() || null,
-    input.classScope,
-    `${parsedWeight}%`,
-    input.selectedUnit.isRetake ? "Em atraso" : `Semana ${week}`,
-  ].filter(Boolean);
-
   return {
     ok: true,
     assessment: {
-      id: `${input.selectedUnit.unitId}-${Date.now()}`,
+      unitId: input.selectedUnit.unitId,
+      type: input.type,
+      title: `${input.selectedUnit.acronym} · ${input.type}`,
+      classScope: input.classScope,
       date: input.date,
       time: input.time.trim() || undefined,
-      day,
-      month,
-      unitId: input.selectedUnit.unitId,
-      unitAcronym: input.selectedUnit.acronym,
-      unitName: input.selectedUnit.name,
-      title: `${input.selectedUnit.acronym} · ${input.type}`,
-      type: input.type,
-      classScope: input.classScope,
       weight: parsedWeight,
       sourceKind: input.sourceKind,
       sourceValue: finalSource,
-      meta: metaParts.join(" · "),
-      week,
-      status: "pending",
-      statusLabel: "Por confirmar",
     },
   };
+}
+
+/** "Segunda · 10:00 · Turma A · 30% · Semana 9", para a pré-visualização dos formulários. */
+export function formatAssessmentPreviewMeta(input: {
+  weekday: string;
+  time: string;
+  classScope: string;
+  weight: string;
+  week: number;
+}): string {
+  return [
+    input.weekday,
+    input.time.trim(),
+    input.classScope,
+    input.weight && `${input.weight}%`,
+    `Semana ${input.week}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

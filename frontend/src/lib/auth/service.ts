@@ -83,22 +83,14 @@ function mapAuthError(error: BetterAuthErrorLike, context: "login" | "register")
     : "Não foi possível criar a conta. Revê os campos assinalados e tenta novamente.";
 }
 
-export async function loginWithEmail(payload: LoginPayload): Promise<AuthActionResult> {
+/** Corre um pedido de autenticação e traduz as falhas (da API ou de ligação). */
+async function runAuthRequest(
+  context: "login" | "register",
+  request: () => Promise<{ error: BetterAuthErrorLike | null }>
+): Promise<AuthActionResult> {
   try {
-    const result = await authClient.signIn.email({
-      email: payload.email.trim().toLowerCase(),
-      password: payload.password,
-      rememberMe: payload.rememberMe,
-    });
-
-    if (result.error) {
-      return {
-        ok: false,
-        error: mapAuthError(result.error as BetterAuthErrorLike, "login"),
-      };
-    }
-
-    return { ok: true };
+    const { error } = await request();
+    return error ? { ok: false, error: mapAuthError(error, context) } : { ok: true };
   } catch {
     return {
       ok: false,
@@ -108,38 +100,23 @@ export async function loginWithEmail(payload: LoginPayload): Promise<AuthActionR
   }
 }
 
-export async function registerWithEmail(payload: RegisterPayload): Promise<AuthActionResult> {
-  try {
-    const signUpInput = {
-      name: payload.name.trim(),
-      email: payload.email.trim().toLowerCase(),
-      password: payload.password,
-      studentNumber: payload.studentNumber.trim(),
-      courseId: payload.courseId,
-      curricularYear: payload.curricularYear,
-      isWorkingStudent: payload.isWorkingStudent,
-      acceptedTermsAt: new Date(),
-    };
+export function loginWithEmail(payload: LoginPayload): Promise<AuthActionResult> {
+  return runAuthRequest("login", () =>
+    authClient.signIn.email({ ...payload, email: payload.email.trim().toLowerCase() })
+  );
+}
 
-    const result = await authClient.signUp.email(
-      signUpInput as Parameters<typeof authClient.signUp.email>[0]
-    );
-
-    if (result.error) {
-      return {
-        ok: false,
-        error: mapAuthError(result.error as BetterAuthErrorLike, "register"),
-      };
-    }
-
-    return { ok: true };
-  } catch {
-    return {
-      ok: false,
-      error:
-        "Não foi possível contactar o servidor de autenticação. Verifica a tua ligação ou se o backend está a correr.",
-    };
-  }
+export function registerWithEmail(payload: RegisterPayload): Promise<AuthActionResult> {
+  const signUpInput = {
+    ...payload,
+    name: payload.name.trim(),
+    email: payload.email.trim().toLowerCase(),
+    studentNumber: payload.studentNumber.trim(),
+    acceptedTermsAt: new Date(),
+  };
+  return runAuthRequest("register", () =>
+    authClient.signUp.email(signUpInput as Parameters<typeof authClient.signUp.email>[0])
+  );
 }
 
 export async function logoutSession(): Promise<void> {
