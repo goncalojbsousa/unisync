@@ -2,8 +2,8 @@
   import type { Snippet } from "svelte";
 
   interface Props {
-    type?: "button" | "submit" | "reset";
-    variant?: "primary" | "secondary" | "ghost" | "danger" | "dark";
+    type?: "button" | "submit";
+    variant?: "primary" | "ghost" | "danger" | "dark";
     size?: "md" | "sm" | "lg";
     disabled?: boolean;
     loading?: boolean;
@@ -97,13 +97,6 @@
   }
 
   .btn-dark,
-  .btn-secondary {
-    background-color: var(--color-text);
-    border-color: var(--color-text);
-    color: var(--color-on-dark);
-    font-weight: 700;
-  }
-
   .btn-danger {
     color: var(--color-danger);
   }
@@ -127,11 +120,6 @@
     }
 
     .btn-dark:hover:not(:disabled),
-    .btn-secondary:hover:not(:disabled) {
-      background-color: var(--color-ink-hover);
-      border-color: var(--color-ink-hover);
-    }
-
     .btn-danger:hover:not(:disabled) {
       background-color: var(--color-danger-bg);
       border-color: var(--color-danger-border);

@@ -3,7 +3,7 @@
   import ProposalDeadlineCard from "$lib/components/proposals/ProposalDeadlineCard.svelte";
   import ProposalDetailCard from "$lib/components/proposals/ProposalDetailCard.svelte";
   import ProposalVotingCard from "$lib/components/proposals/ProposalVotingCard.svelte";
-  import type { ProposalItem, ProposalVoteChoice } from "$lib/proposals/data";
+  import type { ProposalItem } from "$lib/proposals/data";
 
   interface Props {
     proposals: ProposalItem[];
@@ -11,7 +11,6 @@
     backLabel?: string;
     onSelect: (id: string) => void;
     onBack: () => void;
-    onVote?: (choice: ProposalVoteChoice) => void;
   }
 
   let {
@@ -20,7 +19,6 @@
     backLabel = "← Voltar às avaliações",
     onSelect,
     onBack,
-    onVote = () => {},
   }: Props = $props();
 
   const activeProposal = $derived(proposals.find((item) => item.id === selectedId) ?? null);
@@ -34,7 +32,7 @@
   {#if activeProposal}
     <ProposalDetailCard proposal={activeProposal} />
     <div class="bottom-grid">
-      <ProposalVotingCard proposal={activeProposal} {onVote} />
+      <ProposalVotingCard proposal={activeProposal} />
       <ProposalDeadlineCard proposal={activeProposal} />
     </div>
   {/if}

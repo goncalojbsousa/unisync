@@ -2,44 +2,46 @@
   import { onMount } from "svelte";
   import { formatWeekdayDate as shortDate } from "$lib/calendar/week";
   import ProposalAuthorAvatar from "$lib/components/proposals/ProposalAuthorAvatar.svelte";
+  import ProposalMove from "$lib/components/proposals/ProposalMove.svelte";
+  import ProposalTally from "$lib/components/proposals/ProposalTally.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import type { DashboardAssessment } from "$lib/dashboard/data";
   import {
     formatProposalCountdown,
-    formatShortProposalDate,
-    getProposalMinQuorumVotes,
     getProposalTotalVotes,
     getVoteChoiceLabel,
     type ProposalItem,
     type ProposalVoteChoice,
   } from "$lib/proposals/data";
+  import { formatShortDateTime } from "$lib/utils/dates";
 
   interface Props {
     proposal: ProposalItem | null;
-    currentIndex?: number;
-    totalCount?: number;
-    pendingAssessments?: DashboardAssessment[];
-    concludedCount?: number;
-    canClose?: boolean;
-    isClosing?: boolean;
-    onPrev?: () => void;
-    onNext?: () => void;
-    onVote?: (choice: ProposalVoteChoice) => void;
-    onCloseProposal?: () => void;
+    currentIndex: number;
+    totalCount: number;
+    pendingAssessments: DashboardAssessment[];
+    concludedCount: number;
+    canClose: boolean;
+    isClosing: boolean;
+    onPrev: () => void;
+    onNext: () => void;
+    onVote: (choice: ProposalVoteChoice) => void;
+    onCloseProposal: () => void;
+    /** Só existe para quem pode abrir votações. */
     onOpenProposal?: () => void;
-    onSelectPending?: (assessment: DashboardAssessment) => void;
-    onViewConcluded?: () => void;
+    onSelectPending: (assessment: DashboardAssessment) => void;
+    onViewConcluded: () => void;
   }
 
   let {
     proposal,
-    currentIndex = 0,
-    totalCount = 0,
-    pendingAssessments = [],
-    concludedCount = 0,
-    canClose = false,
-    isClosing = false,
+    currentIndex,
+    totalCount,
+    pendingAssessments,
+    concludedCount,
+    canClose,
+    isClosing,
     onPrev,
     onNext,
     onVote,
@@ -65,23 +67,16 @@
   });
 
   const totalVotes = $derived(proposal ? getProposalTotalVotes(proposal) : 0);
-  const minQuorum = $derived(proposal ? getProposalMinQuorumVotes(proposal) : 0);
-  const eligible = $derived(Math.max(1, proposal?.eligibleVotersCount ?? 1));
-  const participation = $derived(Math.round((totalVotes / eligible) * 100));
   const countdownLabel = $derived(
-    proposal ? formatProposalCountdown(proposal.deadlineDate, proposal.deadlineTime, nowMs) : ""
+    proposal ? formatProposalCountdown(proposal.deadlineAt, nowMs) : ""
   );
-  const share = (votes: number) => `${Math.min(100, (votes / eligible) * 100)}%`;
 </script>
 
 <aside class="panel" aria-label="Votação aberta">
   {#if proposal}
     <div class="p-top">
       <MonoLabel tone="mid" dot>Votação aberta</MonoLabel>
-      <span
-        class="deadline"
-        title={`Prazo: ${formatShortProposalDate(proposal.deadlineDate, proposal.deadlineTime)}`}
-      >
+      <span class="deadline" title={`Prazo: ${formatShortDateTime(proposal.deadlineAt)}`}>
         {countdownLabel}
       </span>
     </div>
@@ -103,93 +98,50 @@
       {proposal.authorRole.toLowerCase()}
     </p>
 
-    <div class="move">
-      <div class="old">
-        <MonoLabel>Agora</MonoLabel>
-        <strong>{shortDate(proposal.currentDate)}</strong>
-      </div>
-      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-        <path
-          d="M4 10h11M11 6l4 4-4 4"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
-      <div class="new">
-        <MonoLabel>Proposta</MonoLabel>
-        <strong>{shortDate(proposal.proposedDate)}</strong>
-      </div>
-    </div>
+    <ProposalMove {proposal} />
 
-    <div class="tally">
-      <div class="tally-h num">
-        <span>Participação da turma</span>
-        <span><b>{totalVotes}</b> / {proposal.eligibleVotersCount} ({participation}%)</span>
+    <ProposalTally {proposal} label="Participação da turma" />
+
+    <div class="vote">
+      <div class="vote-main">
+        <Button
+          variant={proposal.userVote === "for" ? "primary" : "dark"}
+          size="lg"
+          fullWidth
+          onclick={() => onVote("for")}
+        >
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M3.5 8.5L6.5 11.5L12.5 4.5"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          Votar a favor
+        </Button>
       </div>
-      <div
-        class="track"
-        role="img"
-        aria-label={`${proposal.votesFor} a favor, ${proposal.votesAgainst} contra, ${proposal.votesAbstain} abstenções, de ${proposal.eligibleVotersCount} alunos`}
+      <Button
+        variant={proposal.userVote === "against" ? "dark" : "ghost"}
+        size="lg"
+        fullWidth
+        onclick={() => onVote("against")}
       >
-        <span class="for" style={`width: ${share(proposal.votesFor)};`}></span>
-        <span class="against" style={`width: ${share(proposal.votesAgainst)};`}></span>
-        <span class="abstain" style={`width: ${share(proposal.votesAbstain)};`}></span>
-        <i class="q" style={`left: ${proposal.quorumPercent}%;`}></i>
-      </div>
-      <p class="num">
-        <span>
-          <b>{proposal.votesFor}</b> a favor · {proposal.votesAgainst} contra ·
-          {proposal.votesAbstain}
-          {proposal.votesAbstain === 1 ? "abstenção" : "abstenções"}
-        </span>
-        <span class="quorum">quórum {minQuorum}</span>
-      </p>
+        Contra
+      </Button>
+      <Button
+        variant={proposal.userVote === "abstain" ? "dark" : "ghost"}
+        size="lg"
+        fullWidth
+        onclick={() => onVote("abstain")}
+      >
+        Abstenção
+      </Button>
     </div>
+    <p class="my-vote">O teu voto: <b>{getVoteChoiceLabel(proposal.userVote)}</b></p>
 
-    {#if onVote}
-      <div class="vote">
-        <div class="vote-main">
-          <Button
-            variant={proposal.userVote === "for" ? "primary" : "dark"}
-            size="lg"
-            fullWidth
-            onclick={() => onVote?.("for")}
-          >
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M3.5 8.5L6.5 11.5L12.5 4.5"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            Votar a favor
-          </Button>
-        </div>
-        <Button
-          variant={proposal.userVote === "against" ? "dark" : "ghost"}
-          size="lg"
-          fullWidth
-          onclick={() => onVote?.("against")}
-        >
-          Contra
-        </Button>
-        <Button
-          variant={proposal.userVote === "abstain" ? "dark" : "ghost"}
-          size="lg"
-          fullWidth
-          onclick={() => onVote?.("abstain")}
-        >
-          Abstenção
-        </Button>
-      </div>
-      <p class="my-vote">O teu voto: <b>{getVoteChoiceLabel(proposal.userVote)}</b></p>
-    {/if}
-
-    {#if canClose && onCloseProposal}
+    {#if canClose}
       <div class="admin-close">
         {#if confirmingClose}
           <p class="close-warning">
@@ -265,24 +217,17 @@
         {@const label = item.title.startsWith(item.unitAcronym)
           ? item.title
           : `${item.title} · ${item.unitAcronym}`}
-        {#if onSelectPending}
-          <button type="button" class="pend-i is-clickable" onclick={() => onSelectPending(item)}>
-            <strong>{label}</strong>
-            <span class="pend-right">
-              <span>{shortDate(item.date)}</span>
-              <span class="pend-arrow" aria-hidden="true">›</span>
-            </span>
-          </button>
-        {:else}
-          <div class="pend-i">
-            <strong>{label}</strong>
+        <button type="button" class="pend-i" onclick={() => onSelectPending(item)}>
+          <strong>{label}</strong>
+          <span class="pend-right">
             <span>{shortDate(item.date)}</span>
-          </div>
-        {/if}
+            <span class="pend-arrow" aria-hidden="true">›</span>
+          </span>
+        </button>
       {/each}
     {/if}
 
-    {#if onViewConcluded && concludedCount > 0}
+    {#if concludedCount > 0}
       <button type="button" class="concluded" onclick={onViewConcluded}>
         Ver votações concluídas ({concludedCount}) →
       </button>
@@ -366,113 +311,6 @@
     color: var(--color-text-muted);
   }
 
-  .move {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: end;
-    gap: var(--space-3);
-    margin-top: 1.625rem;
-    padding: var(--space-4) 0;
-    border-top: 1px solid var(--color-border);
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .move strong {
-    display: block;
-    margin-top: 6px;
-    font-size: 1.0625rem;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-  }
-
-  .move .old strong {
-    color: var(--color-text-muted);
-    font-weight: 600;
-    text-decoration: line-through;
-    text-decoration-thickness: 1.5px;
-  }
-
-  .move .new {
-    text-align: right;
-  }
-
-  .move svg {
-    width: 1.125rem;
-    height: 1.125rem;
-    margin-bottom: 3px;
-    color: var(--color-primary);
-  }
-
-  .tally {
-    margin-top: 1.375rem;
-  }
-
-  .tally-h {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-  }
-
-  .tally-h b,
-  .tally p b {
-    color: var(--color-text);
-  }
-
-  .track {
-    position: relative;
-    display: flex;
-    gap: 2px;
-    height: 6px;
-    margin-top: 0.625rem;
-    border-radius: 2px;
-    background-color: var(--color-border);
-  }
-
-  .track span {
-    height: 100%;
-    border-radius: 1px;
-    transition: width 300ms var(--ease-out);
-  }
-
-  .track .for {
-    background-color: var(--color-load-low);
-  }
-
-  .track .against {
-    background-color: var(--color-load-high);
-  }
-
-  .track .abstain {
-    background-color: var(--color-text-decor);
-  }
-
-  .track .q {
-    position: absolute;
-    top: -4px;
-    bottom: -4px;
-    width: 2px;
-    background-color: var(--color-text);
-  }
-
-  .tally p {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin: 0.625rem 0 0;
-    font-size: 0.84375rem;
-    color: var(--color-text-secondary);
-  }
-
-  .quorum {
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    white-space: nowrap;
-  }
-
   .vote {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -531,11 +369,6 @@
     justify-content: space-between;
     align-items: baseline;
     gap: var(--space-3);
-    padding: 0.8125rem 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .pend-i.is-clickable {
     width: calc(100% + var(--space-4));
     margin: 0 calc(var(--space-2) * -1);
     padding: 0.8125rem var(--space-2);
@@ -574,11 +407,11 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .pend-i.is-clickable:hover {
+    .pend-i:hover {
       background-color: var(--color-surface);
     }
 
-    .pend-i.is-clickable:hover .pend-arrow {
+    .pend-i:hover .pend-arrow {
       transform: translateX(2px);
       color: var(--color-text);
     }

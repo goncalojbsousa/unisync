@@ -1,6 +1,7 @@
 <script lang="ts">
   import AssessmentLoadMeter from "$lib/components/dashboard/AssessmentLoadMeter.svelte";
   import Button from "$lib/components/ui/Button.svelte";
+  import DetailRow from "$lib/components/ui/DetailRow.svelte";
   import Drawer from "$lib/components/ui/Drawer.svelte";
   import {
     type DashboardAssessment,
@@ -11,21 +12,14 @@
 
   interface Props {
     assessment: DashboardAssessment | null;
-    weekCount?: number;
+    weekCount: number;
     onClose: () => void;
     onConfirm: (id: string) => void;
     onContest: (id: string) => void;
     onProposeChange?: (assessment: DashboardAssessment) => void;
   }
 
-  let {
-    assessment,
-    weekCount = 1,
-    onClose,
-    onConfirm,
-    onContest,
-    onProposeChange,
-  }: Props = $props();
+  let { assessment, weekCount, onClose, onConfirm, onContest, onProposeChange }: Props = $props();
 
   const weekMeta = $derived(assessment ? getSemesterWeekMeta(assessment.week) : null);
   const dateParts = $derived(assessment ? formatAssessmentDateParts(assessment.date) : null);
@@ -51,17 +45,12 @@
   });
 
   const isSourceUrl = $derived(
-    Boolean(
-      assessment &&
-        assessment.sourceKind === "moodle" &&
-        /^https?:\/\//i.test(assessment.sourceValue.trim())
-    )
+    assessment?.sourceKind === "moodle" && /^https?:\/\//i.test(assessment.sourceValue.trim())
   );
 </script>
 
 {#if assessment}
   <Drawer
-    open={true}
     kicker="DETALHES DA AVALIAÇÃO"
     ariaLabel={`Detalhes de ${assessment.title}`}
     closeAriaLabel="Fechar detalhes da avaliação"
@@ -94,8 +83,8 @@
       <span class="section-kicker">INFORMAÇÃO GERAL</span>
 
       <dl class="details-list">
-        <div class="detail-row">
-          <span class="detail-icon icon-blue" aria-hidden="true">
+        <DetailRow tone="blue" label="DATA E PERÍODO">
+          {#snippet icon()}
             <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <rect
                 x="2.5"
@@ -114,21 +103,19 @@
                 stroke-linecap="round"
               />
             </svg>
-          </span>
-          <div class="detail-copy">
-            <dt class="detail-label">DATA E PERÍODO</dt>
-            <dd class="detail-value strong">
-              {dateParts ? `${dateParts.weekday}, ` : ""}{assessment.day}
-              {assessment.month.toLowerCase()}{assessment.time ? ` · ${assessment.time}` : ""}
-            </dd>
-            {#if weekMeta}
-              <dd class="detail-sub">Semana {weekMeta.week} · {weekMeta.label}</dd>
-            {/if}
-          </div>
-        </div>
+          {/snippet}
 
-        <div class="detail-row">
-          <span class="detail-icon icon-amber" aria-hidden="true">
+          <dd class="strong">
+            {dateParts ? `${dateParts.weekday}, ` : ""}{assessment.day}
+            {assessment.month.toLowerCase()}{assessment.time ? ` · ${assessment.time}` : ""}
+          </dd>
+          {#if weekMeta}
+            <dd class="sub">Semana {weekMeta.week} · {weekMeta.label}</dd>
+          {/if}
+        </DetailRow>
+
+        <DetailRow tone="amber" label="TIPO E AVALIAÇÃO">
+          {#snippet icon()}
             <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <rect
                 x="3.25"
@@ -146,18 +133,16 @@
                 stroke-linecap="round"
               />
             </svg>
-          </span>
-          <div class="detail-copy">
-            <dt class="detail-label">TIPO E AVALIAÇÃO</dt>
-            <dd class="detail-value strong">{assessment.type}</dd>
-            <dd class="detail-sub">
-              {assessment.weight}% na classificação final de {assessment.unitAcronym}
-            </dd>
-          </div>
-        </div>
+          {/snippet}
 
-        <div class="detail-row">
-          <span class="detail-icon icon-teal" aria-hidden="true">
+          <dd class="strong">{assessment.type}</dd>
+          <dd class="sub">
+            {assessment.weight}% na classificação final de {assessment.unitAcronym}
+          </dd>
+        </DetailRow>
+
+        <DetailRow tone="teal" label="TURMA ABRANGIDA">
+          {#snippet icon()}
             <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <circle cx="9" cy="6.25" r="2.25" stroke="currentColor" stroke-width="1.4" />
               <path
@@ -167,16 +152,14 @@
                 stroke-linecap="round"
               />
             </svg>
-          </span>
-          <div class="detail-copy">
-            <dt class="detail-label">TURMA ABRANGIDA</dt>
-            <dd class="detail-value strong">{assessment.classScope}</dd>
-          </div>
-        </div>
+          {/snippet}
+
+          <dd class="strong">{assessment.classScope}</dd>
+        </DetailRow>
 
         {#if assessment.sourceValue}
-          <div class="detail-row">
-            <span class="detail-icon icon-purple" aria-hidden="true">
+          <DetailRow tone="purple" label={`FONTE · ${sourceLabel.toUpperCase()}`}>
+            {#snippet icon()}
               <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
                 <path
                   d="M7.5 10.5L10.5 7.5M6.25 13.25L4.75 14.75A2.12 2.12 0 0 1 1.75 11.75L3.25 10.25M11.75 4.75L13.25 3.25A2.12 2.12 0 1 1 16.25 6.25L14.75 7.75"
@@ -185,25 +168,23 @@
                   stroke-linecap="round"
                 />
               </svg>
-            </span>
-            <div class="detail-copy">
-              <dt class="detail-label">FONTE · {sourceLabel.toUpperCase()}</dt>
-              {#if isSourceUrl}
-                <dd class="detail-value">
-                  <a
-                    class="source-link"
-                    href={assessment.sourceValue}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {assessment.sourceValue}
-                  </a>
-                </dd>
-              {:else}
-                <dd class="detail-value">{assessment.sourceValue}</dd>
-              {/if}
-            </div>
-          </div>
+            {/snippet}
+
+            {#if isSourceUrl}
+              <dd>
+                <a
+                  class="source-link"
+                  href={assessment.sourceValue}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {assessment.sourceValue}
+                </a>
+              </dd>
+            {:else}
+              <dd>{assessment.sourceValue}</dd>
+            {/if}
+          </DetailRow>
         {/if}
       </dl>
     </section>
@@ -330,8 +311,7 @@
     line-height: 1.35;
   }
 
-  .section-kicker,
-  .detail-label {
+  .section-kicker {
     font-size: var(--text-2xs);
     font-weight: 700;
     font-family: var(--font-mono);
@@ -402,83 +382,6 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-  }
-
-  .detail-row {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: 0.65rem 0;
-    border-bottom: 1px solid var(--color-border-hairline);
-  }
-
-  .detail-row:first-child {
-    padding-top: 0;
-  }
-
-  .detail-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-
-  .detail-icon {
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-sm);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin-top: 0.1rem;
-  }
-
-  .detail-icon svg {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  .icon-blue {
-    background-color: var(--color-tint-blue-bg);
-    color: var(--color-tint-blue-text);
-  }
-
-  .icon-amber {
-    background-color: var(--color-tint-amber-bg);
-    color: var(--color-tint-amber-text);
-  }
-
-  .icon-teal {
-    background-color: var(--color-tint-teal-bg);
-    color: var(--color-tint-teal-text);
-  }
-
-  .icon-purple {
-    background-color: var(--color-tint-purple-bg);
-    color: var(--color-tint-purple-text);
-  }
-
-  .detail-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    min-width: 0;
-  }
-
-  .detail-value {
-    margin: 0;
-    font-size: 0.84rem;
-    color: var(--color-text);
-    word-break: break-word;
-  }
-
-  .detail-value.strong {
-    font-weight: 700;
-  }
-
-  .detail-sub {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
   }
 
   .source-link {

@@ -36,6 +36,11 @@
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
+{#snippet panes()}
+  <div class="details-pane">{@render details()}</div>
+  <aside class="preview-pane" aria-label={previewLabel}>{@render preview()}</aside>
+{/snippet}
+
 {#if open}
   <div class="backdrop">
     <button
@@ -71,25 +76,9 @@
       </header>
 
       {#if onSubmit}
-        <form class="modal-body" onsubmit={onSubmit} novalidate>
-          <div class="details-pane">
-            {@render details()}
-          </div>
-
-          <aside class="preview-pane" aria-label={previewLabel}>
-            {@render preview()}
-          </aside>
-        </form>
+        <form class="modal-body" onsubmit={onSubmit} novalidate>{@render panes()}</form>
       {:else}
-        <div class="modal-body">
-          <div class="details-pane">
-            {@render details()}
-          </div>
-
-          <aside class="preview-pane" aria-label={previewLabel}>
-            {@render preview()}
-          </aside>
-        </div>
+        <div class="modal-body">{@render panes()}</div>
       {/if}
     </div>
   </div>
@@ -239,6 +228,103 @@
     flex-direction: column;
     gap: var(--space-4);
     min-width: 0;
+  }
+
+  /* Estilos dos formulários que vivem dentro desta janela */
+  .modal-body :global(.pane-kicker) {
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
+    color: var(--color-text-muted);
+  }
+
+  .modal-body :global(.native-field) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .modal-body :global(.field-label) {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  .modal-body :global(.native-input) {
+    width: 100%;
+    height: var(--control-height);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    transition: border-color var(--transition-fast);
+  }
+
+  .modal-body :global(.native-input::placeholder) {
+    color: var(--color-text-muted);
+  }
+
+  .modal-body :global(.native-input:focus) {
+    outline: none;
+    border-color: var(--color-border-focus);
+  }
+
+  /* Campo numérico com unidade à direita (ex.: "30 %") */
+  .modal-body :global(.suffix-input-wrap) {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .modal-body :global(.suffix-input-wrap .native-input) {
+    padding-right: 2rem;
+    appearance: textfield;
+  }
+
+  .modal-body :global(.suffix-input-wrap .native-input::-webkit-outer-spin-button),
+  .modal-body :global(.suffix-input-wrap .native-input::-webkit-inner-spin-button) {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .modal-body :global(.input-suffix) {
+    position: absolute;
+    right: var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--color-text-muted);
+    pointer-events: none;
+  }
+
+  .modal-body :global(.form-error) {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    color: var(--color-danger);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .modal-body :global(.modal-actions) {
+    margin-top: auto;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  /* Botão principal a ocupar o espaço livre */
+  .modal-body :global(.modal-actions.wide) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-3);
   }
 
   @media (min-width: 820px) {

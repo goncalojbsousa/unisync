@@ -77,17 +77,12 @@
 </div>
 
 <style>
+  /* .field-label e .native-input vêm do SplitModal, onde este campo é usado */
   .field-group,
   .source-row {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-  }
-
-  .field-label {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-text);
   }
 
   .source-segmented {
@@ -117,27 +112,6 @@
     background-color: var(--color-hero-bg);
     color: var(--color-hero-text);
     font-weight: 700;
-  }
-
-  .native-input {
-    width: 100%;
-    height: var(--control-height);
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    font-size: 0.8125rem;
-    transition: border-color var(--transition-fast);
-  }
-
-  .native-input::placeholder {
-    color: var(--color-text-muted);
-  }
-
-  .native-input:focus {
-    outline: none;
-    border-color: var(--color-border-focus);
   }
 
   .file-picker {

@@ -1,13 +1,12 @@
 <script lang="ts">
-  import type { PreviewWeek } from "$lib/auth/constants";
+  import type { PreviewWeek } from "$lib/dashboard/types";
 
   interface Props {
     weeks: PreviewWeek[];
     currentWeek: number;
-    title?: string;
   }
 
-  let { weeks, currentWeek, title = "Carga do semestre" }: Props = $props();
+  let { weeks, currentWeek }: Props = $props();
 
   const maxCount = $derived(Math.max(4, ...weeks.map((w) => w.count)));
 
@@ -22,9 +21,9 @@
   const summary = $derived(weeks.map((w) => `semana ${w.week}: ${w.count}`).join(", "));
 </script>
 
-<section class="blk" aria-label={title}>
+<section class="blk" aria-label="Carga do semestre">
   <div class="blk-h">
-    <h2>{title}</h2>
+    <h2>Carga do semestre</h2>
     <div class="legend">
       <span><i class="calm"></i>Calma</span>
       <span><i class="mid"></i>Moderada</span>
@@ -32,7 +31,12 @@
     </div>
   </div>
 
-  <div class="bars num" role="img" aria-label={`Avaliações por semana: ${summary}`}>
+  <div
+    class="bars num"
+    style={`--weeks: ${weeks.length}`}
+    role="img"
+    aria-label={`Avaliações por semana: ${summary}`}
+  >
     {#each weeks as week (week.week)}
       <div class="bar {toneFor(week)}">
         <b>{week.count}</b>
@@ -40,7 +44,7 @@
       </div>
     {/each}
   </div>
-  <div class="wk num" aria-hidden="true">
+  <div class="wk num" style={`--weeks: ${weeks.length}`} aria-hidden="true">
     {#each weeks as week (week.week)}
       {@const tone = toneFor(week)}
       <span class={tone}>
@@ -104,7 +108,7 @@
   .bars,
   .wk {
     display: grid;
-    grid-template-columns: repeat(15, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
     gap: 4px;
   }
 
@@ -187,6 +191,8 @@
   }
 
   .wk .now {
+    /* "Hoje" é mais largo do que a coluna, por isso ocupa parte do intervalo */
+    margin-inline: -0.25rem;
     border-radius: 5px;
     background-color: var(--color-text);
     color: var(--color-on-dark);

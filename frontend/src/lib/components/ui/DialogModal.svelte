@@ -3,15 +3,13 @@
 
   interface Props {
     open: boolean;
-    kicker?: string;
     title: string;
     titleId: string;
-    maxWidth?: string;
     onClose: () => void;
     children: Snippet;
   }
 
-  let { open, kicker, title, titleId, maxWidth = "30rem", onClose, children }: Props = $props();
+  let { open, title, titleId, onClose, children }: Props = $props();
 
   function handleKeydown(event: KeyboardEvent) {
     if (open && event.key === "Escape") {
@@ -30,20 +28,9 @@
     onclick={onClose}
   ></button>
 
-  <div
-    class="modal-card"
-    style={`width: min(${maxWidth}, calc(100vw - 2rem));`}
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby={titleId}
-  >
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby={titleId}>
     <header class="modal-header">
-      <div>
-        {#if kicker}
-          <span class="kicker">{kicker}</span>
-        {/if}
-        <h2 id={titleId} class="modal-title">{title}</h2>
-      </div>
+      <h2 id={titleId} class="modal-title">{title}</h2>
       <button type="button" class="close-btn" aria-label="Fechar" onclick={onClose}>×</button>
     </header>
 
@@ -65,6 +52,7 @@
   }
 
   .modal-card {
+    width: min(30rem, calc(100vw - 2rem));
     position: fixed;
     top: 50%;
     left: 50%;
@@ -87,14 +75,6 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
-  }
-
-  .kicker {
-    font-size: var(--text-eyebrow);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
   }
 
   .modal-title {

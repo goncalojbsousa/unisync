@@ -7,12 +7,8 @@
     type ProposalVoteChoice,
   } from "$lib/proposals/data";
 
-  interface Props {
-    proposal: ProposalItem;
-    onVote: (choice: ProposalVoteChoice) => void;
-  }
-
-  let { proposal, onVote }: Props = $props();
+  /** Resultado de uma votação já encerrada. */
+  let { proposal }: { proposal: ProposalItem } = $props();
 
   const totalVotes = $derived(getProposalTotalVotes(proposal));
   const minQuorumVotes = $derived(getProposalMinQuorumVotes(proposal));
@@ -29,7 +25,6 @@
   const otherBarWidth = $derived(
     totalVotes > 0 ? ((proposal.votesAgainst + proposal.votesAbstain) / totalVotes) * 100 : 0
   );
-  const isOpen = $derived(proposal.status === "open");
 
   const voteOptions: { choice: ProposalVoteChoice; label: string }[] = [
     { choice: "for", label: "A favor" },
@@ -74,31 +69,16 @@
     <div class="vote-actions">
       {#each voteOptions as option (option.choice)}
         {@const isSelected = proposal.userVote === option.choice}
-        <button
-          type="button"
-          class="vote-btn"
-          class:selected={isSelected}
-          aria-pressed={isSelected}
-          disabled={!isOpen}
-          onclick={() => onVote(option.choice)}
-        >
+        <span class="vote-option" class:selected={isSelected}>
           {#if isSelected}
             <span aria-hidden="true">✓</span>
           {/if}
           <span>{option.label}</span>
-        </button>
+        </span>
       {/each}
     </div>
 
-    <p class="vote-helper">
-      {#if !isOpen}
-        Votação encerrada · Já não é possível alterar o voto.
-      {:else if proposal.userVote}
-        Voto registado · Podes alterá-lo até ao fim do prazo.
-      {:else}
-        Escolhe uma opção para registares o teu voto. Podes alterá-lo até ao fim do prazo.
-      {/if}
-    </p>
+    <p class="vote-helper">Votação encerrada · Já não é possível alterar o voto.</p>
   </div>
 </section>
 
@@ -173,13 +153,11 @@
   .bar-for {
     background-color: var(--color-hero-bg);
     height: 100%;
-    transition: width var(--transition-fast);
   }
 
   .bar-other {
     background-color: var(--color-primary);
     height: 100%;
-    transition: width var(--transition-fast);
   }
 
   .breakdown {
@@ -208,13 +186,12 @@
     gap: var(--space-2);
   }
 
-  .vote-btn {
+  .vote-option {
     min-height: 2.5rem;
     padding: 0 var(--space-4);
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
     background-color: var(--color-surface-card);
-    box-shadow: none;
     color: var(--color-text);
     font-size: var(--text-xs);
     font-weight: 600;
@@ -222,34 +199,13 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    transition:
-      transform var(--transition-fast),
-      box-shadow var(--transition-fast),
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
+    opacity: 0.65;
   }
 
-  .vote-btn:hover:not(:disabled) {
-    background-color: var(--color-surface);
-    border-color: var(--color-border-strong);
-    transform: translateY(-1px);
-    box-shadow: none;
-  }
-
-  .vote-btn.selected {
+  .vote-option.selected {
     background-color: var(--color-primary);
     border-color: var(--color-primary-border);
-    box-shadow: none;
     color: var(--color-primary-text);
-  }
-
-  .vote-btn.selected:hover:not(:disabled) {
-    background-color: var(--color-primary-hover);
-  }
-
-  .vote-btn:disabled {
-    opacity: 0.65;
-    cursor: not-allowed;
   }
 
   .vote-helper {

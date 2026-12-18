@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
   import { page } from "$app/state";
-  import { getUserImage, userHasRole } from "$lib/auth/roles";
+  import { userHasRole } from "$lib/auth/roles";
   import { chatUnread } from "$lib/chat/unread.svelte";
   import DesktopSidebar from "$lib/components/layout/DesktopSidebar.svelte";
-  import MobileChrome from "$lib/components/layout/MobileChrome.svelte";
+  import MobileHeader from "$lib/components/layout/MobileHeader.svelte";
+  import MobileNav from "$lib/components/layout/MobileNav.svelte";
   import {
     getSidebarSections,
     getVisibleNavItems,
@@ -16,13 +17,11 @@
 
   interface Props {
     courseLabel: string;
-    schoolLabel?: string;
     userName: string;
     userRoleLabel?: string;
     unitsCount: number;
     /** Número mostrado ao lado de "Avaliações" na sidebar (0 esconde). */
     assessmentsCount?: number;
-    profileHref?: string;
     /** A página gere as próprias margens (ex.: painel lateral a toda a altura). */
     bleed?: boolean;
     /** Sem largura máxima (ex.: calendário). */
@@ -37,12 +36,10 @@
 
   let {
     courseLabel,
-    schoolLabel = "Escola Superior de Tecnologia e Gestão",
     userName,
     userRoleLabel = "Estudante · UNIPVC",
     unitsCount,
     assessmentsCount = 0,
-    profileHref = "/perfil",
     bleed = false,
     wide = false,
     fill = false,
@@ -50,6 +47,8 @@
     secondaryAction,
     children,
   }: Props = $props();
+
+  const PROFILE_HREF = "/perfil";
 
   onMount(() => notificationsStore.connect());
   onMount(() => chatUnread.connect(() => page.data.user?.id ?? null));
@@ -60,9 +59,9 @@
   const sidebarSections = $derived(getSidebarSections(visibleNavItems));
 
   const activePath = $derived(page.url.pathname);
-  const isProfileActive = $derived(isNavItemActive("perfil", activePath));
-  const userImage = $derived(getUserImage(page.data.user));
-  const mobileRolePrefix = $derived(userRoleLabel.split("·")[0]?.trim() || "Estudante");
+  const isProfileActive = $derived(isNavItemActive(PROFILE_HREF, activePath));
+  const userImage = $derived(page.data.user?.image ?? null);
+  const mobileRoleLabel = $derived(userRoleLabel.split("·")[0].trim());
   const unitsLabel = $derived(`${unitsCount} ${unitsCount === 1 ? "UC ativa" : "UCs ativas"}`);
 </script>
 
@@ -75,15 +74,15 @@
     {userName}
     {userImage}
     {userRoleLabel}
-    {profileHref}
+    profileHref={PROFILE_HREF}
     {isProfileActive}
     {unitsLabel}
   />
 
   <div class="main-column">
-    <MobileChrome mode="header" {userName} {userImage} {mobileRolePrefix} {profileHref} />
+    <MobileHeader {userName} {userImage} roleLabel={mobileRoleLabel} />
 
-    <TopBar {courseLabel} {schoolLabel} {onAddAssessment} {secondaryAction} />
+    <TopBar {courseLabel} {onAddAssessment} {secondaryAction} />
 
     <main class="page-content" class:bleed class:wide class:fill>
       {#if onAddAssessment || secondaryAction}
@@ -113,12 +112,7 @@
     </main>
   </div>
 
-  <MobileChrome
-    mode="bottom"
-    items={visibleNavItems}
-    {activePath}
-    unreadMessages={chatUnread.total}
-  />
+  <MobileNav items={visibleNavItems} {activePath} unreadMessages={chatUnread.total} />
 </div>
 
 <style>

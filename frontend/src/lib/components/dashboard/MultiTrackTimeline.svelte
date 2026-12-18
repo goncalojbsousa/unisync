@@ -1,37 +1,23 @@
 <script lang="ts">
+  import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE, SEMESTER_WEEKS } from "@unisync/shared/semester";
   import { onMount } from "svelte";
   import TimelineCell from "$lib/components/dashboard/TimelineCell.svelte";
   import TimelineToolbar from "$lib/components/dashboard/TimelineToolbar.svelte";
   import { type DashboardAssessment, getLoadLevel } from "$lib/dashboard/data";
-  import {
-    getEffectiveAssessmentWeek,
-    isProposalTargetAssessment,
-    SEMESTER_WEEK_RANGES,
-    type TimelineTrack,
-  } from "$lib/dashboard/timeline";
-  import type { ProposalItem } from "$lib/proposals/data";
+  import { SEMESTER_WEEK_RANGES, type TimelineTrack } from "$lib/dashboard/timeline";
+  import { formatShortDayMonth } from "$lib/utils/dates";
 
   interface Props {
     tracks: TimelineTrack[];
     assessments: DashboardAssessment[];
     selectedWeek: number;
-    activeProposal: ProposalItem | null;
-    simulateProposal: boolean;
     onSelectWeek: (week: number) => void;
     onSelectAssessment: (assessment: DashboardAssessment) => void;
-    onQuickAdd?: (context: { unitId: string; week: number; date: string }) => void;
+    onQuickAdd: (context: { unitId: string; week: number; date: string }) => void;
   }
 
-  let {
-    tracks,
-    assessments,
-    selectedWeek,
-    activeProposal,
-    simulateProposal,
-    onSelectWeek,
-    onSelectAssessment,
-    onQuickAdd,
-  }: Props = $props();
+  let { tracks, assessments, selectedWeek, onSelectWeek, onSelectAssessment, onQuickAdd }: Props =
+    $props();
 
   let scope = $state<"mine" | "class">("mine");
   let typeFilter = $state<string>("all");
@@ -45,10 +31,7 @@
     } else if (ucFilter === "week") {
       const activeAcronyms = new Set(
         assessments
-          .filter(
-            (item) =>
-              getEffectiveAssessmentWeek(item, activeProposal, simulateProposal) === selectedWeek
-          )
+          .filter((item) => item.week === selectedWeek)
           .map((item) => item.unitAcronym.toUpperCase())
       );
       list = list.filter((t) => activeAcronyms.has(t.acronym.toUpperCase()));
@@ -73,52 +56,26 @@
   const weekCounts = $derived.by(() => {
     const counts = new Map<number, number>();
     for (const item of filteredAssessments) {
-      const effectiveWeek = getEffectiveAssessmentWeek(item, activeProposal, simulateProposal);
-      counts.set(effectiveWeek, (counts.get(effectiveWeek) ?? 0) + 1);
+      counts.set(item.week, (counts.get(item.week) ?? 0) + 1);
     }
     return counts;
   });
 
-  const proposalSubject = $derived(
-    activeProposal
-      ? (filteredAssessments.find((item) => isProposalTargetAssessment(item, activeProposal)) ??
-          null)
-      : null
-  );
+  const cellKey = (acronym: string, week: number) => `${acronym.toUpperCase()}-${week}`;
 
-  function getCellItems(trackAcronym: string, weekNum: number): DashboardAssessment[] {
-    const key = trackAcronym.toUpperCase();
-    return filteredAssessments.filter(
-      (item) => item.unitAcronym.toUpperCase() === key && item.week === weekNum
-    );
-  }
-
-  function isProposalOriginCell(trackAcronym: string, weekNum: number): boolean {
-    if (!simulateProposal || !activeProposal || !proposalSubject) return false;
-    return (
-      trackAcronym.toUpperCase() === activeProposal.unitAcronym.toUpperCase() &&
-      weekNum === activeProposal.currentWeek &&
-      activeProposal.currentWeek !== activeProposal.proposedWeek
-    );
-  }
-
-  function isProposedArrivalCell(trackAcronym: string, weekNum: number): boolean {
-    if (!simulateProposal || !activeProposal || !proposalSubject) return false;
-    return (
-      trackAcronym.toUpperCase() === activeProposal.unitAcronym.toUpperCase() &&
-      weekNum === activeProposal.proposedWeek
-    );
-  }
-
-  function scrollToWeek(weekNum: number) {
-    if (!viewportEl) return;
-    const colWidth = 138;
-    const target = Math.max(0, (weekNum - 3) * colWidth);
-    viewportEl.scrollTo({ left: target, behavior: "smooth" });
-  }
+  const itemsByCell = $derived.by(() => {
+    const cells = new Map<string, DashboardAssessment[]>();
+    for (const item of filteredAssessments) {
+      const key = cellKey(item.unitAcronym, item.week);
+      cells.set(key, [...(cells.get(key) ?? []), item]);
+    }
+    return cells;
+  });
 
   onMount(() => {
-    scrollToWeek(selectedWeek);
+    const colWidth = 138;
+    const left = Math.max(0, (selectedWeek - 3) * colWidth);
+    viewportEl?.scrollTo({ left, behavior: "smooth" });
   });
 </script>
 
@@ -136,10 +93,13 @@
     </div>
   {:else}
     <div class="timeline-viewport" bind:this={viewportEl}>
-      <div class="timeline-grid">
+      <div class="timeline-grid" style={`--weeks: ${SEMESTER_WEEKS}`}>
         <div class="tl-corner">
           <span class="corner-main">Disciplinas ({visibleTracks.length})</span>
-          <span class="corner-sub">15 set. – 28 dez.</span>
+          <span class="corner-sub"
+            >{formatShortDayMonth(SEMESTER_MIN_DATE)} –
+            {formatShortDayMonth(SEMESTER_MAX_DATE)}</span
+          >
         </div>
 
         {#each SEMESTER_WEEK_RANGES as w (w.week)}
@@ -147,13 +107,11 @@
           {@const level = getLoadLevel(count)}
           {@const isSelected = w.week === selectedWeek}
           {@const isCritical = count >= 4}
-          {@const isTarget = simulateProposal && activeProposal?.proposedWeek === w.week}
           <button
             type="button"
             class="week-header"
             class:is-selected={isSelected}
             class:is-critical={isCritical}
-            class:is-target={isTarget}
             onclick={() => onSelectWeek(w.week)}
             title={`Selecionar Semana ${w.week}`}
           >
@@ -168,7 +126,7 @@
         {/each}
 
         {#each visibleTracks as track (track.acronym)}
-          <div class="track-header" style={`--track-color: ${track.colorVar};`}>
+          <div class="track-header" style={`--track-color: ${track.colors.color};`}>
             <div class="track-top">
               <span class="track-code">
                 <span class="track-dot" aria-hidden="true"></span>
@@ -184,22 +142,13 @@
 
           {#each SEMESTER_WEEK_RANGES as w (w.week)}
             {@const count = weekCounts.get(w.week) ?? 0}
-            {@const isOrigin = isProposalOriginCell(track.acronym, w.week)}
             <TimelineCell
               {track}
               weekMeta={w}
-              items={getCellItems(track.acronym, w.week)}
+              items={itemsByCell.get(cellKey(track.acronym, w.week)) ?? []}
               isSelected={w.week === selectedWeek}
               isCritical={count >= 4}
               {isDense}
-              isProposalOrigin={isOrigin}
-              weekDelta={isOrigin && activeProposal
-                ? activeProposal.proposedWeek - activeProposal.currentWeek
-                : 0}
-              isProposedArrival={isProposedArrivalCell(track.acronym, w.week)}
-              {activeProposal}
-              {proposalSubject}
-              {simulateProposal}
               {onSelectAssessment}
               {onQuickAdd}
             />
@@ -263,8 +212,8 @@
 
   .timeline-grid {
     display: grid;
-    grid-template-columns: 12.25rem repeat(15, 8.625rem);
-    min-width: calc(12.25rem + 15 * 8.625rem);
+    grid-template-columns: 12.25rem repeat(var(--weeks), 8.625rem);
+    min-width: calc(12.25rem + var(--weeks) * 8.625rem);
     position: relative;
   }
 
@@ -330,11 +279,6 @@
 
   .week-header.is-critical .week-num {
     color: var(--color-load-high-text);
-  }
-
-  .week-header.is-target {
-    background-color: var(--color-surface-card);
-    box-shadow: inset 0 2px 0 var(--color-success);
   }
 
   .week-top-line {

@@ -1,11 +1,11 @@
 <script lang="ts">
   import ProposalAuthorAvatar from "$lib/components/proposals/ProposalAuthorAvatar.svelte";
   import {
-    formatShortProposalDate,
     getProposalStatusLabel,
     getShortAssessmentTypeLabel,
     type ProposalItem,
   } from "$lib/proposals/data";
+  import { formatShortDayMonth } from "$lib/utils/dates";
 
   interface Props {
     proposal: ProposalItem;
@@ -14,11 +14,9 @@
   let { proposal }: Props = $props();
 
   const statusLabel = $derived(getProposalStatusLabel(proposal.status));
-  const currentDateText = $derived(
-    formatShortProposalDate(proposal.currentDate, proposal.currentTime)
-  );
+  const currentDateText = $derived(formatShortDayMonth(proposal.currentDate, proposal.currentTime));
   const proposedDateText = $derived(
-    formatShortProposalDate(proposal.proposedDate, proposal.proposedTime)
+    formatShortDayMonth(proposal.proposedDate, proposal.proposedTime)
   );
   const assessmentTag = $derived(
     `${proposal.unitAcronym} · ${proposal.classScope} · ${getShortAssessmentTypeLabel(proposal.assessmentType)}`

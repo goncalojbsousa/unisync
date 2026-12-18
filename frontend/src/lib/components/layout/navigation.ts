@@ -64,37 +64,19 @@ export function getVisibleNavItems(canSeeTeacher: boolean, canSeeAdmin: boolean)
   });
 }
 
+const SIDEBAR_SECTIONS = [
+  { id: "geral", title: "NAVEGAÇÃO" },
+  { id: "docencia", title: "DOCÊNCIA" },
+  { id: "administracao", title: "ADMINISTRAÇÃO" },
+] as const;
+
 export function getSidebarSections(visibleItems: NavItem[]): NavSection[] {
-  const sections: NavSection[] = [
-    {
-      id: "geral",
-      title: "NAVEGAÇÃO",
-      items: visibleItems.filter((item) => item.section === "geral"),
-    },
-  ];
-
-  const teacherItems = visibleItems.filter((item) => item.section === "docencia");
-  if (teacherItems.length > 0) {
-    sections.push({ id: "docencia", title: "DOCÊNCIA", items: teacherItems });
-  }
-
-  const adminItems = visibleItems.filter((item) => item.section === "administracao");
-  if (adminItems.length > 0) {
-    sections.push({ id: "administracao", title: "ADMINISTRAÇÃO", items: adminItems });
-  }
-
-  return sections;
+  return SIDEBAR_SECTIONS.map((section) => ({
+    ...section,
+    items: visibleItems.filter((item) => item.section === section.id),
+  })).filter((section) => section.items.length > 0);
 }
 
-export function isNavItemActive(itemId: NavItemId, activePath: string): boolean {
-  if (itemId === "calendario") return activePath === "/";
-  if (itemId === "avaliacoes") return activePath.startsWith("/avaliacoes");
-  if (itemId === "turma")
-    return activePath.startsWith("/turma") || activePath.startsWith("/eleicao");
-  if (itemId === "conversas") return activePath.startsWith("/conversas");
-  if (itemId === "docente") return activePath.startsWith("/docente");
-  if (itemId === "admin-utilizadores") return activePath.startsWith("/admin/utilizadores");
-  if (itemId === "admin-avaliacoes") return activePath.startsWith("/admin/avaliacoes");
-  if (itemId === "perfil") return activePath.startsWith("/perfil");
-  return false;
+export function isNavItemActive(href: string, activePath: string): boolean {
+  return href === "/" ? activePath === "/" : activePath.startsWith(href);
 }

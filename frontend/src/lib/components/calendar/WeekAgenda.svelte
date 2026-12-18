@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { getTimedPlacement, isAllDayAssessment, type WeekDay } from "$lib/calendar/week";
+  import {
+    formatAllDayDetail,
+    getTimedPlacement,
+    isAllDayAssessment,
+    type WeekDay,
+  } from "$lib/calendar/week";
   import CalendarEvent from "$lib/components/calendar/CalendarEvent.svelte";
   import type { DashboardAssessment } from "$lib/dashboard/data";
   import type { UcColors } from "$lib/dashboard/timeline";
@@ -11,7 +16,7 @@
     colorsFor: (assessment: DashboardAssessment) => UcColors;
     voteNoteFor: (assessment: DashboardAssessment) => string | null;
     onselect: (assessment: DashboardAssessment) => void;
-    onQuickAdd?: (dateIso: string) => void;
+    onQuickAdd: (dateIso: string) => void;
   }
 
   let { days, assessments, selectedId, colorsFor, voteNoteFor, onselect, onQuickAdd }: Props =
@@ -25,9 +30,7 @@
   );
 
   function detailFor(item: DashboardAssessment): string {
-    if (isAllDayAssessment(item)) {
-      return `${item.unitAcronym} · ${item.time ? `até ${item.time}` : "todo o dia"}`;
-    }
+    if (isAllDayAssessment(item)) return formatAllDayDetail(item);
     const placement = getTimedPlacement(item);
     const span = placement ? `${item.time} às ${placement.endLabel}` : item.time;
     const pending = item.status === "pending" ? ", por confirmar" : "";
@@ -56,16 +59,14 @@
         {:else}
           <p>Sem avaliações</p>
         {/each}
-        {#if onQuickAdd}
-          <button
-            type="button"
-            class="ag-add"
-            aria-label={`Adicionar avaliação em ${day.label}, dia ${day.day}`}
-            onclick={() => onQuickAdd(day.iso)}
-          >
-            + Adicionar neste dia
-          </button>
-        {/if}
+        <button
+          type="button"
+          class="ag-add"
+          aria-label={`Adicionar avaliação em ${day.label}, dia ${day.day}`}
+          onclick={() => onQuickAdd(day.iso)}
+        >
+          + Adicionar neste dia
+        </button>
       </div>
     </div>
   {/each}

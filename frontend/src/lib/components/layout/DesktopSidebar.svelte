@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ACTIVE_SEMESTER, SEMESTER_LABEL, SEMESTER_WEEKS } from "@unisync/shared/semester";
   import UnreadBadge from "$lib/components/chat/UnreadBadge.svelte";
   import NavIcon from "$lib/components/layout/NavIcon.svelte";
   import { isNavItemActive, type NavSection } from "$lib/components/layout/navigation";
@@ -47,7 +48,7 @@
     <nav class="nav-section" aria-label={section.title}>
       <span class="nav-section-title">{section.title}</span>
       {#each section.items as item (item.id)}
-        {@const isActive = isNavItemActive(item.id, activePath)}
+        {@const isActive = isNavItemActive(item.href, activePath)}
         <a
           class="nav-link"
           class:active={isActive}
@@ -75,8 +76,11 @@
       {profileHref}
       active={isProfileActive}
     />
-    <div class="sidebar-foot" title={`1.º semestre · 15 semanas · ${unitsLabel}`}>
-      <span>ANO 2025/26</span>
+    <div
+      class="sidebar-foot"
+      title={`${SEMESTER_LABEL} · ${SEMESTER_WEEKS} semanas · ${unitsLabel}`}
+    >
+      <span>ANO {ACTIVE_SEMESTER.academicYear}</span>
       <span class="foot-dot" role="img" aria-label="Semestre a decorrer"></span>
     </div>
   </div>

@@ -2,10 +2,9 @@
   import type { Snippet } from "svelte";
 
   interface Props {
-    open: boolean;
     kicker: string;
     ariaLabel: string;
-    closeAriaLabel?: string;
+    closeAriaLabel: string;
     width?: "sm" | "md";
     subtleHeader?: boolean;
     onClose: () => void;
@@ -15,10 +14,9 @@
   }
 
   let {
-    open,
     kicker,
     ariaLabel,
-    closeAriaLabel = "Fechar painel",
+    closeAriaLabel,
     width = "sm",
     subtleHeader = false,
     onClose,
@@ -28,7 +26,7 @@
   }: Props = $props();
 
   function handleKeydown(event: KeyboardEvent) {
-    if (open && event.key === "Escape") {
+    if (event.key === "Escape") {
       onClose();
     }
   }
@@ -36,44 +34,42 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-{#if open}
-  <button
-    type="button"
-    class="drawer-backdrop"
-    aria-label={closeAriaLabel}
-    onclick={onClose}
-  ></button>
+<button
+  type="button"
+  class="drawer-backdrop"
+  aria-label={closeAriaLabel}
+  onclick={onClose}
+></button>
 
-  <div class="drawer drawer-{width}" role="dialog" aria-modal="true" aria-label={ariaLabel}>
-    <header class="drawer-header" class:subtle={subtleHeader}>
-      <div class="header-top">
-        <span class="header-kicker">{kicker}</span>
-        <button type="button" class="close-btn" aria-label="Fechar" onclick={onClose}>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M4 4L12 12M12 4L4 12"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-      </div>
-
-      {@render header()}
-    </header>
-
-    <div class="drawer-body">
-      {@render children()}
+<div class="drawer drawer-{width}" role="dialog" aria-modal="true" aria-label={ariaLabel}>
+  <header class="drawer-header" class:subtle={subtleHeader}>
+    <div class="header-top">
+      <span class="header-kicker">{kicker}</span>
+      <button type="button" class="close-btn" aria-label="Fechar" onclick={onClose}>
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M4 4L12 12M12 4L4 12"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
     </div>
 
-    {#if footer}
-      <footer class="drawer-footer">
-        {@render footer()}
-      </footer>
-    {/if}
+    {@render header()}
+  </header>
+
+  <div class="drawer-body">
+    {@render children()}
   </div>
-{/if}
+
+  {#if footer}
+    <footer class="drawer-footer">
+      {@render footer()}
+    </footer>
+  {/if}
+</div>
 
 <style>
   .drawer-backdrop {

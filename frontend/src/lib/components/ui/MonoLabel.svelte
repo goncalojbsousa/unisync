@@ -2,9 +2,9 @@
   import type { Snippet } from "svelte";
 
   interface Props {
-    tone?: "muted" | "ink" | "mid" | "heavy" | "calm" | "blue";
+    tone?: "muted" | "ink" | "mid" | "heavy" | "calm";
     dot?: boolean;
-    as?: "span" | "p" | "h2" | "h3" | "dt";
+    as?: "span" | "h2" | "dt";
     children: Snippet;
   }
 
@@ -63,10 +63,5 @@
   .tone-calm {
     color: var(--color-load-low-text);
     --dot: var(--color-load-low);
-  }
-
-  .tone-blue {
-    color: var(--color-info-text);
-    --dot: var(--color-info-dot);
   }
 </style>

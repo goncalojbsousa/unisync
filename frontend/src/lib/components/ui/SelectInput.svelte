@@ -14,7 +14,6 @@
     value: string;
     options: SelectOption[];
     helper?: string;
-    error?: string | null;
     required?: boolean;
     disabled?: boolean;
     searchable?: boolean;
@@ -27,7 +26,6 @@
     value = $bindable(""),
     options,
     helper,
-    error = null,
     required = false,
     disabled = false,
     searchable = false,
@@ -223,14 +221,12 @@
       {disabled}
       class="select"
       class:is-open={isOpen}
-      class:has-error={Boolean(error)}
       role="combobox"
       aria-expanded={isOpen}
       aria-haspopup="listbox"
       aria-controls={listboxId}
       aria-required={required}
-      aria-invalid={Boolean(error)}
-      aria-describedby={error || helper ? hintId : undefined}
+      aria-describedby={helper ? hintId : undefined}
       onclick={toggleMenu}
       onkeydown={handleTriggerKeydown}
     >
@@ -330,10 +326,8 @@
     </div>
   {/if}
 
-  {#if error}
-    <p id={hintId} class="message error" role="alert">{error}</p>
-  {:else if helper}
-    <p id={hintId} class="message helper">{helper}</p>
+  {#if helper}
+    <p id={hintId} class="helper">{helper}</p>
   {/if}
 </div>
 
@@ -386,10 +380,6 @@
   .select:focus,
   .select.is-open {
     border-color: var(--color-border-focus);
-  }
-
-  .select.has-error {
-    border-color: var(--color-danger-border);
   }
 
   .select:disabled {
@@ -530,18 +520,10 @@
     color: var(--color-text-muted);
   }
 
-  .message {
+  .helper {
     margin: 0;
     font-size: var(--text-xs);
     line-height: 1.4;
-  }
-
-  .helper {
     color: var(--color-text-muted);
-  }
-
-  .error {
-    color: var(--color-danger);
-    font-weight: 500;
   }
 </style>

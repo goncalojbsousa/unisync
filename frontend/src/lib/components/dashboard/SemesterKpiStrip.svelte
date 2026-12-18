@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { PreviewWeek } from "$lib/auth/constants";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
-  import type { DashboardAssessment } from "$lib/dashboard/data";
+  import { type DashboardAssessment, getLoadLevel, getLoadPillTone } from "$lib/dashboard/data";
+  import type { PreviewWeek } from "$lib/dashboard/types";
 
   interface Props {
     nextAssessment: DashboardAssessment | null;
@@ -12,9 +12,7 @@
 
   let { nextAssessment, nextLabel, peakWeek, pendingCount }: Props = $props();
 
-  const peakTone = $derived(
-    peakWeek && peakWeek.count >= 4 ? "heavy" : peakWeek && peakWeek.count >= 2 ? "mid" : "calm"
-  );
+  const peakTone = $derived(getLoadPillTone(getLoadLevel(peakWeek?.count ?? 0)));
 </script>
 
 <section class="facts" aria-label="Resumo do semestre">
@@ -23,11 +21,9 @@
     <strong>{nextAssessment ? nextLabel : "Sem avaliações marcadas"}</strong>
   </div>
   <div class="fact" class:heavy={peakTone === "heavy"}>
-    <MonoLabel tone={peakTone === "heavy" ? "heavy" : peakTone} dot>Semana mais pesada</MonoLabel>
+    <MonoLabel tone={peakTone} dot>Semana mais pesada</MonoLabel>
     <strong class="num">
-      {peakWeek && peakWeek.count > 0
-        ? `Semana ${peakWeek.week}, com ${peakWeek.count}`
-        : "Nenhuma por agora"}
+      {peakWeek ? `Semana ${peakWeek.week}, com ${peakWeek.count}` : "Nenhuma por agora"}
     </strong>
   </div>
   <div class="fact">

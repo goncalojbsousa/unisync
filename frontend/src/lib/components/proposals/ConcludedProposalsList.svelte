@@ -1,11 +1,11 @@
 <script lang="ts">
   import {
-    formatShortProposalDate,
     getProposalStatusLabel,
     getProposalTotalVotes,
     getShortAssessmentTypeLabel,
     type ProposalItem,
   } from "$lib/proposals/data";
+  import { formatShortDayMonth } from "$lib/utils/dates";
 
   interface Props {
     proposals: ProposalItem[];
@@ -49,8 +49,8 @@
 
         <div class="summary-row">
           <span>
-            Sem. {item.currentWeek} ({formatShortProposalDate(item.currentDate)}) → Sem.
-            {item.proposedWeek} ({formatShortProposalDate(item.proposedDate)})
+            Sem. {item.currentWeek} ({formatShortDayMonth(item.currentDate)}) → Sem.
+            {item.proposedWeek} ({formatShortDayMonth(item.proposedDate)})
           </span>
           <span class="votes-summary"> {totalVotes} votos · {forPct}% a favor </span>
         </div>

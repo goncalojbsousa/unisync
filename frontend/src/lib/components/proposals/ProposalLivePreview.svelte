@@ -1,4 +1,6 @@
 <script lang="ts">
+  import DatePreviewHeader from "$lib/components/dashboard/DatePreviewHeader.svelte";
+
   interface Props {
     day: string;
     month: string;
@@ -29,17 +31,7 @@
 </script>
 
 <div class="live-card">
-  <div class="live-card-top">
-    <div class="live-date-box">
-      <span class="live-day">{day}</span>
-      <span class="live-month">{month}</span>
-    </div>
-
-    <div class="live-info">
-      <strong class="live-title">{title}</strong>
-      <span class="live-meta">{meta}</span>
-    </div>
-  </div>
+  <DatePreviewHeader {day} {month} {title} {meta} />
 
   <div class="move-strip">
     <div class="move-step">
@@ -84,58 +76,6 @@
     gap: var(--space-3);
     min-width: 0;
     overflow: hidden;
-  }
-
-  .live-card-top {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .live-date-box {
-    width: 3.1rem;
-    padding: 0.45rem 0.35rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    line-height: 1.1;
-    flex-shrink: 0;
-  }
-
-  .live-day {
-    font-size: var(--text-base);
-    font-weight: 800;
-  }
-
-  .live-month {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    color: var(--color-primary);
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-  }
-
-  .live-info {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-
-  .live-title {
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text);
-    line-height: 1.3;
-  }
-
-  .live-meta {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    line-height: 1.35;
   }
 
   .move-strip {

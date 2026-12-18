@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isInSemester } from "@unisync/shared/semester";
   import { buildWeekDays } from "$lib/calendar/week";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import {
@@ -7,22 +8,24 @@
     getLoadLevel,
     getLoadLevelLabel,
     getWeekdayShort,
+    sortByDate,
   } from "$lib/dashboard/data";
   import type { UcColors } from "$lib/dashboard/timeline";
-  import { MONTHS_SHORT_PT } from "$lib/utils/months";
+  import { MONTHS_SHORT_PT, toLocalDateIso } from "$lib/utils/dates";
 
   interface Props {
     assessments: DashboardAssessment[];
     currentWeek: number;
     colorsFor: (assessment: DashboardAssessment) => UcColors;
     /** Avaliação em votação (fica destacada a laranja). */
-    highlightId?: string | null;
+    highlightId: string | null;
     onSelect: (assessment: DashboardAssessment) => void;
   }
 
-  let { assessments, currentWeek, colorsFor, highlightId = null, onSelect }: Props = $props();
+  let { assessments, currentWeek, colorsFor, highlightId, onSelect }: Props = $props();
 
   const COLLAPSED_WEEKS = 3;
+  const today = toLocalDateIso(new Date());
 
   let showAll = $state(false);
 
@@ -34,10 +37,7 @@
     }
     return Array.from(byWeek.entries())
       .sort(([a], [b]) => a - b)
-      .map(([week, items]) => ({
-        week,
-        items: [...items].sort((a, b) => a.date.localeCompare(b.date)),
-      }));
+      .map(([week, items]) => ({ week, items: sortByDate(items) }));
   });
 
   const visibleGroups = $derived(showAll ? groups : groups.slice(0, COLLAPSED_WEEKS));
@@ -52,17 +52,11 @@
     return `${first.day} ${MONTHS_SHORT_PT[first.month - 1]} a ${last.day} ${MONTHS_SHORT_PT[last.month - 1]}`;
   }
 
-  function loadTone(count: number): "calm" | "mid" | "heavy" {
-    const level = getLoadLevel(count);
-    return level === "high" ? "heavy" : level === "medium" ? "mid" : "calm";
-  }
-
   function statusFor(item: DashboardAssessment): { label: string; tone: string } {
     if (item.id === highlightId) return { label: "Em votação", tone: "mid" };
-    if (item.status === "pending") return { label: "Por confirmar", tone: "blue" };
-    if (item.status === "contested") return { label: "Contestada", tone: "heavy" };
-    if (item.status === "confirmed") return { label: "Confirmada", tone: "" };
-    return { label: "Oficial", tone: "" };
+    if (item.status === "pending") return { label: item.statusLabel, tone: "blue" };
+    if (item.status === "contested") return { label: item.statusLabel, tone: "heavy" };
+    return { label: item.statusLabel, tone: "" };
   }
 </script>
 
@@ -83,15 +77,14 @@
   </div>
 
   {#each visibleGroups as group (group.week)}
-    {@const tone = loadTone(group.items.length)}
+    {@const level = getLoadLevel(group.items.length)}
     <div class="grp">
       <MonoLabel tone="ink">
-        {group.week === currentWeek ? "Esta semana" : `Semana ${group.week}`}
+        {group.week === currentWeek && isInSemester(today) ? "Esta semana" : `Semana ${group.week}`}
         <span class="range">{rangeLabel(group.week)}</span>
       </MonoLabel>
-      <span class="load {tone}">
-        <i aria-hidden="true"></i>{getLoadLevelLabel(getLoadLevel(group.items.length))}{tone ===
-        "heavy"
+      <span class="load {level}">
+        <i aria-hidden="true"></i>{getLoadLevelLabel(level)}{level === "high"
           ? ` · ${group.items.length}`
           : ""}
       </span>
@@ -202,15 +195,15 @@
     flex-shrink: 0;
   }
 
-  .load.calm {
+  .load.low {
     color: var(--color-load-low-text);
   }
 
-  .load.mid {
+  .load.medium {
     color: var(--color-load-medium-text);
   }
 
-  .load.heavy {
+  .load.high {
     color: var(--color-load-high-text);
   }
 

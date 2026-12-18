@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { WeekLoadDistribution } from "$lib/teacher/load";
+  import type { WeekLoad } from "$lib/teacher/load";
 
   interface Props {
-    distributions: WeekLoadDistribution[];
+    distributions: WeekLoad[];
     currentWeek: number;
     candidateWeek: number;
     todayWeek: number;

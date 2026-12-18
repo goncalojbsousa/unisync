@@ -10,19 +10,18 @@
 
   interface Props {
     courseLabel: string;
-    schoolLabel: string;
     onAddAssessment?: () => void;
     secondaryAction?: TopBarAction;
   }
 
-  let { courseLabel, schoolLabel, onAddAssessment, secondaryAction }: Props = $props();
+  let { courseLabel, onAddAssessment, secondaryAction }: Props = $props();
 </script>
 
 <header class="desktop-topbar">
   <div class="crumb">
     <strong>{courseLabel}</strong>
     <span class="crumb-sep" aria-hidden="true">/</span>
-    <span class="crumb-school">{schoolLabel}</span>
+    <span class="crumb-school">Escola Superior de Tecnologia e Gestão</span>
   </div>
 
   <div class="topbar-actions">

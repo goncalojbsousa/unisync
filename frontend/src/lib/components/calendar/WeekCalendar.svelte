@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import {
-    getDayIndex,
+    formatAllDayDetail,
     getHourLabels,
     getTimedPlacement,
     HOUR_HEIGHT,
@@ -17,12 +17,6 @@
     left: number;
   }
 
-  export interface CalendarQuickAddSlot {
-    date: string;
-    time: string;
-    allDay: boolean;
-  }
-
   interface Props {
     days: WeekDay[];
     assessments: DashboardAssessment[];
@@ -30,8 +24,8 @@
     colorsFor: (assessment: DashboardAssessment) => UcColors;
     voteNoteFor: (assessment: DashboardAssessment) => string | null;
     onselect: (assessment: DashboardAssessment, anchor: PopoverAnchor) => void;
-    onQuickAdd?: (slot: CalendarQuickAddSlot) => void;
-    popover?: Snippet;
+    onQuickAdd: (slot: { date: string; time: string; allDay: boolean }) => void;
+    popover: Snippet;
   }
 
   let {
@@ -52,21 +46,17 @@
 
   const hourLabels = getHourLabels();
 
-  const allDayByDay = $derived(
-    days.map((day) =>
-      assessments.filter((item) => item.date === day.iso && isAllDayAssessment(item))
-    )
+  const columns = $derived(
+    days.map((day) => {
+      const items = assessments.filter((item) => item.date === day.iso);
+      return {
+        day,
+        allDay: items.filter(isAllDayAssessment),
+        timed: items.filter((item) => !isAllDayAssessment(item)),
+      };
+    })
   );
-  const timedByDay = $derived(
-    days.map((day) =>
-      assessments.filter((item) => item.date === day.iso && !isAllDayAssessment(item))
-    )
-  );
-
-  function detailFor(item: DashboardAssessment, allDay: boolean): string {
-    if (allDay) return `${item.unitAcronym} · ${item.time ? `até ${item.time}` : "todo o dia"}`;
-    return `${item.unitAcronym} · ${item.time}`;
-  }
+  const hasAllDay = $derived(columns.some(({ allDay }) => allDay.length > 0));
 
   function handleSelect(item: DashboardAssessment, element: HTMLElement) {
     if (!calEl) return;
@@ -78,8 +68,6 @@
     const top = Math.max(8, Math.min(ev.top - cal.top + 20, cal.height - POPOVER_HEIGHT));
     onselect(item, { top, left });
   }
-
-  const hasAllDay = $derived(allDayByDay.some((list) => list.length > 0));
 </script>
 
 <div class="cal num" bind:this={calEl}>
@@ -95,30 +83,27 @@
 
   <div class="cal-all" class:empty={!hasAllDay}>
     <div class="cal-all-label">Entregas</div>
-    {#each allDayByDay as list, index (days[index]?.iso ?? index)}
-      {@const day = days[index]}
+    {#each columns as { day, allDay } (day.iso)}
       <div class="cal-all-cell">
-        {#each list as item (item.id)}
+        {#each allDay as item (item.id)}
           <CalendarEvent
             assessment={item}
             colors={colorsFor(item)}
             variant="allday"
-            detail={detailFor(item, true)}
+            detail={formatAllDayDetail(item)}
             selected={item.id === selectedId}
             voteNote={voteNoteFor(item)}
             onselect={handleSelect}
           />
         {/each}
-        {#if onQuickAdd && day}
-          <button
-            type="button"
-            class="allday-add"
-            aria-label={`Adicionar entrega em ${day.label}, dia ${day.day}`}
-            onclick={() => onQuickAdd({ date: day.iso, time: "23:59", allDay: true })}
-          >
-            + Entrega
-          </button>
-        {/if}
+        <button
+          type="button"
+          class="allday-add"
+          aria-label={`Adicionar entrega em ${day.label}, dia ${day.day}`}
+          onclick={() => onQuickAdd({ date: day.iso, time: "23:59", allDay: true })}
+        >
+          + Entrega
+        </button>
       </div>
     {/each}
   </div>
@@ -133,29 +118,27 @@
         </div>
       {/each}
     </div>
-    {#each timedByDay as list, index (days[index]?.iso ?? index)}
-      {@const day = days[index]}
-      <div class="col" class:we={day?.isWeekend}>
-        {#if onQuickAdd && day}
-          {#each hourLabels as label (label)}
-            <button
-              type="button"
-              class="hour-slot"
-              aria-label={`Adicionar avaliação em ${day.label}, dia ${day.day}, às ${label}`}
-              onclick={() => onQuickAdd({ date: day.iso, time: label, allDay: false })}
-            >
-              <span class="slot-hint">+ {label}</span>
-            </button>
-          {/each}
-        {/if}
-        {#each list as item (item.id)}
+    {#each columns as { day, timed } (day.iso)}
+      <div class="col" class:we={day.isWeekend}>
+        {#each hourLabels as label (label)}
+          <button
+            type="button"
+            class="hour-slot"
+            aria-label={`Adicionar avaliação em ${day.label}, dia ${day.day}, às ${label}`}
+            onclick={() => onQuickAdd({ date: day.iso, time: label, allDay: false })}
+          >
+            <span class="slot-hint">+ {label}</span>
+          </button>
+        {/each}
+
+        {#each timed as item (item.id)}
           {@const placement = getTimedPlacement(item)}
-          {#if placement && getDayIndex(item.date, days) === index}
+          {#if placement}
             <CalendarEvent
               assessment={item}
               colors={colorsFor(item)}
               variant="timed"
-              detail={detailFor(item, false)}
+              detail={`${item.unitAcronym} · ${item.time}`}
               top={placement.top}
               height={placement.height}
               selected={item.id === selectedId}
@@ -168,7 +151,7 @@
     {/each}
   </div>
 
-  {@render popover?.()}
+  {@render popover()}
 </div>
 
 <style>

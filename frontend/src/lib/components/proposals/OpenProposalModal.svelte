@@ -1,21 +1,18 @@
 <script lang="ts">
+  import { getSemesterWeek, SEMESTER_MAX_DATE, SEMESTER_MIN_DATE } from "@unisync/shared/semester";
   import ProposalLivePreview from "$lib/components/proposals/ProposalLivePreview.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import SelectInput from "$lib/components/ui/SelectInput.svelte";
   import SplitModal from "$lib/components/ui/SplitModal.svelte";
-  import {
-    type DashboardAssessment,
-    formatAssessmentDateParts,
-    getSemesterWeekFromDate,
-  } from "$lib/dashboard/data";
-  import {
-    DEFAULT_PROPOSAL_DATE,
-    SEMESTER_MAX_DATE,
-    SEMESTER_MIN_DATE,
-  } from "$lib/dashboard/timeline";
-  import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
+  import { type DashboardAssessment, formatAssessmentDateParts } from "$lib/dashboard/data";
+  import { DEFAULT_PROPOSAL_DATE } from "$lib/dashboard/timeline";
+  import type { NewProposal } from "$lib/proposals/data";
   import { buildProposalCandidates, validateAndBuildProposal } from "$lib/proposals/proposal-form";
-  import { getFutureDateIso, MAX_VOTING_DURATION_DAYS } from "$lib/utils/dates";
+  import {
+    formatShortDayMonth,
+    getFutureDateIso,
+    MAX_VOTING_DURATION_DAYS,
+  } from "$lib/utils/dates";
 
   interface Props {
     open: boolean;
@@ -23,7 +20,7 @@
     authorName: string;
     initialAssessmentId?: string | null;
     onClose: () => void;
-    onCreate: (proposal: ProposalItem) => void;
+    onCreate: (proposal: NewProposal) => void;
   }
 
   const QUORUM_PRESETS = ["50", "60", "75"] as const;
@@ -71,20 +68,16 @@
   const selectedCandidate = $derived(
     candidates.find((item) => item.id === selectedCandidateId) ?? candidates[0] ?? null
   );
-  const currentWeek = $derived(
-    selectedCandidate ? getSemesterWeekFromDate(selectedCandidate.date) : 9
-  );
-  const proposedWeek = $derived(getSemesterWeekFromDate(proposedDate));
+  const currentWeek = $derived(selectedCandidate ? getSemesterWeek(selectedCandidate.date) : 9);
+  const proposedWeek = $derived(getSemesterWeek(proposedDate));
   const proposedDateParts = $derived(
     formatAssessmentDateParts(proposedDate || DEFAULT_PROPOSAL_DATE)
   );
   const currentShortDate = $derived(
-    selectedCandidate ? formatShortProposalDate(selectedCandidate.date) : "10 nov."
+    selectedCandidate ? formatShortDayMonth(selectedCandidate.date) : "10 nov."
   );
-  const proposedShortDate = $derived(
-    formatShortProposalDate(proposedDate || DEFAULT_PROPOSAL_DATE)
-  );
-  const deadlineShortDate = $derived(formatShortProposalDate(deadlineDate || getFutureDateIso(3)));
+  const proposedShortDate = $derived(formatShortDayMonth(proposedDate || DEFAULT_PROPOSAL_DATE));
+  const deadlineShortDate = $derived(formatShortDayMonth(deadlineDate || getFutureDateIso(3)));
 
   const previewTitle = $derived(
     selectedCandidate
@@ -120,7 +113,6 @@
       deadlineDate,
       deadlineTime,
       quorumPercent,
-      authorName,
     });
 
     if (!result.ok) {
@@ -222,7 +214,7 @@
             type="number"
             min="10"
             max="100"
-            class="native-input quorum-input"
+            class="native-input"
             bind:value={quorumPercent}
             required
           >
@@ -318,7 +310,7 @@
       <p class="form-error" role="alert">{errorMessage}</p>
     {/if}
 
-    <div class="modal-actions">
+    <div class="modal-actions wide">
       <Button variant="ghost" onclick={handleClose}>Cancelar</Button>
       <Button type="submit">Abrir votação</Button>
     </div>
@@ -326,26 +318,11 @@
 </SplitModal>
 
 <style>
-  .pane-kicker {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
-  }
-
   .two-cols {
     display: grid;
     grid-template-columns: 1fr;
     gap: var(--space-3);
     align-items: end;
-  }
-
-  .native-field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-width: 0;
   }
 
   .field-label-row {
@@ -357,9 +334,6 @@
   }
 
   .field-label {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-text);
     white-space: nowrap;
   }
 
@@ -407,7 +381,6 @@
     color: var(--color-text-muted);
   }
 
-  .native-input,
   .native-textarea {
     width: 100%;
     border-radius: var(--radius-md);
@@ -415,77 +388,20 @@
     background-color: var(--color-surface);
     color: var(--color-text);
     font-size: 0.8125rem;
-    transition: border-color var(--transition-fast);
-  }
-
-  .native-input {
-    height: var(--control-height);
-    padding: 0 var(--space-3);
-  }
-
-  .native-textarea {
     padding: var(--space-3);
     resize: vertical;
     min-height: 5.25rem;
     line-height: 1.45;
+    transition: border-color var(--transition-fast);
   }
 
-  .native-input::placeholder,
   .native-textarea::placeholder {
     color: var(--color-text-muted);
   }
 
-  .native-input:focus,
   .native-textarea:focus {
     outline: none;
     border-color: var(--color-border-focus);
-  }
-
-  .suffix-input-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  .quorum-input {
-    padding-right: 2rem;
-    -moz-appearance: textfield;
-    appearance: textfield;
-  }
-
-  .quorum-input::-webkit-outer-spin-button,
-  .quorum-input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  .input-suffix {
-    position: absolute;
-    right: var(--space-3);
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text-muted);
-    pointer-events: none;
-  }
-
-  .form-error {
-    margin: 0;
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
-    background-color: var(--color-danger-bg);
-    border: 1px solid var(--color-danger-border);
-    color: var(--color-danger);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-
-  .modal-actions {
-    margin-top: auto;
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--space-3);
   }
 
   @media (min-width: 640px) {

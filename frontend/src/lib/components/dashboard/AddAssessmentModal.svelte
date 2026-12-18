@@ -1,27 +1,24 @@
 <script lang="ts">
+  import { getSemesterWeek } from "@unisync/shared/semester";
   import { page } from "$app/state";
   import { userHasRole } from "$lib/auth/roles";
+  import AssessmentFields from "$lib/components/dashboard/AssessmentFields.svelte";
   import AssessmentPreviewCard from "$lib/components/dashboard/AssessmentPreviewCard.svelte";
   import AssessmentSourceField from "$lib/components/dashboard/AssessmentSourceField.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import SelectInput from "$lib/components/ui/SelectInput.svelte";
   import SplitModal from "$lib/components/ui/SplitModal.svelte";
-  import { validateAndBuildAssessment } from "$lib/dashboard/assessment-form";
   import {
-    ASSESSMENT_TYPES,
+    formatAssessmentPreviewMeta,
+    validateAndBuildAssessment,
+  } from "$lib/dashboard/assessment-form";
+  import {
     type AssessmentSourceKind,
     type AssessmentType,
-    type DashboardAssessment,
     formatAssessmentDateParts,
-    getLoadLevel,
-    getLoadLevelLabel,
-    getSemesterWeekFromDate,
+    type NewAssessment,
   } from "$lib/dashboard/data";
-  import {
-    DEFAULT_ASSESSMENT_DATE,
-    SEMESTER_MAX_DATE,
-    SEMESTER_MIN_DATE,
-  } from "$lib/dashboard/timeline";
+  import { DEFAULT_ASSESSMENT_DATE } from "$lib/dashboard/timeline";
   import type { PreviewWeek } from "$lib/dashboard/types";
   import { getUnitsByCourse, type SelectedUnit, toSelectedUnit } from "$lib/onboarding/catalog";
 
@@ -30,12 +27,12 @@
     courseId: string;
     units: SelectedUnit[];
     personalWeeks: PreviewWeek[];
-    initialUnitId?: string | null;
-    initialDate?: string | null;
-    initialTime?: string | null;
-    initialType?: AssessmentType | null;
+    initialUnitId?: string;
+    initialDate?: string;
+    initialTime?: string;
+    initialType?: AssessmentType;
     onClose: () => void;
-    onAdd: (assessment: DashboardAssessment) => void;
+    onAdd: (assessment: NewAssessment) => void;
   }
 
   let {
@@ -43,10 +40,10 @@
     courseId,
     units,
     personalWeeks,
-    initialUnitId = null,
-    initialDate = null,
-    initialTime = null,
-    initialType = null,
+    initialUnitId,
+    initialDate,
+    initialTime,
+    initialType,
     onClose,
     onAdd,
   }: Props = $props();
@@ -65,15 +62,6 @@
       group: hasMultipleYears ? `${unit.curricularYear}.º ano` : undefined,
     }))
   );
-
-  const classScopeChoices = [
-    { value: "Todas as turmas", short: "Todas" },
-    { value: "Turma A", short: "A" },
-    { value: "Turma B", short: "B" },
-    { value: "Turma C", short: "C" },
-  ] as const;
-
-  const typeOptions = ASSESSMENT_TYPES.map((type) => ({ value: type, label: type }));
 
   let unitId = $state("");
   let classScope = $state("Todas as turmas");
@@ -95,42 +83,29 @@
       unitId = availableUnits[0]?.unitId ?? "";
     }
 
-    if (initialDate) {
-      date = initialDate;
-    }
-
-    if (initialTime !== null) {
-      time = initialTime;
-    }
-
-    if (initialType) {
-      type = initialType;
-    }
+    if (initialDate) date = initialDate;
+    if (initialTime) time = initialTime;
+    if (initialType) type = initialType;
   });
 
   const selectedUnit = $derived(
     availableUnits.find((item) => item.unitId === unitId) ?? availableUnits[0] ?? null
   );
   const datePreview = $derived(formatAssessmentDateParts(date || DEFAULT_ASSESSMENT_DATE));
-  const selectedWeek = $derived(getSemesterWeekFromDate(date));
+  const selectedWeek = $derived(getSemesterWeek(date));
   const currentWeekCount = $derived(
     personalWeeks.find((item) => item.week === selectedWeek)?.count ?? 0
   );
-  const nextWeekCount = $derived(currentWeekCount + 1);
-  const nextWeekLevel = $derived(getLoadLevel(nextWeekCount));
-  const nextWeekLabel = $derived(getLoadLevelLabel(nextWeekLevel));
 
   const previewTitle = $derived(selectedUnit ? `${selectedUnit.acronym} · ${type}` : type);
   const previewMeta = $derived(
-    [
-      datePreview.weekday,
-      time.trim() || null,
+    formatAssessmentPreviewMeta({
+      weekday: datePreview.weekday,
+      time,
       classScope,
-      weight ? `${weight}%` : null,
-      `Semana ${selectedWeek}`,
-    ]
-      .filter(Boolean)
-      .join(" · ")
+      weight,
+      week: selectedWeek,
+    })
   );
 
   function resetForm() {
@@ -243,73 +218,14 @@
       bind:value={unitId}
     />
 
-    <div class="two-cols">
-      <SelectInput
-        id="assessment-type"
-        label="Tipo de avaliação"
-        required
-        options={typeOptions}
-        bind:value={type}
-      />
-
-      <fieldset class="native-field fieldset-reset">
-        <legend class="field-label">Turma <span aria-hidden="true">*</span></legend>
-        <div class="class-segmented">
-          {#each classScopeChoices as option (option.value)}
-            <button
-              type="button"
-              class="class-seg-btn"
-              class:active={classScope === option.value}
-              onclick={() => {
-                classScope = option.value;
-              }}
-            >
-              {option.short}
-            </button>
-          {/each}
-        </div>
-      </fieldset>
-    </div>
-
-    <div class="three-cols">
-      <div class="native-field">
-        <label class="field-label" for="assessment-date">
-          Data <span aria-hidden="true">*</span>
-        </label>
-        <input
-          id="assessment-date"
-          type="date"
-          class="native-input"
-          min={SEMESTER_MIN_DATE}
-          max={SEMESTER_MAX_DATE}
-          required
-          bind:value={date}
-        >
-      </div>
-
-      <div class="native-field">
-        <label class="field-label" for="assessment-time">Hora (opcional)</label>
-        <input id="assessment-time" type="time" class="native-input" bind:value={time}>
-      </div>
-
-      <div class="native-field">
-        <label class="field-label" for="assessment-weight">
-          Peso <span aria-hidden="true">*</span>
-        </label>
-        <div class="suffix-input-wrap">
-          <input
-            id="assessment-weight"
-            type="number"
-            class="native-input weight-input"
-            min="1"
-            max="100"
-            required
-            bind:value={weight}
-          >
-          <span class="input-suffix" aria-hidden="true">%</span>
-        </div>
-      </div>
-    </div>
+    <AssessmentFields
+      idPrefix="assessment"
+      bind:type
+      bind:classScope
+      bind:date
+      bind:time
+      bind:weight
+    />
 
     <AssessmentSourceField
       {sourceKind}
@@ -334,16 +250,13 @@
       isOfficial={isTeacher}
       {selectedWeek}
       {currentWeekCount}
-      {nextWeekCount}
-      {nextWeekLevel}
-      {nextWeekLabel}
     />
 
     {#if errorMessage}
       <p class="form-error" role="alert">{errorMessage}</p>
     {/if}
 
-    <div class="modal-actions">
+    <div class="modal-actions wide">
       <Button variant="ghost" onclick={handleClose}>Cancelar</Button>
       <Button type="submit">
         <span aria-hidden="true">+</span>
@@ -352,149 +265,3 @@
     </div>
   {/snippet}
 </SplitModal>
-
-<style>
-  .pane-kicker {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
-  }
-
-  .two-cols,
-  .three-cols {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-  }
-
-  .native-field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .fieldset-reset {
-    border: 0;
-    margin: 0;
-    padding: 0;
-  }
-
-  .fieldset-reset legend {
-    padding: 0;
-    margin-bottom: var(--space-2);
-  }
-
-  .field-label {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--color-text);
-  }
-
-  .native-input {
-    width: 100%;
-    height: var(--control-height);
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    font-size: 0.8125rem;
-    transition: border-color var(--transition-fast);
-  }
-
-  .native-input:focus {
-    outline: none;
-    border-color: var(--color-border-focus);
-  }
-
-  .suffix-input-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  .weight-input {
-    padding-right: 2rem;
-    -moz-appearance: textfield;
-    appearance: textfield;
-  }
-
-  .weight-input::-webkit-outer-spin-button,
-  .weight-input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  .input-suffix {
-    position: absolute;
-    right: var(--space-3);
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text-muted);
-    pointer-events: none;
-  }
-
-  .class-segmented {
-    height: var(--control-height);
-    display: grid;
-    grid-template-columns: 1.55fr repeat(3, 1fr);
-    padding: 0.2rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface-muted);
-    gap: 0.2rem;
-  }
-
-  .class-seg-btn {
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    transition:
-      background-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  .class-seg-btn:hover {
-    color: var(--color-text);
-  }
-
-  .class-seg-btn.active {
-    background-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
-  }
-
-  .form-error {
-    margin: 0;
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
-    background-color: var(--color-danger-bg);
-    border: 1px solid var(--color-danger-border);
-    color: var(--color-danger);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-
-  .modal-actions {
-    margin-top: auto;
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--space-3);
-  }
-
-  @media (min-width: 640px) {
-    .two-cols {
-      grid-template-columns: 1.1fr 1fr;
-    }
-
-    .three-cols {
-      grid-template-columns: 1.3fr 1fr 0.7fr;
-    }
-  }
-</style>

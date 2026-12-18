@@ -1,27 +1,18 @@
 <script lang="ts">
-  import {
-    formatLongProposalDate,
-    getProposalTotalVotes,
-    type ProposalItem,
-  } from "$lib/proposals/data";
+  import { getProposalTotalVotes, type ProposalItem } from "$lib/proposals/data";
+  import { formatLongDateTime } from "$lib/utils/dates";
 
-  interface Props {
-    proposal: ProposalItem;
-  }
+  /** Prazo e desfecho de uma votação já encerrada. */
+  let { proposal }: { proposal: ProposalItem } = $props();
 
-  let { proposal }: Props = $props();
-
-  const deadlineText = $derived(
-    formatLongProposalDate(proposal.deadlineDate, proposal.deadlineTime)
-  );
+  const deadlineText = $derived(formatLongDateTime(proposal.deadlineAt));
   const totalVotes = $derived(getProposalTotalVotes(proposal));
-  const isOpen = $derived(proposal.status === "open");
 </script>
 
 <aside class="deadline-card" aria-label="Prazo e próximos passos">
   <h2 class="card-title">Prazo e próximos passos</h2>
 
-  <span class="remaining-pill" class:closed={!isOpen}>{proposal.remainingLabel}</span>
+  <span class="remaining-pill">{proposal.remainingLabel}</span>
 
   <div class="deadline-copy">
     <strong class="deadline-date">{deadlineText}</strong>
@@ -32,9 +23,7 @@
   </div>
 
   <div class="status-footer">
-    <strong class="footer-title">
-      {isOpen ? "Resultado em atualização" : "Resultado final"}
-    </strong>
+    <strong class="footer-title">Resultado final</strong>
     <span class="footer-meta">
       Última contagem: {proposal.lastUpdatedLabel} · {totalVotes}
       {totalVotes === 1 ? "voto" : "votos"}.
@@ -66,15 +55,10 @@
     width: fit-content;
     padding: 0.3rem 0.65rem;
     border-radius: var(--radius-sm);
-    background-color: var(--color-load-medium-bg);
-    color: var(--color-load-medium-text);
-    font-size: var(--text-xs);
-    font-weight: 700;
-  }
-
-  .remaining-pill.closed {
     background-color: var(--color-surface-muted);
     color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+    font-weight: 700;
   }
 
   .deadline-copy {

@@ -2,8 +2,8 @@
   import { formatWeekdayDate } from "$lib/calendar/week";
   import Button from "$lib/components/ui/Button.svelte";
   import type { AssessmentType } from "$lib/dashboard/data";
-  import { formatLongDayMonth } from "$lib/teacher/calendar";
   import { type CandidateComparisonItem, getAssessmentWithArticle } from "$lib/teacher/load";
+  import { formatLongDayMonth } from "$lib/utils/dates";
 
   interface Props {
     items: CandidateComparisonItem[];
@@ -34,11 +34,6 @@
   const withArticle = $derived(getAssessmentWithArticle(assessmentType));
   const ctaDateLabel = $derived(formatLongDayMonth(candidateDate));
   const pct = (value: number) => `${totalStudents > 0 ? (value / totalStudents) * 100 : 0}%`;
-
-  function tagFor(item: CandidateComparisonItem): string {
-    if (item.badge === "selected") return item.badgeLabel.includes("atual") ? "Atual" : "Candidata";
-    return item.badgeLabel;
-  }
 </script>
 
 <div class="compare">
@@ -70,7 +65,7 @@
           </div>
           <div class="nums num">{item.beforeOverloaded} → <b>{item.afterOverloaded}</b></div>
         </div>
-        <span class="tag">{tagFor(item)}</span>
+        <span class="tag">{item.tag}</span>
       </button>
     {/each}
   </div>
@@ -95,11 +90,16 @@
 </div>
 
 <style>
+  .compare {
+    container-type: inline-size;
+  }
+
   .blk-h {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--space-4);
+    gap: var(--space-1) var(--space-4);
   }
 
   h2 {
@@ -259,7 +259,8 @@
     }
   }
 
-  @media (min-width: 960px) {
+  /* três colunas só quando o próprio cartão tem espaço, e não pela largura da janela */
+  @container (min-width: 28rem) {
     .opt {
       grid-template-columns: minmax(0, 1fr) 9.375rem 6.5rem;
     }

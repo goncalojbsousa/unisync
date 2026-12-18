@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { formatWeekRange, getLoadPillTone, type WeekDay } from "$lib/calendar/week";
+  import { SEMESTER_MAX_DATE, SEMESTER_MIN_DATE, SEMESTER_WEEKS } from "@unisync/shared/semester";
+  import { formatWeekRange, type WeekDay } from "$lib/calendar/week";
   import UcFilter from "$lib/components/calendar/UcFilter.svelte";
   import Pill from "$lib/components/ui/Pill.svelte";
   import SegmentedControl from "$lib/components/ui/SegmentedControl.svelte";
-  import { getLoadLevelLabel } from "$lib/dashboard/data";
+  import { getLoadLevelLabel, getLoadPillTone } from "$lib/dashboard/data";
   import type { TimelineTrack } from "$lib/dashboard/timeline";
   import type { WeekLoadLevel } from "$lib/dashboard/types";
+  import { formatShortDayMonth } from "$lib/utils/dates";
 
   type View = "week" | "semester";
   type Scope = "mine" | "class";
@@ -97,7 +99,7 @@
         <button
           type="button"
           aria-label="Semana seguinte"
-          disabled={selectedWeek >= 15}
+          disabled={selectedWeek >= SEMESTER_WEEKS}
           onclick={() => onGoToWeek(selectedWeek + 1)}
         >
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -116,7 +118,13 @@
         <Pill tone={getLoadPillTone(weekLevel)}>{getLoadLevelLabel(weekLevel)}</Pill>
       {/if}
     {:else}
-      <h2>Semestre <span>· 15 semanas, 15 set. a 28 dez.</span></h2>
+      <h2>
+        Semestre
+        <span
+          >· {SEMESTER_WEEKS} semanas, {formatShortDayMonth(SEMESTER_MIN_DATE)} a
+          {formatShortDayMonth(SEMESTER_MAX_DATE)}</span
+        >
+      </h2>
     {/if}
   </div>
   <SegmentedControl

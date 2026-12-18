@@ -3,12 +3,13 @@
   import Button from "$lib/components/ui/Button.svelte";
   import Drawer from "$lib/components/ui/Drawer.svelte";
   import {
-    formatShortProposalDate,
+    canTeacherDecide,
     getProposalMinQuorumVotes,
     getProposalStatusLabel,
     getProposalTotalVotes,
     type ProposalItem,
   } from "$lib/proposals/data";
+  import { formatShortDateTime, formatShortDayMonth } from "$lib/utils/dates";
 
   interface Props {
     proposal: ProposalItem | null;
@@ -30,9 +31,7 @@
     }
   });
 
-  const canDecide = $derived(
-    proposal !== null && (proposal.status === "open" || proposal.status === "approved")
-  );
+  const canDecide = $derived(proposal !== null && canTeacherDecide(proposal));
   const totalVotes = $derived(proposal ? getProposalTotalVotes(proposal) : 0);
   const minQuorum = $derived(proposal ? getProposalMinQuorumVotes(proposal) : 0);
   const quorumReached = $derived(proposal !== null && totalVotes >= minQuorum);
@@ -51,7 +50,7 @@
     if (!proposal) return "";
     switch (proposal.status) {
       case "open":
-        return "A votação ainda decorre na turma, mas podes aceitar ou rejeitar diretamente a proposta.";
+        return "A votação ainda decorre na turma. Podes decidir quando terminar.";
       case "approved":
         return "A turma aprovou esta proposta com quórum. Aguarda a tua decisão final.";
       case "confirmed_by_teacher":
@@ -68,7 +67,6 @@
 
 {#if proposal}
   <Drawer
-    open={true}
     kicker="DETALHES DA PROPOSTA"
     ariaLabel={`Detalhes de ${proposal.title}`}
     closeAriaLabel="Fechar detalhes da proposta"
@@ -94,14 +92,14 @@
       <div class="move-col">
         <span class="move-label">Data atual · Sem. {proposal.currentWeek}</span>
         <strong class="move-val">
-          {formatShortProposalDate(proposal.currentDate, proposal.currentTime)}
+          {formatShortDayMonth(proposal.currentDate, proposal.currentTime)}
         </strong>
       </div>
       <span class="move-arrow" aria-hidden="true">→</span>
       <div class="move-col">
         <span class="move-label">Proposta · Sem. {proposal.proposedWeek}</span>
         <strong class="move-val">
-          {formatShortProposalDate(proposal.proposedDate, proposal.proposedTime)}
+          {formatShortDayMonth(proposal.proposedDate, proposal.proposedTime)}
         </strong>
       </div>
     </div>
@@ -149,7 +147,7 @@
       <div class="meta-item">
         <dt class="meta-label">PRAZO DA VOTAÇÃO</dt>
         <dd class="meta-value">
-          {formatShortProposalDate(proposal.deadlineDate, proposal.deadlineTime)}
+          {formatShortDateTime(proposal.deadlineAt)}
         </dd>
       </div>
     </dl>

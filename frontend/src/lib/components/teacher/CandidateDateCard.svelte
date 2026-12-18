@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { getSemesterWeekFromDate } from "$lib/dashboard/data";
+  import { getSemesterWeek, SEMESTER_MIN_DATE } from "@unisync/shared/semester";
+
   import {
     buildMonthGrid,
-    CALENDAR_WEEKDAYS,
     type CalendarMonth,
     canStepMonth,
     formatMonthTitle,
     parseDateMonth,
     stepCalendarMonth,
   } from "$lib/teacher/calendar";
+  import { WEEKDAYS_MON_INITIAL_PT } from "$lib/utils/dates";
 
   type WeekTone = "calm" | "mid" | "heavy" | "none";
 
@@ -25,7 +26,7 @@
   let { currentDate, candidateDate, candidateTime, weekTone, onSelectDate, onChangeTime }: Props =
     $props();
 
-  let visibleMonth = $state<CalendarMonth>({ year: 2025, month: 11 });
+  let visibleMonth = $state<CalendarMonth>(parseDateMonth(SEMESTER_MIN_DATE));
 
   $effect(() => {
     visibleMonth = parseDateMonth(candidateDate);
@@ -49,7 +50,7 @@
 
   function rowWeek(row: ReturnType<typeof buildMonthGrid>): number | null {
     const first = row.find((cell) => cell?.inSemester);
-    return first ? getSemesterWeekFromDate(first.dateIso) : null;
+    return first ? getSemesterWeek(first.dateIso) : null;
   }
 </script>
 
@@ -100,7 +101,7 @@
 
     <div class="grid num">
       <span class="wd"></span>
-      {#each CALENDAR_WEEKDAYS as weekday, index (index)}
+      {#each WEEKDAYS_MON_INITIAL_PT as weekday, index (index)}
         <span class="wd">{weekday}</span>
       {/each}
 

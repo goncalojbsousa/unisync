@@ -1,45 +1,26 @@
 <script lang="ts">
-  import type { WeekLoadLevel } from "$lib/dashboard/types";
+  import DatePreviewHeader from "$lib/components/dashboard/DatePreviewHeader.svelte";
+  import { getLoadLevel, getLoadLevelLabel } from "$lib/dashboard/data";
 
   interface Props {
     day: string;
     month: string;
     title: string;
     meta: string;
-    isOfficial?: boolean;
+    isOfficial: boolean;
     selectedWeek: number;
+    /** Avaliações que a semana já tem, sem contar com esta. */
     currentWeekCount: number;
-    nextWeekCount: number;
-    nextWeekLevel: WeekLoadLevel;
-    nextWeekLabel: string;
   }
 
-  let {
-    day,
-    month,
-    title,
-    meta,
-    isOfficial = false,
-    selectedWeek,
-    currentWeekCount,
-    nextWeekCount,
-    nextWeekLevel,
-    nextWeekLabel,
-  }: Props = $props();
+  let { day, month, title, meta, isOfficial, selectedWeek, currentWeekCount }: Props = $props();
+
+  const nextWeekCount = $derived(currentWeekCount + 1);
+  const nextWeekLevel = $derived(getLoadLevel(nextWeekCount));
 </script>
 
 <div class="live-card">
-  <div class="live-card-top">
-    <div class="live-date-box">
-      <span class="live-day">{day}</span>
-      <span class="live-month">{month}</span>
-    </div>
-
-    <div class="live-info">
-      <strong class="live-title">{title}</strong>
-      <span class="live-meta">{meta}</span>
-    </div>
-  </div>
+  <DatePreviewHeader {day} {month} {title} {meta} />
 
   <div class="live-card-status">
     {#if isOfficial}
@@ -54,7 +35,7 @@
 
 <div class="impact-card load-{nextWeekLevel}">
   <div class="impact-head">
-    <strong>Semana {selectedWeek} · {nextWeekLabel}</strong>
+    <strong>Semana {selectedWeek} · {getLoadLevelLabel(nextWeekLevel)}</strong>
     <span class="impact-delta">{currentWeekCount} → {nextWeekCount}</span>
   </div>
   <p class="impact-desc">
@@ -72,58 +53,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-
-  .live-card-top {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .live-date-box {
-    width: 3.1rem;
-    padding: 0.45rem 0.35rem;
-    border-radius: var(--radius-md);
-    background-color: var(--color-hero-bg);
-    color: var(--color-hero-text);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    line-height: 1.1;
-    flex-shrink: 0;
-  }
-
-  .live-day {
-    font-size: var(--text-base);
-    font-weight: 800;
-  }
-
-  .live-month {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    color: var(--color-primary);
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-  }
-
-  .live-info {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-
-  .live-title {
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text);
-    line-height: 1.3;
-  }
-
-  .live-meta {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    line-height: 1.35;
   }
 
   .live-card-status {

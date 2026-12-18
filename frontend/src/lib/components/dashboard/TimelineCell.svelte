@@ -1,12 +1,7 @@
 <script lang="ts">
+  import { getSemesterWeekStartDate } from "@unisync/shared/semester";
   import type { DashboardAssessment } from "$lib/dashboard/data";
-  import {
-    getSemesterWeekStartDate,
-    isProposalTargetAssessment,
-    type SemesterWeekMeta,
-    type TimelineTrack,
-  } from "$lib/dashboard/timeline";
-  import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
+  import { type SemesterWeekMeta, type TimelineTrack } from "$lib/dashboard/timeline";
 
   interface Props {
     track: TimelineTrack;
@@ -15,14 +10,8 @@
     isSelected: boolean;
     isCritical: boolean;
     isDense: boolean;
-    isProposalOrigin: boolean;
-    weekDelta: number;
-    isProposedArrival: boolean;
-    activeProposal: ProposalItem | null;
-    proposalSubject: DashboardAssessment | null;
-    simulateProposal: boolean;
     onSelectAssessment: (assessment: DashboardAssessment) => void;
-    onQuickAdd?: (context: { unitId: string; week: number; date: string }) => void;
+    onQuickAdd: (context: { unitId: string; week: number; date: string }) => void;
   }
 
   let {
@@ -32,17 +21,9 @@
     isSelected,
     isCritical,
     isDense,
-    isProposalOrigin,
-    weekDelta,
-    isProposedArrival,
-    activeProposal,
-    proposalSubject,
-    simulateProposal,
     onSelectAssessment,
     onQuickAdd,
   }: Props = $props();
-
-  const isEmptyCell = $derived(items.length === 0 && !(isProposedArrival && proposalSubject));
 </script>
 
 <div
@@ -50,54 +31,11 @@
   class:is-selected={isSelected}
   class:is-critical={isCritical}
   class:is-dense={isDense}
-  class:is-proposal-origin={isProposalOrigin}
-  class:has-quick-add={Boolean(onQuickAdd)}
 >
-  {#if isProposalOrigin && weekDelta !== 0}
-    {@const span = Math.abs(weekDelta)}
-    {@const isForward = weekDelta > 0}
-    {@const vbW = span * 138}
-    {@const vbH = 28}
-    {@const startX = isForward ? 10 : vbW - 10}
-    {@const endX = isForward ? vbW - 12 : 12}
-    {@const ctrlX = vbW / 2}
-    {@const markerId = `proposal-arrow-${track.acronym}-${weekMeta.week}`}
-    <svg
-      class="proposal-arc"
-      class:is-reverse={!isForward}
-      style={`width: calc(${span} * 100%);`}
-      viewBox={`0 0 ${vbW} ${vbH}`}
-      aria-hidden="true"
-    >
-      <defs>
-        <marker
-          id={markerId}
-          viewBox="0 0 10 10"
-          refX="7"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto"
-        >
-          <path class="arc-head-fill" d="M 1 1.5 L 8.5 5 L 1 8.5 L 2.8 5 Z" />
-        </marker>
-      </defs>
-      <circle class="arc-origin-dot" cx={startX} cy="23" r="3" />
-      <path
-        class="arc-path"
-        d={`M ${startX} 23 Q ${ctrlX} 2 ${endX} 21`}
-        fill="none"
-        marker-end={`url(#${markerId})`}
-      />
-    </svg>
-  {/if}
-
   {#each items as ev (ev.id)}
-    {@const isGhost = simulateProposal && isProposalTargetAssessment(ev, activeProposal)}
     <button
       type="button"
       class="ev-block"
-      class:is-ghost={isGhost}
       onclick={() => onSelectAssessment(ev)}
       title={`${ev.title} · ${ev.day} ${ev.month} · ${ev.weight}% · ${ev.statusLabel}`}
     >
@@ -106,55 +44,30 @@
         <span class="ev-date-weight">
           <strong>{ev.day} {ev.month.toLowerCase()}</strong> · {ev.weight}%
         </span>
-        <span
-          class="ev-dot-badge st-{isGhost ? "proposta" : ev.status}"
-          title={isGhost ? "Proposta: mover semana" : ev.statusLabel}
-        >
+        <span class="ev-dot-badge st-{ev.status}" title={ev.statusLabel}>
           <span class="dot" aria-hidden="true"></span>
         </span>
       </span>
     </button>
   {/each}
 
-  {#if isProposedArrival && proposalSubject && activeProposal}
-    <button
-      type="button"
-      class="ev-block is-proposed"
-      onclick={() => onSelectAssessment(proposalSubject)}
-      title={`Proposta: ${formatShortProposalDate(activeProposal.proposedDate, activeProposal.proposedTime)}`}
-    >
-      <span class="ev-title">{proposalSubject.title}</span>
-      <span class="ev-meta-row">
-        <span class="ev-date-weight">
-          <strong>{formatShortProposalDate(activeProposal.proposedDate)}</strong> ·
-          {proposalSubject.weight}%
-        </span>
-        <span class="ev-dot-badge st-proposta" title="Proposta">
-          <span class="dot" aria-hidden="true"></span>
-        </span>
-      </span>
-    </button>
-  {/if}
-
-  {#if onQuickAdd}
-    <button
-      type="button"
-      class={isEmptyCell ? "cell-quick-add" : "cell-quick-add-inline"}
-      aria-label={`Adicionar avaliação de ${track.acronym} na semana ${weekMeta.week}`}
-      title={`Adicionar avaliação de ${track.acronym} (${weekMeta.range})`}
-      onclick={() =>
-        onQuickAdd({
-          unitId: track.id,
-          week: weekMeta.week,
-          date: getSemesterWeekStartDate(weekMeta.week),
-        })}
-    >
-      <span class="quick-add-pill">
-        <span aria-hidden="true">+</span>
-        <span>Adicionar</span>
-      </span>
-    </button>
-  {/if}
+  <button
+    type="button"
+    class={items.length === 0 ? "cell-quick-add" : "cell-quick-add-inline"}
+    aria-label={`Adicionar avaliação de ${track.acronym} na semana ${weekMeta.week}`}
+    title={`Adicionar avaliação de ${track.acronym} (${weekMeta.range})`}
+    onclick={() =>
+      onQuickAdd({
+        unitId: track.id,
+        week: weekMeta.week,
+        date: getSemesterWeekStartDate(weekMeta.week),
+      })}
+  >
+    <span class="quick-add-pill">
+      <span aria-hidden="true">+</span>
+      <span>Adicionar</span>
+    </span>
+  </button>
 </div>
 
 <style>
@@ -193,45 +106,8 @@
     border-color: var(--color-critical-card-border);
   }
 
-  .track-cell.is-proposal-origin {
-    overflow: visible;
-    z-index: var(--z-base);
-  }
-
-  .track-cell.has-quick-add:hover {
+  .track-cell:hover {
     background-color: var(--color-surface-card);
-  }
-
-  .proposal-arc {
-    position: absolute;
-    top: -0.7rem;
-    left: 50%;
-    height: 1.75rem;
-    pointer-events: none;
-    overflow: visible;
-    z-index: calc(var(--z-base) + 2);
-  }
-
-  .proposal-arc.is-reverse {
-    left: auto;
-    right: 50%;
-  }
-
-  .arc-origin-dot {
-    fill: var(--color-surface);
-    stroke: var(--color-primary-active);
-    stroke-width: 1.75;
-  }
-
-  .arc-path {
-    stroke: var(--color-primary-active);
-    stroke-width: 1.75;
-    stroke-dasharray: 4.5 3.5;
-    stroke-linecap: round;
-  }
-
-  .arc-head-fill {
-    fill: var(--color-primary-active);
   }
 
   .cell-quick-add {
@@ -342,19 +218,6 @@
     box-shadow: none;
   }
 
-  .ev-block.is-ghost {
-    background: transparent;
-    border: 1px dashed var(--color-border-strong);
-    box-shadow: none;
-    opacity: 0.55;
-  }
-
-  .ev-block.is-proposed {
-    background-color: var(--color-primary-soft);
-    border: 1px solid var(--color-primary);
-    box-shadow: none;
-  }
-
   .ev-title {
     font-size: 0.74rem;
     font-weight: 600;
@@ -407,9 +270,5 @@
 
   .ev-dot-badge.st-contested .dot {
     background-color: var(--color-danger);
-  }
-
-  .ev-dot-badge.st-proposta .dot {
-    background-color: var(--color-primary);
   }
 </style>

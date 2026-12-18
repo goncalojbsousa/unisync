@@ -1,6 +1,6 @@
 <script lang="ts">
   import { API_URL } from "$lib/config";
-  import { getUserInitials } from "$lib/onboarding/catalog";
+  import { getUserInitials } from "$lib/utils/text";
 
   // Conteúdo de um avatar: a fotografia ou, se não existir ou falhar, as iniciais.
   // O elemento à volta define o tamanho, a forma e as cores.
