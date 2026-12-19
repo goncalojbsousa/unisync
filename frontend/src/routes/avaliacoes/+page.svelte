@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SEMESTER_LABEL, SEMESTER_WEEKS } from "@unisync/shared/semester";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { userHasRole } from "$lib/auth/roles";
@@ -8,6 +9,7 @@
   import SemesterLoadChart from "$lib/components/dashboard/SemesterLoadChart.svelte";
   import UpcomingAssessmentsList from "$lib/components/dashboard/UpcomingAssessmentsList.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
+  import PageHeading from "$lib/components/layout/PageHeading.svelte";
   import ConcludedProposalDetail from "$lib/components/proposals/ConcludedProposalDetail.svelte";
   import OpenProposalModal from "$lib/components/proposals/OpenProposalModal.svelte";
   import ProposalVotePanel from "$lib/components/proposals/ProposalVotePanel.svelte";
@@ -18,6 +20,8 @@
     type DashboardAssessment,
     getReferenceWeek,
     getWeekdayShort,
+    type NewAssessment,
+    sortByDate,
   } from "$lib/dashboard/data";
   import {
     confirmAssessmentApi,
@@ -33,7 +37,7 @@
   } from "$lib/dashboard/timeline";
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
-  import type { ProposalItem, ProposalVoteChoice } from "$lib/proposals/data";
+  import type { NewProposal, ProposalItem, ProposalVoteChoice } from "$lib/proposals/data";
   import { applyVotesUpdate } from "$lib/proposals/live";
   import {
     closeProposalApi,
@@ -42,6 +46,7 @@
     voteProposalApi,
   } from "$lib/proposals/service";
   import { subscribeAssessmentChanges, subscribeProposalChanges } from "$lib/realtime/socket";
+  import { replaceById } from "$lib/utils/collections";
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
   let assessments = $state<DashboardAssessment[]>([]);
@@ -117,11 +122,12 @@
   const openProposals = $derived(proposals.filter((item) => item.status === "open"));
   const concludedProposals = $derived(proposals.filter((item) => item.status !== "open"));
 
-  const activeOpenIndex = $derived.by(() => {
-    if (openProposals.length === 0) return 0;
-    const idx = openProposals.findIndex((item) => item.id === selectedOpenId);
-    return Math.max(idx, 0);
-  });
+  const activeOpenIndex = $derived(
+    Math.max(
+      0,
+      openProposals.findIndex((item) => item.id === selectedOpenId)
+    )
+  );
   const activeOpenProposal = $derived(openProposals[activeOpenIndex] ?? null);
 
   function stepOpenProposal(delta: -1 | 1) {
@@ -132,18 +138,14 @@
   }
 
   const activeAssessment = $derived(
-    activeAssessmentId ? (assessments.find((item) => item.id === activeAssessmentId) ?? null) : null
+    assessments.find((item) => item.id === activeAssessmentId) ?? null
   );
   const courseHeader = $derived(formatCourseHeader(profile.courseId, profile.curricularYear));
   const tracks = $derived(buildTimelineTracks(profile.units, assessments));
   const personalWeeks = $derived(buildSemesterWeeks(assessments));
   const currentWeek = $derived(getReferenceWeek(personalWeeks));
 
-  const upcoming = $derived(
-    assessments
-      .filter((item) => item.week >= currentWeek)
-      .sort((a, b) => a.date.localeCompare(b.date))
-  );
+  const upcoming = $derived(sortByDate(assessments.filter((item) => item.week >= currentWeek)));
   const nextAssessment = $derived(upcoming[0] ?? null);
   const nextLabel = $derived(
     nextAssessment
@@ -158,10 +160,7 @@
   );
   const pendingAssessments = $derived(upcoming.filter((item) => item.status === "pending"));
   const highlightId = $derived(
-    activeOpenProposal
-      ? (assessments.find((item) => isProposalTargetAssessment(item, activeOpenProposal))?.id ??
-          null)
-      : null
+    assessments.find((item) => isProposalTargetAssessment(item, activeOpenProposal))?.id ?? null
   );
   const colorsByAcronym = $derived(
     new Map(tracks.map((track) => [track.acronym.toUpperCase(), track.colors]))
@@ -176,14 +175,14 @@
     actionError = null;
     try {
       const updated = await voteProposalApi(activeOpenProposal.id, choice);
-      proposals = proposals.map((item) => (item.id === updated.id ? updated : item));
+      proposals = replaceById(proposals, updated);
     } catch (err) {
       console.error("[avaliacoes] Erro ao votar na proposta:", err);
       actionError = "Não foi possível registar o teu voto. Tenta novamente.";
     }
   }
 
-  async function handleCreateProposal(proposal: ProposalItem) {
+  async function handleCreateProposal(proposal: NewProposal) {
     actionError = null;
     try {
       const created = await createProposalApi(proposal);
@@ -196,11 +195,11 @@
     }
   }
 
-  async function handleAddAssessment(assessment: DashboardAssessment) {
+  async function handleAddAssessment(assessment: NewAssessment) {
     actionError = null;
     try {
       const created = await createAssessmentApi(assessment);
-      assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+      assessments = sortByDate([...assessments, created]);
     } catch (err) {
       console.error("[avaliacoes] Erro ao criar avaliação:", err);
       actionError = "Não foi possível adicionar a avaliação. Tenta novamente.";
@@ -213,7 +212,7 @@
     actionError = null;
     try {
       const closed = await closeProposalApi(activeOpenProposal.id);
-      proposals = proposals.map((item) => (item.id === closed.id ? closed : item));
+      proposals = replaceById(proposals, closed);
     } catch (err) {
       console.error("[avaliacoes] Erro ao encerrar votação:", err);
       actionError = err instanceof Error ? err.message : "Não foi possível encerrar a votação.";
@@ -226,7 +225,7 @@
     actionError = null;
     try {
       const updated = await confirmAssessmentApi(id);
-      assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
+      assessments = replaceById(assessments, updated);
     } catch (err) {
       console.error("[avaliacoes] Erro ao confirmar avaliação:", err);
       actionError = "Não foi possível confirmar a data desta avaliação.";
@@ -237,7 +236,7 @@
     actionError = null;
     try {
       const updated = await contestAssessmentApi(id);
-      assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
+      assessments = replaceById(assessments, updated);
     } catch (err) {
       console.error("[avaliacoes] Erro ao contestar avaliação:", err);
       actionError = "Não foi possível contestar a data desta avaliação.";
@@ -270,19 +269,14 @@
 >
   <div class="ava">
     <div class="ava-main">
-      <div class="head">
-        <div>
-          <h1>Avaliações</h1>
-          <p>
-            Quantas avaliações tens em cada semana, o que vem a seguir e o que a turma está a
-            decidir.
-          </p>
-        </div>
-        <div class="wkno num">
-          <strong>Semana {String(currentWeek).padStart(2, "0")} / 15</strong>
-          <span>1.º semestre</span>
-        </div>
-      </div>
+      <PageHeading
+        title="Avaliações"
+        description="Quantas avaliações tens em cada semana, o que vem a seguir e o que a turma está a decidir."
+        meta={{
+          title: `Semana ${String(currentWeek).padStart(2, "0")} / ${SEMESTER_WEEKS}`,
+          detail: SEMESTER_LABEL,
+        }}
+      />
 
       {#if actionError}
         <div class="banner-slot">
@@ -311,7 +305,6 @@
           onBack={() => {
             activeTab = "open";
           }}
-          onVote={handleVote}
         />
       {:else}
         <SemesterKpiStrip
@@ -418,46 +411,6 @@
     min-width: 0;
   }
 
-  .head {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: var(--text-page-title);
-    line-height: 1.1;
-    letter-spacing: var(--tracking-title);
-    font-weight: 800;
-  }
-
-  .head p {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-page-subtitle);
-    color: var(--color-text-muted);
-  }
-
-  .wkno {
-    font-family: var(--font-mono);
-    white-space: nowrap;
-  }
-
-  .wkno strong {
-    display: block;
-    font-size: var(--text-sm);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: 0.04em;
-  }
-
-  .wkno span {
-    display: block;
-    margin-top: 3px;
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-  }
-
   .banner-slot {
     margin-top: var(--space-4);
   }
@@ -478,17 +431,6 @@
 
     .ava-main {
       padding: var(--space-10) var(--space-10) 4.5rem;
-    }
-
-    .head {
-      flex-direction: row;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: var(--space-6);
-    }
-
-    .wkno {
-      text-align: right;
     }
   }
 </style>

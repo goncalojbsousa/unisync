@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/state";
-  import type { UserRole } from "$lib/auth/roles";
+  import { normalizeRole } from "$lib/auth/roles";
   import { CHAT_ROLES } from "$lib/chat/messages";
   import { DIRECT_CHAT_PARAM, fetchDirectConversation } from "$lib/chat/service";
   import { type ChatTab, createChatState } from "$lib/chat/state.svelte";
@@ -19,7 +19,7 @@
 
   const DESKTOP_QUERY = "(min-width: 960px)";
 
-  const user = $derived(page.data.user as { id: string; name?: string; role?: UserRole } | null);
+  const user = $derived(page.data.user);
   const chat = createChatState();
   let profile = $state(DEFAULT_ONBOARDING_STATE);
   let isNewDirectOpen = $state(false);
@@ -50,7 +50,7 @@
     }
   }
 
-  const roleLabel = $derived(CHAT_ROLES[user?.role ?? "student"].label);
+  const roleLabel = $derived(CHAT_ROLES[normalizeRole(user?.role)].label);
   const tabs = $derived([
     { value: "channels" as ChatTab, label: withUnread("Canais", "channels") },
     { value: "direct" as ChatTab, label: withUnread("Diretas", "direct") },

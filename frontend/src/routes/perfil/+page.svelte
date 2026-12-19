@@ -3,7 +3,6 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth/client";
-  import { getUserImage } from "$lib/auth/roles";
   import { logoutSession } from "$lib/auth/service";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
@@ -11,7 +10,13 @@
   import NotificationPrefsSection from "$lib/components/profile/NotificationPrefsSection.svelte";
   import PersonalInfoCard from "$lib/components/profile/PersonalInfoCard.svelte";
   import ProfileUnitsCard from "$lib/components/profile/ProfileUnitsCard.svelte";
-  import { buildSemesterWeeks, type DashboardAssessment } from "$lib/dashboard/data";
+  import FeedbackBanner from "$lib/components/ui/FeedbackBanner.svelte";
+  import {
+    buildSemesterWeeks,
+    type DashboardAssessment,
+    type NewAssessment,
+    sortByDate,
+  } from "$lib/dashboard/data";
   import { createAssessmentApi, fetchAssessments } from "$lib/dashboard/service";
   import { formatCourseHeader, type SelectedUnit } from "$lib/onboarding/catalog";
   import { saveMyEnrollments } from "$lib/onboarding/service";
@@ -27,30 +32,53 @@
   let isAddUnitOpen = $state(false);
   let isAddAssessmentOpen = $state(false);
   let isLoggingOut = $state(false);
+  let errorMessage = $state<string | null>(null);
 
-  onMount(() =>
-    subscribeAssessmentChanges(() => {
-      void fetchAssessments()
-        .then((loaded) => {
-          assessments = loaded;
-        })
-        .catch((err) => console.error("[perfil] Erro ao sincronizar avaliações:", err));
-    })
-  );
-
-  onMount(async () => {
-    profile = loadOnboardingState();
+  async function refreshAssessments() {
     try {
       assessments = await fetchAssessments();
     } catch (err) {
       console.error("[perfil] Erro ao carregar avaliações:", err);
     }
+  }
+
+  onMount(() => subscribeAssessmentChanges(() => void refreshAssessments()));
+
+  onMount(() => {
+    profile = loadOnboardingState();
+    void refreshAssessments();
   });
 
   const courseHeader = $derived(formatCourseHeader(profile.courseId, profile.curricularYear));
   const unitsCount = $derived(profile.units.length);
   const existingUnitIds = $derived(profile.units.map((unit) => unit.unitId));
   const personalWeeks = $derived(buildSemesterWeeks(assessments));
+
+  /** Aplica as alterações no ecrã e guarda-as na conta; se falhar, repõe os dados anteriores. */
+  async function saveProfile(
+    changes: Parameters<typeof saveOnboardingDraft>[0],
+    persist: () => Promise<void>,
+    failureMessage: string
+  ) {
+    const previous = $state.snapshot(profile);
+    profile = saveOnboardingDraft(changes);
+    errorMessage = null;
+    try {
+      await persist();
+    } catch (err) {
+      console.error("[perfil]", failureMessage, err);
+      profile = saveOnboardingDraft(previous);
+      errorMessage = failureMessage;
+    }
+  }
+
+  /** O Better Auth devolve o erro em vez de o lançar. */
+  async function updateAccount(fields: Record<string, unknown>) {
+    const { error } = await authClient.updateUser(
+      fields as Parameters<typeof authClient.updateUser>[0]
+    );
+    if (error) throw new Error(error.message);
+  }
 
   function handleSavePersonalInfo(data: {
     userName: string;
@@ -59,34 +87,36 @@
     courseId: string;
     curricularYear: number;
   }) {
-    profile = saveOnboardingDraft(data);
     // O email não se altera aqui; os restantes campos ficam guardados na conta
-    void authClient
-      .updateUser({
-        name: data.userName,
-        studentNumber: data.studentNumber,
-        courseId: data.courseId,
-        curricularYear: data.curricularYear,
-      } as Parameters<typeof authClient.updateUser>[0])
-      .catch((err) => console.error("[perfil] Erro ao guardar dados pessoais:", err));
+    void saveProfile(
+      data,
+      () =>
+        updateAccount({
+          name: data.userName,
+          studentNumber: data.studentNumber,
+          courseId: data.courseId,
+          curricularYear: data.curricularYear,
+        }),
+      "Não foi possível guardar os dados pessoais. Tenta novamente."
+    );
   }
 
   function handleToggleWorkingStudent(checked: boolean) {
-    profile = saveOnboardingDraft({ isWorkingStudent: checked });
-    void authClient
-      .updateUser({ isWorkingStudent: checked } as Parameters<typeof authClient.updateUser>[0])
-      .catch((err) => console.error("[perfil] Erro ao guardar estatuto:", err));
+    void saveProfile(
+      { isWorkingStudent: checked },
+      () => updateAccount({ isWorkingStudent: checked }),
+      "Não foi possível guardar o estatuto. Tenta novamente."
+    );
   }
 
   /** Guarda as UCs no perfil local e no servidor, e recarrega as avaliações dessas UCs. */
   async function updateUnits(nextUnits: SelectedUnit[]) {
-    profile = saveOnboardingDraft({ units: nextUnits });
-    try {
-      await saveMyEnrollments(nextUnits);
-      assessments = await fetchAssessments();
-    } catch (err) {
-      console.error("[perfil] Erro ao guardar as UCs:", err);
-    }
+    await saveProfile(
+      { units: nextUnits },
+      () => saveMyEnrollments(nextUnits),
+      "Não foi possível guardar as UCs. Tenta novamente."
+    );
+    await refreshAssessments();
   }
 
   function handleChangeUnitClass(unitId: string, className: string) {
@@ -105,12 +135,14 @@
     void updateUnits([...profile.units, ...newUnits.filter((unit) => !existing.has(unit.unitId))]);
   }
 
-  async function handleAddAssessment(assessment: DashboardAssessment) {
+  async function handleAddAssessment(assessment: NewAssessment) {
+    errorMessage = null;
     try {
       const created = await createAssessmentApi(assessment);
-      assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+      assessments = sortByDate([...assessments, created]);
     } catch (err) {
       console.error("[perfil] Erro ao criar avaliação:", err);
+      errorMessage = "Não foi possível adicionar a avaliação. Tenta novamente.";
     }
   }
 
@@ -137,9 +169,21 @@
   }}
 >
   <div class="profile">
+    {#if errorMessage}
+      <div class="banner-slot">
+        <FeedbackBanner
+          tone="error"
+          message={errorMessage}
+          onDismiss={() => {
+            errorMessage = null;
+          }}
+        />
+      </div>
+    {/if}
+
     <PersonalInfoCard
       userName={profile.userName}
-      userImage={getUserImage(page.data.user)}
+      userImage={page.data.user?.image ?? null}
       studentNumber={profile.studentNumber}
       email={profile.email}
       courseId={profile.courseId}
@@ -153,7 +197,6 @@
     />
 
     <ProfileUnitsCard
-      courseId={profile.courseId}
       units={profile.units}
       assessmentsCount={assessments.length}
       onChangeClass={handleChangeUnitClass}
@@ -193,5 +236,9 @@
   .profile {
     display: flex;
     flex-direction: column;
+  }
+
+  .banner-slot {
+    padding: var(--space-4) var(--space-5);
   }
 </style>

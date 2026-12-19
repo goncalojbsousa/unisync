@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SEMESTER_WEEKS } from "@unisync/shared/semester";
   import { onMount } from "svelte";
   import {
     buildWeekDays,
@@ -22,7 +23,9 @@
     type DashboardAssessment,
     getLoadLevel,
     getReferenceWeek,
+    type NewAssessment,
     pickInitialWeek,
+    sortByDate,
   } from "$lib/dashboard/data";
   import {
     confirmAssessmentApi,
@@ -38,10 +41,20 @@
   } from "$lib/dashboard/timeline";
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
-  import { formatShortProposalDate, type ProposalItem } from "$lib/proposals/data";
+  import type { ProposalItem } from "$lib/proposals/data";
   import { applyVotesUpdate } from "$lib/proposals/live";
   import { fetchProposals } from "$lib/proposals/service";
   import { subscribeAssessmentChanges, subscribeProposalChanges } from "$lib/realtime/socket";
+  import { replaceById } from "$lib/utils/collections";
+  import { formatShortDayMonth } from "$lib/utils/dates";
+
+  /** Valores já preenchidos quando se adiciona a partir de uma célula do calendário. */
+  interface QuickAdd {
+    unitId?: string;
+    date?: string;
+    time?: string;
+    type?: AssessmentType;
+  }
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
   let assessments = $state<DashboardAssessment[]>([]);
@@ -55,10 +68,7 @@
   let selectedId = $state<string | null>(null);
   let popoverAnchor = $state<PopoverAnchor | null>(null);
   let isAddAssessmentOpen = $state(false);
-  let quickAddUnitId = $state<string | null>(null);
-  let quickAddDate = $state<string | null>(null);
-  let quickAddTime = $state<string | null>(null);
-  let quickAddType = $state<AssessmentType | null>(null);
+  let quickAdd = $state<QuickAdd>({});
 
   async function refreshAssessments() {
     try {
@@ -116,11 +126,11 @@
     }
   }
 
-  async function handleAddAssessment(assessment: DashboardAssessment) {
+  async function handleAddAssessment(assessment: NewAssessment) {
     actionError = null;
     try {
       const created = await createAssessmentApi(assessment);
-      assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+      assessments = sortByDate([...assessments, created]);
       selectedWeek = created.week;
     } catch (err) {
       console.error("[calendario] Erro ao criar avaliação:", err);
@@ -132,7 +142,7 @@
     actionError = null;
     try {
       const updated = await confirmAssessmentApi(id);
-      assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
+      assessments = replaceById(assessments, updated);
     } catch (err) {
       console.error("[calendario] Erro ao confirmar avaliação:", err);
       actionError = "Não foi possível confirmar a data desta avaliação.";
@@ -143,7 +153,7 @@
     actionError = null;
     try {
       const updated = await contestAssessmentApi(id);
-      assessments = assessments.map((item) => (item.id === updated.id ? updated : item));
+      assessments = replaceById(assessments, updated);
     } catch (err) {
       console.error("[calendario] Erro ao contestar avaliação:", err);
       actionError = "Não foi possível contestar a data desta avaliação.";
@@ -152,12 +162,16 @@
 
   function openCalendarQuickAdd(date: string, time: string, allDay: boolean) {
     closePopover();
-    const filteredUnit =
-      ucFilter !== "all" ? profile.units.find((u) => u.acronym === ucFilter) : null;
-    quickAddUnitId = filteredUnit?.unitId ?? null;
-    quickAddDate = date;
-    quickAddTime = time;
-    quickAddType = allDay ? "Entrega de projeto" : "Teste escrito";
+    openAddAssessment({
+      unitId: profile.units.find((unit) => unit.acronym === ucFilter)?.unitId,
+      date,
+      time,
+      type: allDay ? "Entrega de projeto" : "Teste escrito",
+    });
+  }
+
+  function openAddAssessment(initial: QuickAdd = {}) {
+    quickAdd = initial;
     isAddAssessmentOpen = true;
   }
 
@@ -167,12 +181,12 @@
   }
 
   function goToWeek(week: number) {
-    selectedWeek = Math.min(15, Math.max(1, week));
+    selectedWeek = Math.min(SEMESTER_WEEKS, Math.max(1, week));
     closePopover();
   }
 
   function goToToday() {
-    goToWeek(getReferenceWeek(buildSemesterWeeks(assessments)));
+    goToWeek(getReferenceWeek(personalWeeks));
   }
 
   const openProposal = $derived(proposals.find((item) => item.status === "open") ?? null);
@@ -197,9 +211,7 @@
     filteredAssessments.filter((item) => getDayIndex(item.date, weekDays) >= 0)
   );
   const weekLevel = $derived(getLoadLevel(weekAssessments.length));
-  const selectedAssessment = $derived(
-    selectedId ? (assessments.find((item) => item.id === selectedId) ?? null) : null
-  );
+  const selectedAssessment = $derived(assessments.find((item) => item.id === selectedId) ?? null);
   const personalWeeks = $derived(buildSemesterWeeks(assessments));
   const colorsByAcronym = $derived(
     new Map(tracks.map((track) => [track.acronym.toUpperCase(), track.colors]))
@@ -210,7 +222,7 @@
       openProposal &&
       isProposalTargetAssessment(selectedAssessment, openProposal)
       ? {
-          proposedLabel: formatShortProposalDate(openProposal.proposedDate),
+          proposedLabel: formatShortDayMonth(openProposal.proposedDate),
           votesFor: openProposal.votesFor,
           votesAgainst: openProposal.votesAgainst,
         }
@@ -222,8 +234,8 @@
   }
 
   function voteNoteFor(item: DashboardAssessment): string | null {
-    if (!isProposalTargetAssessment(item, openProposal) || !openProposal) return null;
-    return `A turma está a votar mudar para ${formatShortProposalDate(openProposal.proposedDate)}`;
+    if (!openProposal || !isProposalTargetAssessment(item, openProposal)) return null;
+    return `A turma está a votar mudar para ${formatShortDayMonth(openProposal.proposedDate)}`;
   }
 
   function whenLabelFor(item: DashboardAssessment): string {
@@ -239,19 +251,28 @@
   <title>Calendário · UniSync</title>
 </svelte:head>
 
+{#snippet assessmentPopover(anchor?: PopoverAnchor)}
+  {#if selectedAssessment}
+    <AssessmentPopover
+      assessment={selectedAssessment}
+      colors={colorsFor(selectedAssessment)}
+      whenLabel={whenLabelFor(selectedAssessment)}
+      {anchor}
+      vote={selectedVote}
+      onClose={closePopover}
+      onConfirm={handleConfirmAssessment}
+      onContest={handleContestAssessment}
+    />
+  {/if}
+{/snippet}
+
 <AppShell
   courseLabel={courseHeader}
   userName={profile.userName}
   unitsCount={tracks.length}
   assessmentsCount={assessments.length}
   wide
-  onAddAssessment={() => {
-    quickAddUnitId = null;
-    quickAddDate = null;
-    quickAddTime = null;
-    quickAddType = null;
-    isAddAssessmentOpen = true;
-  }}
+  onAddAssessment={() => openAddAssessment()}
 >
   <div class="calendar-page">
     <CalendarToolbar
@@ -287,8 +308,6 @@
         tracks={visibleTracks}
         assessments={filteredAssessments}
         {selectedWeek}
-        activeProposal={openProposal}
-        simulateProposal={false}
         onSelectWeek={(week) => {
           goToWeek(week);
           view = "week";
@@ -299,11 +318,7 @@
         }}
         onQuickAdd={({ unitId, week, date }) => {
           selectedWeek = week;
-          quickAddUnitId = unitId;
-          quickAddDate = date;
-          quickAddTime = null;
-          quickAddType = null;
-          isAddAssessmentOpen = true;
+          openAddAssessment({ unitId, date });
         }}
       />
     {:else}
@@ -327,17 +342,8 @@
           onQuickAdd={({ date, time, allDay }) => openCalendarQuickAdd(date, time, allDay)}
         >
           {#snippet popover()}
-            {#if selectedAssessment && popoverAnchor}
-              <AssessmentPopover
-                assessment={selectedAssessment}
-                colors={colorsFor(selectedAssessment)}
-                whenLabel={whenLabelFor(selectedAssessment)}
-                anchor={popoverAnchor}
-                vote={selectedVote}
-                onClose={closePopover}
-                onConfirm={handleConfirmAssessment}
-                onContest={handleContestAssessment}
-              />
+            {#if popoverAnchor}
+              {@render assessmentPopover(popoverAnchor)}
             {/if}
           {/snippet}
         </WeekCalendar>
@@ -356,16 +362,8 @@
           }}
           onQuickAdd={(date) => openCalendarQuickAdd(date, "10:00", false)}
         />
-        {#if selectedAssessment && !popoverAnchor}
-          <AssessmentPopover
-            assessment={selectedAssessment}
-            colors={colorsFor(selectedAssessment)}
-            whenLabel={whenLabelFor(selectedAssessment)}
-            vote={selectedVote}
-            onClose={closePopover}
-            onConfirm={handleConfirmAssessment}
-            onContest={handleContestAssessment}
-          />
+        {#if !popoverAnchor}
+          {@render assessmentPopover()}
         {/if}
       </div>
 
@@ -384,16 +382,12 @@
   courseId={profile.courseId}
   units={profile.units}
   {personalWeeks}
-  initialUnitId={quickAddUnitId}
-  initialDate={quickAddDate}
-  initialTime={quickAddTime}
-  initialType={quickAddType}
+  initialUnitId={quickAdd.unitId}
+  initialDate={quickAdd.date}
+  initialTime={quickAdd.time}
+  initialType={quickAdd.type}
   onClose={() => {
     isAddAssessmentOpen = false;
-    quickAddUnitId = null;
-    quickAddDate = null;
-    quickAddTime = null;
-    quickAddType = null;
   }}
   onAdd={handleAddAssessment}
 />

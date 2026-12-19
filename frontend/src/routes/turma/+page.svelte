@@ -11,6 +11,7 @@
   import AssessmentDetailDrawer from "$lib/components/dashboard/AssessmentDetailDrawer.svelte";
   import CreateElectionModal from "$lib/components/elections/CreateElectionModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
+  import PageHeading from "$lib/components/layout/PageHeading.svelte";
   import TeacherPicker from "$lib/components/teacher/TeacherPicker.svelte";
   import FeedbackBanner from "$lib/components/ui/FeedbackBanner.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
@@ -30,11 +31,28 @@
     await classState.load();
   });
 
-  const currentUserId = $derived((page.data.user as { id?: string } | null)?.id ?? null);
+  const currentUserId = $derived(page.data.user?.id ?? null);
   const isAdmin = $derived(userHasRole(page.data.user, "admin"));
   const canManage = $derived(userHasRole(page.data.user, "admin", "teacher"));
   const courseHeader = $derived(formatCourseHeader(profile.courseId, profile.curricularYear));
   const tracks = $derived(buildTimelineTracks(profile.units, classState.assessments));
+  const heading = $derived.by(() => {
+    const overview = classState.overview;
+    if (!overview) {
+      return {
+        title: "Turma",
+        description: "Representação da turma, unidades curriculares partilhadas e colegas.",
+      };
+    }
+    return {
+      title: "Turma",
+      description: `${overview.courseName} · ${overview.curricularYear}.º ano, ${overview.baseClass}.`,
+      meta: {
+        title: `${overview.courseCode} · ${overview.baseClass}`,
+        detail: overview.termLabel,
+      },
+    };
+  });
   const classPickerFields = $derived(classState.buildClassPickerFields(isAdmin));
 </script>
 
@@ -61,22 +79,7 @@
 >
   <div class="turma">
     <div class="turma-main">
-      <div class="head">
-        <div>
-          <h1>Turma</h1>
-          <p>
-            {classState.overview
-              ? `${classState.overview.courseName} · ${classState.overview.curricularYear}.º ano, ${classState.overview.baseClass}.`
-              : "Representação da turma, unidades curriculares partilhadas e colegas."}
-          </p>
-        </div>
-        {#if classState.overview}
-          <div class="meta-col num">
-            <strong>{classState.overview.courseCode} · {classState.overview.baseClass}</strong>
-            <span>{classState.overview.termLabel}</span>
-          </div>
-        {/if}
-      </div>
+      <PageHeading {...heading} />
 
       {#if classState.actionError}
         <div class="banner-slot">
@@ -221,45 +224,6 @@
     min-width: 0;
   }
 
-  .head {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: var(--text-page-title);
-    line-height: 1.1;
-    letter-spacing: var(--tracking-title);
-    font-weight: 800;
-  }
-
-  .head p {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-page-subtitle);
-    color: var(--color-text-muted);
-  }
-
-  .meta-col {
-    font-family: var(--font-mono);
-    white-space: nowrap;
-  }
-
-  .meta-col strong {
-    display: block;
-    font-size: var(--text-sm);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-  }
-
-  .meta-col span {
-    display: block;
-    margin-top: 3px;
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-  }
-
   .banner-slot {
     margin-top: var(--space-4);
   }
@@ -301,17 +265,6 @@
   }
 
   @media (min-width: 720px) {
-    .head {
-      flex-direction: row;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: var(--space-6);
-    }
-
-    .meta-col {
-      text-align: right;
-    }
-
     .facts {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

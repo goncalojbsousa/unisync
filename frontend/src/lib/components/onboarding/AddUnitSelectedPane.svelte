@@ -100,7 +100,7 @@
   </div>
 {/if}
 
-<div class="modal-actions">
+<div class="modal-actions wide">
   <Button variant="ghost" onclick={onCancel}>Cancelar</Button>
   <Button disabled={selectedCount === 0} onclick={onConfirm}>
     {#if selectedCount === 0}
@@ -288,14 +288,5 @@
 
   .retake-inline {
     padding-top: 0.15rem;
-  }
-
-  .modal-actions {
-    margin-top: auto;
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--space-3);
   }
 </style>

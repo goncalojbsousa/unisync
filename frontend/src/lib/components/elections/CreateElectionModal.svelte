@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { COURSE_OPTIONS, CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
   import Button from "$lib/components/ui/Button.svelte";
   import SelectInput from "$lib/components/ui/SelectInput.svelte";
   import SplitModal from "$lib/components/ui/SplitModal.svelte";
@@ -6,6 +7,7 @@
   import {
     getFutureDateIso,
     MAX_VOTING_DURATION_DAYS,
+    toDeadlineIso,
     validateVotingDeadline,
   } from "$lib/utils/dates";
 
@@ -20,16 +22,10 @@
     onCreate: (payload: CreateElectionPayload) => Promise<void> | void;
   }
 
-  const COURSE_OPTIONS = [
-    { value: "EI", label: "Engenharia Informática (EI)" },
-    { value: "ERSC", label: "Engenharia de Redes e Sistemas de Computadores (ERSC)" },
-  ];
-
-  const YEAR_OPTIONS = [
-    { value: "1", label: "1.º ano" },
-    { value: "2", label: "2.º ano" },
-    { value: "3", label: "3.º ano" },
-  ];
+  const ELECTION_COURSE_OPTIONS = COURSE_OPTIONS.map(({ value, label }) => ({
+    value,
+    label: `${label} (${value})`,
+  }));
 
   let { open, saving = false, errorMessage = null, onClose, onCreate }: Props = $props();
 
@@ -50,14 +46,14 @@
   });
 
   const selectedCourseLabel = $derived(
-    COURSE_OPTIONS.find((item) => item.value === courseCode)?.label ?? courseCode
+    ELECTION_COURSE_OPTIONS.find((item) => item.value === courseCode)?.label ?? courseCode
   );
 
   async function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
     localError = null;
 
-    const deadlineError = validateVotingDeadline(deadlineDate, deadlineTime || "18:00", "eleição");
+    const deadlineError = validateVotingDeadline(deadlineDate, deadlineTime, "eleição");
     if (deadlineError) {
       localError = deadlineError;
       return;
@@ -66,8 +62,7 @@
     await onCreate({
       courseCode,
       curricularYear: Number(curricularYear),
-      deadlineDate,
-      deadlineTime: deadlineTime || "18:00",
+      deadlineAt: toDeadlineIso(deadlineDate, deadlineTime),
       candidates: [],
     });
   }
@@ -99,14 +94,14 @@
     <SelectInput
       id="election-course"
       label="Curso"
-      options={COURSE_OPTIONS}
+      options={ELECTION_COURSE_OPTIONS}
       bind:value={courseCode}
     />
 
     <SelectInput
       id="election-year"
       label="Ano curricular"
-      options={YEAR_OPTIONS}
+      options={CURRICULAR_YEAR_OPTIONS}
       bind:value={curricularYear}
     />
 

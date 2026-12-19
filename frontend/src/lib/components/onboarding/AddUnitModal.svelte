@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ACTIVE_SEMESTER } from "@unisync/shared/semester";
   import { CURRICULAR_YEAR_OPTIONS } from "$lib/auth/constants";
   import AddUnitSelectedPane, {
     type DraftSelectionItem,
@@ -46,7 +47,7 @@
   const selectedItems = $derived(Object.values(selectedMap));
   const canHaveRetakes = $derived(studentYear > 1);
   const modalSubtitle = $derived(
-    `${getCourseLabel(courseId)} · ${studentYear}.º ano · 2025/26 · Podes selecionar várias de uma vez`
+    `${getCourseLabel(courseId)} · ${studentYear}.º ano · ${ACTIVE_SEMESTER.academicYear} · Podes selecionar várias de uma vez`
   );
 
   function toggleUnit(unit: CourseUnitOption) {

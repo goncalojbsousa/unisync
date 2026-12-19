@@ -14,21 +14,18 @@
   let prefs = $state<NotificationPrefsState>(loadNotificationPrefs());
 
   onMount(async () => {
-    prefs = loadNotificationPrefs();
     try {
-      const serverPrefs = await fetchNotificationPrefsApi();
-      prefs = serverPrefs;
-      saveNotificationPrefs(serverPrefs);
+      prefs = await fetchNotificationPrefsApi();
+      saveNotificationPrefs(prefs);
     } catch (err) {
       console.error("[perfil] Erro ao carregar preferências de avisos:", err);
     }
   });
 
   function toggle(id: NotificationPrefId, checked: boolean) {
-    const next = { ...prefs, [id]: checked };
-    prefs = next;
-    saveNotificationPrefs(next);
-    void saveNotificationPrefsApi(next).catch((err) => {
+    prefs = { ...prefs, [id]: checked };
+    saveNotificationPrefs(prefs);
+    void saveNotificationPrefsApi(prefs).catch((err) => {
       console.error("[perfil] Erro ao guardar preferências de avisos:", err);
     });
   }

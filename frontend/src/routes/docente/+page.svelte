@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { SEMESTER_WEEKS } from "@unisync/shared/semester";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
+  import PageHeading from "$lib/components/layout/PageHeading.svelte";
   import ConcludedProposalDetail from "$lib/components/proposals/ConcludedProposalDetail.svelte";
   import CandidateDateCard from "$lib/components/teacher/CandidateDateCard.svelte";
   import ClassProposalCard from "$lib/components/teacher/ClassProposalCard.svelte";
@@ -44,9 +46,7 @@
     await teacher.load();
   });
 
-  const teacherName = $derived(
-    (page.data.user as { name?: string } | null)?.name?.trim() || profile.userName || "Docente"
-  );
+  const teacherName = $derived(page.data.user?.name.trim() || profile.userName || "Docente");
   const courseHeader = $derived(formatCourseHeader(profile.courseId, profile.curricularYear));
   const tracks = $derived(buildTimelineTracks(profile.units, teacher.assessments));
 </script>
@@ -68,16 +68,14 @@
 >
   <div class="doc">
     <div class="doc-main">
-      <div class="head">
-        <div>
-          <h1>Vista docente</h1>
-          <p>Vê a carga da turma antes de marcar ou mudar uma avaliação.</p>
-        </div>
-        <div class="who num">
-          <strong>Semana {String(teacher.todayWeek).padStart(2, "0")} / 15</strong>
-          <span>{teacherName}</span>
-        </div>
-      </div>
+      <PageHeading
+        title="Vista docente"
+        description="Vê a carga da turma antes de marcar ou mudar uma avaliação."
+        meta={{
+          title: `Semana ${String(teacher.todayWeek).padStart(2, "0")} / ${SEMESTER_WEEKS}`,
+          detail: teacherName,
+        }}
+      />
 
       {#if teacher.isLoading || teacher.loadFailed}
         <PageStatusState
@@ -229,46 +227,6 @@
     min-width: 0;
   }
 
-  .head {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: var(--text-page-title);
-    line-height: 1.1;
-    letter-spacing: var(--tracking-title);
-    font-weight: 800;
-  }
-
-  .head p {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-page-subtitle);
-    color: var(--color-text-muted);
-  }
-
-  .who {
-    font-family: var(--font-mono);
-    white-space: nowrap;
-  }
-
-  .who strong {
-    display: block;
-    font-size: var(--text-sm);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: 0.04em;
-  }
-
-  .who span {
-    display: block;
-    margin-top: 3px;
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-  }
-
   .pick-wrap {
     margin-top: 1.625rem;
   }
@@ -330,17 +288,6 @@
 
     .doc-main {
       padding: var(--space-10) var(--space-10) 3.5rem;
-    }
-
-    .head {
-      flex-direction: row;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: var(--space-6);
-    }
-
-    .who {
-      text-align: right;
     }
 
     .decide {

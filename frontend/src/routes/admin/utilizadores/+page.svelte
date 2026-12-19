@@ -12,18 +12,24 @@
     updateManagedUserRole,
   } from "$lib/admin/users";
   import type { UserRole } from "$lib/auth/roles";
-  import AdminKpiGrid, { type AdminKpiItem } from "$lib/components/admin/AdminKpiGrid.svelte";
+  import type { AdminKpiItem } from "$lib/components/admin/AdminKpiGrid.svelte";
+  import AdminPage from "$lib/components/admin/AdminPage.svelte";
   import CreateUserModal from "$lib/components/admin/CreateUserModal.svelte";
   import EditUserModal from "$lib/components/admin/EditUserModal.svelte";
   import UsersTableCard from "$lib/components/admin/UsersTableCard.svelte";
   import AddAssessmentModal from "$lib/components/dashboard/AddAssessmentModal.svelte";
   import AppShell from "$lib/components/layout/AppShell.svelte";
-  import { buildSemesterWeeks, type DashboardAssessment } from "$lib/dashboard/data";
+  import {
+    buildSemesterWeeks,
+    type DashboardAssessment,
+    type NewAssessment,
+    sortByDate,
+  } from "$lib/dashboard/data";
   import { createAssessmentApi, fetchAssessments } from "$lib/dashboard/service";
   import { buildTimelineTracks } from "$lib/dashboard/timeline";
   import { formatCourseHeader } from "$lib/onboarding/catalog";
   import { DEFAULT_ONBOARDING_STATE, loadOnboardingState } from "$lib/onboarding/storage";
-  import { subscribeAssessmentChanges, subscribeElectionChanges } from "$lib/realtime/socket";
+  import { subscribeAssessmentChanges, subscribeRealtimeEvents } from "$lib/realtime/socket";
   import { normalizeSearchText } from "$lib/utils/text";
 
   let profile = $state(DEFAULT_ONBOARDING_STATE);
@@ -54,8 +60,8 @@
         })
         .catch((err) => console.error("[admin/utilizadores] Erro ao sincronizar avaliações:", err));
     });
-    const unsubElections = subscribeElectionChanges({
-      onClosed: () => {
+    const unsubElections = subscribeRealtimeEvents({
+      "election:closed": () => {
         void listManagedUsers()
           .then((loaded) => {
             users = loaded;
@@ -89,10 +95,8 @@
     }
   });
 
-  const currentUserId = $derived((page.data.user as { id?: string } | null)?.id ?? null);
-  const adminName = $derived(
-    (page.data.user as { name?: string } | null)?.name?.trim() || profile.userName || "Admin"
-  );
+  const currentUserId = $derived(page.data.user?.id ?? null);
+  const adminName = $derived(page.data.user?.name.trim() || profile.userName || "Admin");
   const courseHeader = $derived(formatCourseHeader(profile.courseId, profile.curricularYear));
   const unitsCount = $derived(buildTimelineTracks(profile.units, assessments).length);
   const personalWeeks = $derived(buildSemesterWeeks(assessments));
@@ -111,9 +115,7 @@
     });
   });
 
-  const editingUser = $derived(
-    editingUserId ? (users.find((item) => item.id === editingUserId) ?? null) : null
-  );
+  const editingUser = $derived(users.find((item) => item.id === editingUserId) ?? null);
 
   const kpiItems = $derived.by((): AdminKpiItem[] => {
     const studentsAndDelegates = users.filter(
@@ -222,12 +224,14 @@
     }
   }
 
-  async function handleAddAssessment(assessment: DashboardAssessment) {
+  async function handleAddAssessment(assessment: NewAssessment) {
+    errorMessage = null;
     try {
       const created = await createAssessmentApi(assessment);
-      assessments = [...assessments, created].sort((a, b) => a.date.localeCompare(b.date));
+      assessments = sortByDate([...assessments, created]);
     } catch (err) {
       console.error("[admin/utilizadores] Erro ao criar avaliação:", err);
+      errorMessage = "Não foi possível adicionar a avaliação. Tenta novamente.";
     }
   }
 </script>
@@ -254,45 +258,33 @@
     isAddAssessmentOpen = true;
   }}
 >
-  <div class="admin-page">
-    <header class="hero">
-      <p class="eyebrow">ADMINISTRAÇÃO · CONTAS INSTITUCIONAIS</p>
-      <h1 class="heading">Gestão de utilizadores</h1>
-      <p class="subtitle">
-        Gere contas @ipvc.pt, atribui papéis e controla o estado de acesso à plataforma.
-      </p>
-    </header>
-
-    <AdminKpiGrid items={kpiItems} ariaLabel="Resumo de utilizadores" />
-
-    {#if feedbackMessage}
-      <p class="banner is-success" role="status">{feedbackMessage}</p>
-    {:else if errorMessage}
-      <p class="banner is-error" role="alert">{errorMessage}</p>
-    {/if}
-
-    {#if isLoading}
-      <section class="loading-card">
-        <p class="loading-copy">A carregar utilizadores...</p>
-      </section>
-    {:else}
-      <UsersTableCard
-        users={filteredUsers}
-        {currentUserId}
-        {busyUserId}
-        bind:searchQuery
-        bind:roleFilter
-        bind:statusFilter
-        onEdit={(user) => {
-          editError = null;
-          editingUserId = user.id;
-        }}
-        onChangeRole={handleChangeRole}
-        onToggleBan={handleToggleBan}
-        onRemove={handleRemoveUser}
-      />
-    {/if}
-  </div>
+  <AdminPage
+    eyebrow="ADMINISTRAÇÃO · CONTAS INSTITUCIONAIS"
+    title="Gestão de utilizadores"
+    subtitle="Gere contas @ipvc.pt, atribui papéis e controla o estado de acesso à plataforma."
+    {kpiItems}
+    kpiLabel="Resumo de utilizadores"
+    {feedbackMessage}
+    {errorMessage}
+    {isLoading}
+    loadingLabel="A carregar utilizadores..."
+  >
+    <UsersTableCard
+      users={filteredUsers}
+      {currentUserId}
+      {busyUserId}
+      bind:searchQuery
+      bind:roleFilter
+      bind:statusFilter
+      onEdit={(user) => {
+        editError = null;
+        editingUserId = user.id;
+      }}
+      onChangeRole={handleChangeRole}
+      onToggleBan={handleToggleBan}
+      onRemove={handleRemoveUser}
+    />
+  </AdminPage>
 </AppShell>
 
 <CreateUserModal
@@ -307,7 +299,7 @@
 
 <EditUserModal
   user={editingUser}
-  isSelf={editingUser !== null && currentUserId !== null && editingUser.id === currentUserId}
+  isSelf={editingUser !== null && editingUser.id === currentUserId}
   saving={isSavingEdit}
   errorMessage={editError}
   onClose={() => {
@@ -326,76 +318,3 @@
   }}
   onAdd={handleAddAssessment}
 />
-
-<style>
-  .admin-page {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-  }
-
-  .hero {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .eyebrow {
-    margin: 0;
-    font-size: var(--text-eyebrow);
-    font-weight: 700;
-    font-family: var(--font-mono);
-    letter-spacing: var(--tracking-label);
-    color: var(--color-text-muted);
-  }
-
-  .heading {
-    margin: 0;
-    font-size: var(--text-page-title);
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    color: var(--color-text);
-    line-height: 1.15;
-  }
-
-  .subtitle {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-
-  .banner {
-    margin: 0;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-
-  .banner.is-success {
-    background-color: var(--color-tint-green-bg);
-    color: var(--color-tint-green-text);
-    border: 1px solid var(--color-border);
-  }
-
-  .banner.is-error {
-    background-color: var(--color-danger-bg);
-    color: var(--color-danger);
-    border: 1px solid var(--color-danger-border);
-  }
-
-  .loading-card {
-    background-color: var(--color-surface);
-    border: 0;
-    border-top: 1px solid var(--color-rule);
-    border-radius: 0;
-    padding: var(--space-5) 0 0;
-  }
-
-  .loading-copy {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-</style>

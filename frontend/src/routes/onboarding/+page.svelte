@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ACTIVE_SEMESTER } from "@unisync/shared/semester";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { COURSE_OPTIONS } from "$lib/auth/constants";
@@ -10,7 +11,6 @@
   import OnboardingUnitsStep from "$lib/components/onboarding/OnboardingUnitsStep.svelte";
   import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
   import {
-    COURSE_UNITS_CATALOG,
     type CourseUnitOption,
     getCourseLabel,
     getUnitsByCourse,
@@ -37,50 +37,30 @@
   const courseLabel = $derived(getCourseLabel(courseId));
   const retakeCount = $derived(units.filter((unit) => unit.isRetake).length);
   const existingUnitIds = $derived(units.map((unit) => unit.unitId));
-  const availableForYearCount = $derived(
-    getUnitsByCourse(courseId).filter((u) => String(u.curricularYear) === curricularYear).length
+  const courseUnits = $derived(getUnitsByCourse(courseId));
+  const yearUnits = $derived(
+    courseUnits.filter((u) => String(u.curricularYear) === curricularYear)
   );
-
   const recommendedUnits = $derived(
-    getUnitsByCourse(courseId).filter(
-      (u) =>
-        String(u.curricularYear) === curricularYear &&
-        u.semester === 1 &&
-        !existingUnitIds.includes(u.id)
+    yearUnits.filter(
+      (u) => u.semester === ACTIVE_SEMESTER.semester && !existingUnitIds.includes(u.id)
     )
   );
 
   const totalEcts = $derived(
-    units.reduce((sum, item) => {
-      const found = COURSE_UNITS_CATALOG.find((u) => u.id === item.unitId);
-      return sum + (found?.ects ?? 6);
-    }, 0)
+    units.reduce((sum, item) => sum + (courseUnits.find((u) => u.id === item.unitId)?.ects ?? 6), 0)
   );
 
+  // Ao mudar de curso ou de ano, tira as UCs de outro curso e os atrasos impossíveis no 1.º ano
   $effect(() => {
     if (!ready) return;
-    const validIds = new Set(getUnitsByCourse(courseId).map((item) => item.id));
     const isFirstYear = Number(curricularYear) <= 1;
-    let changed = false;
+    const kept = units.filter((item) => courseUnits.some((u) => u.id === item.unitId));
+    const hasInvalidRetake = isFirstYear && kept.some((item) => item.isRetake);
+    if (kept.length === units.length && !hasInvalidRetake) return;
 
-    const normalized = units
-      .filter((item) => {
-        const keep = validIds.has(item.unitId);
-        if (!keep) changed = true;
-        return keep;
-      })
-      .map((item) => {
-        if (isFirstYear && item.isRetake) {
-          changed = true;
-          return { ...item, isRetake: false };
-        }
-        return item;
-      });
-
-    if (changed) {
-      units = normalized;
-      persistDraft();
-    }
+    units = isFirstYear ? kept.map((item) => ({ ...item, isRetake: false })) : kept;
+    persistDraft();
   });
 
   onMount(() => {
@@ -115,21 +95,9 @@
     persistDraft();
   }
 
-  function handleQuickAddUnit(unit: CourseUnitOption) {
-    if (existingUnitIds.includes(unit.id)) return;
-    units = [...units, { ...toSelectedUnit(unit, Number(curricularYear)), isRetake: false }];
-    persistDraft();
-  }
-
-  function handleQuickAddAllRecommended() {
-    if (recommendedUnits.length === 0) return;
-    const studentYear = Number(curricularYear);
-    const toAdd = recommendedUnits.map((unit) => ({
-      ...toSelectedUnit(unit, studentYear),
-      isRetake: false,
-    }));
-    units = [...units, ...toAdd];
-    persistDraft();
+  // As UCs recomendadas são do ano do estudante, por isso nunca entram como atraso
+  function handleQuickAdd(unitsToAdd: CourseUnitOption[]) {
+    handleAddUnits(unitsToAdd.map((unit) => toSelectedUnit(unit, Number(curricularYear))));
   }
 
   function handleRemoveUnit(unitId: string) {
@@ -226,7 +194,7 @@
           <OnboardingCourseStep
             bind:courseId
             bind:curricularYear
-            {availableForYearCount}
+            availableForYearCount={yearUnits.length}
             onContinue={() => {
               persistDraft();
               step = 2;
@@ -242,8 +210,8 @@
             onOpenAddModal={() => {
               isAddModalOpen = true;
             }}
-            onQuickAddUnit={handleQuickAddUnit}
-            onQuickAddAllRecommended={handleQuickAddAllRecommended}
+            onQuickAddUnit={(unit) => handleQuickAdd([unit])}
+            onQuickAddAllRecommended={() => handleQuickAdd(recommendedUnits)}
             onUpdateUnitClass={handleUpdateUnitClass}
             onRemoveUnit={handleRemoveUnit}
             onBack={() => {

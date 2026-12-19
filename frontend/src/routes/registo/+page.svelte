@@ -67,7 +67,7 @@
   const passwordError = $derived.by(() => {
     if (errors.password) return errors.password;
     if (passwordTouched && password.length > 0 && password.length < MIN_PASSWORD_LENGTH) {
-      return `Faltam ${passwordMissingChars} ${passwordMissingChars === 1 ? "caractere" : "caracteres"} (mínimo ${MIN_PASSWORD_LENGTH}).`;
+      return passwordHelper;
     }
     return null;
   });

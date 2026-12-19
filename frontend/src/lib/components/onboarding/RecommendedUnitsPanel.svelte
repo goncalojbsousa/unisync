@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SEMESTER_LABEL } from "@unisync/shared/semester";
   import type { CourseUnitOption } from "$lib/onboarding/catalog";
 
   interface Props {
@@ -14,7 +15,7 @@
 <div class="suggestions-panel">
   <div class="suggestions-head">
     <div>
-      <h3 class="suggestions-title">Sugeridas para o {curricularYear}.º ano · 1.º semestre</h3>
+      <h3 class="suggestions-title">Sugeridas para o {curricularYear}.º ano · {SEMESTER_LABEL}</h3>
       <p class="suggestions-sub">
         Clica numa UC para adicionar de imediato ou importa todas de uma vez.
       </p>
@@ -31,7 +32,7 @@
         <span class="suggestion-acronym">{unit.acronym}</span>
         <span class="suggestion-info">
           <strong class="suggestion-name">{unit.name}</strong>
-          <span class="suggestion-meta">{unit.ects} ECTS · 1.º sem.</span>
+          <span class="suggestion-meta">{unit.ects} ECTS · {unit.semester}.º sem.</span>
         </span>
         <span class="suggestion-plus" aria-hidden="true">+</span>
       </button>

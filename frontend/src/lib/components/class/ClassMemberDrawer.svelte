@@ -1,43 +1,35 @@
 <script lang="ts">
+  import { SEMESTER_LABEL } from "@unisync/shared/semester";
   import { ROLE_SUMMARY } from "$lib/admin/users";
-  import type { UserRole } from "$lib/auth/roles";
+  import { normalizeRole } from "$lib/auth/roles";
   import type { ClassMember, ClassOverview } from "$lib/class/service";
   import MemberContactActions from "$lib/components/class/MemberContactActions.svelte";
+  import DetailRow from "$lib/components/ui/DetailRow.svelte";
   import Drawer from "$lib/components/ui/Drawer.svelte";
   import Pill from "$lib/components/ui/Pill.svelte";
-  import { getCourseLabel, getUserInitials } from "$lib/onboarding/catalog";
+  import { getCourseLabel } from "$lib/onboarding/catalog";
+  import { getUserInitials } from "$lib/utils/text";
 
   interface Props {
     member: ClassMember | null;
-    overview?: ClassOverview | null;
+    overview: ClassOverview | null;
     onClose: () => void;
   }
 
-  let { member, overview = null, onClose }: Props = $props();
+  let { member, overview, onClose }: Props = $props();
 
-  function resolveRole(role: string | undefined): UserRole {
-    if (role === "delegate" || role === "teacher" || role === "admin") return role;
-    return "student";
-  }
-
-  const roleKey = $derived(resolveRole(member?.role));
+  const roleKey = $derived(normalizeRole(member?.role));
   const roleInfo = $derived(ROLE_SUMMARY[roleKey]);
   const courseName = $derived(
     member?.courseId ? getCourseLabel(member.courseId) : (overview?.courseName ?? "—")
   );
-  const yearLabel = $derived(
-    member?.curricularYear
-      ? `${member.curricularYear}.º ano`
-      : overview
-        ? `${overview.curricularYear}.º ano`
-        : "—"
-  );
+  const year = $derived(member?.curricularYear ?? overview?.curricularYear);
+  const yearLabel = $derived(year ? `${year}.º ano` : "—");
   const classLabel = $derived(member?.className ?? overview?.baseClass ?? "—");
 </script>
 
 {#if member}
   <Drawer
-    open={true}
     kicker={roleKey === "delegate" ? "DELEGADO DA TURMA" : "DETALHES DO UTILIZADOR"}
     ariaLabel={`Informações de ${member.name}`}
     closeAriaLabel="Fechar informações do utilizador"
@@ -74,8 +66,8 @@
       <span class="section-kicker">INFORMAÇÃO ACADÉMICA</span>
 
       <dl class="details-list">
-        <div class="detail-row">
-          <span class="detail-icon icon-blue" aria-hidden="true">
+        <DetailRow tone="blue" label="NÚMERO DE ALUNO">
+          {#snippet icon()}
             <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <rect
                 x="2.5"
@@ -94,18 +86,16 @@
                 stroke-linecap="round"
               />
             </svg>
-          </span>
-          <div class="detail-copy">
-            <dt class="detail-label">NÚMERO DE ALUNO</dt>
-            <dd class="detail-value strong num">
-              {member.studentNumber ? `N.º ${member.studentNumber}` : "Não indicado"}
-            </dd>
-            <dd class="detail-sub">{member.email}</dd>
-          </div>
-        </div>
+          {/snippet}
 
-        <div class="detail-row">
-          <span class="detail-icon icon-amber" aria-hidden="true">
+          <dd class="strong num">
+            {member.studentNumber ? `N.º ${member.studentNumber}` : "Não indicado"}
+          </dd>
+          <dd class="sub">{member.email}</dd>
+        </DetailRow>
+
+        <DetailRow tone="amber" label="CURSO E ANO">
+          {#snippet icon()}
             <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <path
                 d="M9 3L2.5 6.25L9 9.5L15.5 6.25L9 3Z"
@@ -120,16 +110,14 @@
                 stroke-linecap="round"
               />
             </svg>
-          </span>
-          <div class="detail-copy">
-            <dt class="detail-label">CURSO E ANO</dt>
-            <dd class="detail-value strong">{courseName}</dd>
-            <dd class="detail-sub">{yearLabel} · {classLabel}</dd>
-          </div>
-        </div>
+          {/snippet}
 
-        <div class="detail-row">
-          <span class="detail-icon icon-teal" aria-hidden="true">
+          <dd class="strong">{courseName}</dd>
+          <dd class="sub">{yearLabel} · {classLabel}</dd>
+        </DetailRow>
+
+        <DetailRow tone="teal" label="ESTATUTO">
+          {#snippet icon()}
             <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <circle cx="9" cy="6.25" r="2.25" stroke="currentColor" stroke-width="1.4" />
               <path
@@ -139,17 +127,15 @@
                 stroke-linecap="round"
               />
             </svg>
-          </span>
-          <div class="detail-copy">
-            <dt class="detail-label">ESTATUTO</dt>
-            <dd class="detail-value strong">
-              {member.isWorkingStudent ? "Trabalhador-estudante" : "Regime normal"}
-            </dd>
-            <dd class="detail-sub">
-              {overview?.termLabel ?? "1.º semestre"}
-            </dd>
-          </div>
-        </div>
+          {/snippet}
+
+          <dd class="strong">
+            {member.isWorkingStudent ? "Trabalhador-estudante" : "Regime normal"}
+          </dd>
+          <dd class="sub">
+            {overview?.termLabel ?? SEMESTER_LABEL}
+          </dd>
+        </DetailRow>
       </dl>
     </section>
 
@@ -247,8 +233,7 @@
     white-space: nowrap;
   }
 
-  .section-kicker,
-  .detail-label {
+  .section-kicker {
     font-size: var(--text-2xs);
     font-weight: 700;
     font-family: var(--font-mono);
@@ -312,78 +297,6 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-  }
-
-  .detail-row {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: 0.65rem 0;
-    border-bottom: 1px solid var(--color-border-hairline);
-  }
-
-  .detail-row:first-child {
-    padding-top: 0;
-  }
-
-  .detail-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-
-  .detail-icon {
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-sm);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin-top: 0.1rem;
-  }
-
-  .detail-icon svg {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  .icon-blue {
-    background-color: var(--color-tint-blue-bg);
-    color: var(--color-tint-blue-text);
-  }
-
-  .icon-amber {
-    background-color: var(--color-tint-amber-bg);
-    color: var(--color-tint-amber-text);
-  }
-
-  .icon-teal {
-    background-color: var(--color-tint-teal-bg);
-    color: var(--color-tint-teal-text);
-  }
-
-  .detail-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    min-width: 0;
-  }
-
-  .detail-value {
-    margin: 0;
-    font-size: 0.84rem;
-    color: var(--color-text);
-    word-break: break-word;
-  }
-
-  .detail-value.strong {
-    font-weight: 700;
-  }
-
-  .detail-sub {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
   }
 
   .units-card {

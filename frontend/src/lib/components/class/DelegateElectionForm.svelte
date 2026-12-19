@@ -107,20 +107,28 @@
 {:else}
   <h2>Eleição do delegado</h2>
   <p class="description">
-    Escolhe quem vai representar a turma. Podes alterar o voto até ao prazo.
+    {#if election.canParticipate}
+      Escolhe quem vai representar a turma. Podes alterar o voto até ao prazo.
+    {:else}
+      Só os alunos do {election.curricularYear}.º ano de {election.courseName} podem votar.
+    {/if}
   </p>
 
   {#if election.candidates.length === 0}
-    <p class="empty-note">Ainda sem candidatos. Candidata-te abaixo para abrir a votação.</p>
+    <p class="empty-note">
+      Ainda sem candidatos.
+      {election.canParticipate ? "Candidata-te abaixo para abrir a votação." : ""}
+    </p>
   {:else}
     <div class="candidates">
       {#each election.candidates as candidate (candidate.userId)}
-        {@const isSelected = candidate.userId === selectedCandidateId}
+        {@const isSelected = election.canParticipate && candidate.userId === selectedCandidateId}
         <button
           type="button"
           class="candidate-option"
           class:selected={isSelected}
           aria-pressed={isSelected}
+          disabled={!election.canParticipate}
           onclick={() => {
             selectedCandidateId = candidate.userId;
           }}
@@ -142,33 +150,35 @@
       {/each}
     </div>
 
-    <div class="action-stack">
-      <Button
-        variant="dark"
-        size="lg"
-        fullWidth
-        disabled={!selectedCandidateId}
-        loading={isVoting}
-        onclick={handleConfirmVote}
-      >
-        Confirmar voto
-      </Button>
-      {#if isChangingVote}
+    {#if election.canParticipate}
+      <div class="action-stack">
         <Button
-          variant="ghost"
-          size="sm"
+          variant="dark"
+          size="lg"
           fullWidth
-          onclick={() => {
-            isChangingVote = false;
-          }}
+          disabled={!selectedCandidateId}
+          loading={isVoting}
+          onclick={handleConfirmVote}
         >
-          Cancelar alteração
+          Confirmar voto
         </Button>
-      {/if}
-    </div>
+        {#if isChangingVote}
+          <Button
+            variant="ghost"
+            size="sm"
+            fullWidth
+            onclick={() => {
+              isChangingVote = false;
+            }}
+          >
+            Cancelar alteração
+          </Button>
+        {/if}
+      </div>
+    {/if}
   {/if}
 
-  {#if !isAlreadyCandidate}
+  {#if election.canParticipate && !isAlreadyCandidate}
     <div class="nominate-section">
       {#if showNominateForm}
         <form class="nominate-form" onsubmit={handleSubmitNomination}>

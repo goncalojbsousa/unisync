@@ -11,7 +11,6 @@
     unitFilter: string;
     statusFilter: string;
     unitOptions: SelectOption[];
-    pageSize?: number;
     onMarkOfficial: (assessment: DashboardAssessment) => void;
     onEdit: (assessment: DashboardAssessment) => void;
     onDelete: (id: string) => void;
@@ -24,16 +23,17 @@
     unitFilter = $bindable("all"),
     statusFilter = $bindable("all"),
     unitOptions,
-    pageSize = 8,
     onMarkOfficial,
     onEdit,
     onDelete,
   }: Props = $props();
 
+  const PAGE_SIZE = 8;
+
   let confirmingDeleteId = $state<string | null>(null);
   let currentPage = $state(1);
 
-  const totalPages = $derived(Math.max(1, Math.ceil(assessments.length / pageSize)));
+  const totalPages = $derived(Math.max(1, Math.ceil(assessments.length / PAGE_SIZE)));
 
   $effect(() => {
     void searchQuery;
@@ -47,7 +47,7 @@
   });
 
   const pagedAssessments = $derived(
-    assessments.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+    assessments.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
   );
 </script>
 
@@ -58,7 +58,7 @@
   searchPlaceholder="Pesquisar UC, título ou tipo..."
   bind:searchQuery
   totalItems={assessments.length}
-  {pageSize}
+  pageSize={PAGE_SIZE}
   {currentPage}
   isEmpty={pagedAssessments.length === 0}
   emptyTitle="Sem avaliações encontradas"

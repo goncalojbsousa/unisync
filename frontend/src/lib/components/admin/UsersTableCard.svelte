@@ -12,7 +12,6 @@
     searchQuery: string;
     roleFilter: string;
     statusFilter: string;
-    pageSize?: number;
     onEdit: (user: ManagedUser) => void;
     onChangeRole: (userId: string, role: UserRole) => void;
     onToggleBan: (userId: string, shouldBan: boolean) => void;
@@ -26,17 +25,18 @@
     searchQuery = $bindable(""),
     roleFilter = $bindable("all"),
     statusFilter = $bindable("all"),
-    pageSize = 8,
     onEdit,
     onChangeRole,
     onToggleBan,
     onRemove,
   }: Props = $props();
 
+  const PAGE_SIZE = 8;
+
   let confirmingRemoveId = $state<string | null>(null);
   let currentPage = $state(1);
 
-  const totalPages = $derived(Math.max(1, Math.ceil(users.length / pageSize)));
+  const totalPages = $derived(Math.max(1, Math.ceil(users.length / PAGE_SIZE)));
 
   $effect(() => {
     void searchQuery;
@@ -49,7 +49,7 @@
     if (currentPage > totalPages) currentPage = totalPages;
   });
 
-  const pagedUsers = $derived(users.slice((currentPage - 1) * pageSize, currentPage * pageSize));
+  const pagedUsers = $derived(users.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE));
 </script>
 
 <AdminTableShell
@@ -59,7 +59,7 @@
   searchPlaceholder="Pesquisar por nome ou email..."
   bind:searchQuery
   totalItems={users.length}
-  {pageSize}
+  pageSize={PAGE_SIZE}
   {currentPage}
   isEmpty={pagedUsers.length === 0}
   emptyTitle="Sem utilizadores encontrados"

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { ACTIVE_SEMESTER } from "@unisync/shared/semester";
   import BrandLogo from "$lib/components/ui/BrandLogo.svelte";
-  import { getUserInitials, type SelectedUnit } from "$lib/onboarding/catalog";
+  import type { SelectedUnit } from "$lib/onboarding/catalog";
+  import { getUserInitials } from "$lib/utils/text";
   import OnboardingStepper from "./OnboardingStepper.svelte";
 
   interface Props {
@@ -55,7 +57,9 @@
       </div>
       <div class="stat-box">
         <span class="stat-label">Semestre ativo</span>
-        <strong class="stat-value">1.º · 2025/26</strong>
+        <strong class="stat-value"
+          >{ACTIVE_SEMESTER.semester}.º · {ACTIVE_SEMESTER.academicYear}</strong
+        >
       </div>
       <div class="stat-box">
         <span class="stat-label">UCs escolhidas</span>

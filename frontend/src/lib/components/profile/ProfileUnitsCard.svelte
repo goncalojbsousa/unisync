@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SEMESTER_SHORT_LABEL } from "@unisync/shared/semester";
   import ProfileSection from "$lib/components/profile/ProfileSection.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import ListSlider from "$lib/components/ui/ListSlider.svelte";
@@ -12,7 +13,6 @@
   import { normalizeSearchText } from "$lib/utils/text";
 
   interface Props {
-    courseId: string;
     units: SelectedUnit[];
     assessmentsCount: number;
     onChangeClass: (unitId: string, className: string) => void;
@@ -64,15 +64,9 @@
   });
 
   $effect(() => {
-    searchQuery;
-    selectedYear;
+    void searchQuery;
+    void selectedYear;
     currentPage = 1;
-  });
-
-  $effect(() => {
-    if (currentPage > totalPages) {
-      currentPage = totalPages;
-    }
   });
 
   function getClassesForUnit(unit: SelectedUnit): string[] {
@@ -107,7 +101,7 @@
     <dl class="stats">
       <div>
         <MonoLabel as="dt">Inscritas</MonoLabel>
-        <dd>{units.length} {units.length === 1 ? "UC" : "UCs"} · 1.º sem.</dd>
+        <dd>{units.length} {units.length === 1 ? "UC" : "UCs"} · {SEMESTER_SHORT_LABEL}</dd>
       </div>
       <div>
         <MonoLabel as="dt">Em atraso</MonoLabel>
@@ -137,7 +131,7 @@
       </p>
     </div>
   {:else}
-    {#if units.length > 4 || availableYears.length > 1}
+    {#if units.length > PAGE_SIZE || availableYears.length > 1}
       <div class="toolbar">
         {#if availableYears.length > 1}
           <SegmentedControl
@@ -146,7 +140,7 @@
             label="Ano curricular"
           />
         {/if}
-        {#if units.length > 4}
+        {#if units.length > PAGE_SIZE}
           <input
             type="search"
             class="search"
@@ -171,7 +165,7 @@
                 {unit.acronym}
               </span>
               <span class="yr" class:late={unit.isRetake}>
-                {unit.curricularYear}.º ano · {unit.isRetake ? "em atraso" : "1.º sem."}
+                {unit.curricularYear}.º ano · {unit.isRetake ? "em atraso" : SEMESTER_SHORT_LABEL}
               </span>
             </div>
             <h3>{unit.name}</h3>

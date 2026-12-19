@@ -7,8 +7,8 @@
   import Button from "$lib/components/ui/Button.svelte";
   import MonoLabel from "$lib/components/ui/MonoLabel.svelte";
   import type { ElectionItem } from "$lib/elections/service";
-  import { getUserInitials } from "$lib/onboarding/catalog";
   import { getProposalTotalVotes, type ProposalItem } from "$lib/proposals/data";
+  import { getUserInitials } from "$lib/utils/text";
 
   interface Props {
     delegate: ClassMember | null;

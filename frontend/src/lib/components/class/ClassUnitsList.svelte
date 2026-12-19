@@ -5,7 +5,7 @@
 
   interface Props {
     units: ClassUnitSummary[];
-    onSelectPendingUnit?: (unitAcronym: string) => void;
+    onSelectPendingUnit: (unitAcronym: string) => void;
   }
 
   let { units, onSelectPendingUnit }: Props = $props();
@@ -39,24 +39,17 @@
           </span>
           <span class="name">{unit.name}</span>
           <span class="count num">{unit.assessmentsCount} aval.</span>
-          {#if unit.pendingCount > 0 && onSelectPendingUnit}
+          {#if unit.pendingCount > 0}
             <button
               type="button"
-              class="status pending is-action"
+              class="status pending"
               onclick={() => onSelectPendingUnit(unit.acronym)}
             >
               <i aria-hidden="true"></i>
               <span>{unit.pendingCount} por confirmar</span>
             </button>
           {:else}
-            <span class="status" class:pending={unit.pendingCount > 0}>
-              {#if unit.pendingCount > 0}
-                <i aria-hidden="true"></i>
-                {unit.pendingCount} por confirmar
-              {:else}
-                Em dia
-              {/if}
-            </span>
+            <span class="status">Em dia</span>
           {/if}
         </li>
       {/each}
@@ -165,7 +158,14 @@
   }
 
   .status.pending {
+    border: 0;
+    background: transparent;
+    padding: 0.2rem 0.45rem;
+    margin-right: -0.45rem;
+    border-radius: var(--radius-sm);
     color: var(--color-info-text);
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
   }
 
   .status.pending i {
@@ -175,22 +175,12 @@
     background-color: var(--color-info-dot);
   }
 
-  .status.is-action {
-    border: 0;
-    background: transparent;
-    padding: 0.2rem 0.45rem;
-    margin-right: -0.45rem;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    transition: background-color var(--transition-fast);
-  }
-
   @media (hover: hover) and (pointer: fine) {
-    .status.is-action:hover {
+    .status.pending:hover {
       background-color: var(--color-tint-blue-bg);
     }
 
-    .status.is-action:hover span {
+    .status.pending:hover span {
       text-decoration: underline;
       text-underline-offset: 3px;
     }

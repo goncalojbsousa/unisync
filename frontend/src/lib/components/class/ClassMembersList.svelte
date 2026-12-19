@@ -7,7 +7,7 @@
   interface Props {
     members: ClassMember[];
     totalCount: number;
-    onSelectMember?: (member: ClassMember) => void;
+    onSelectMember: (member: ClassMember) => void;
   }
 
   let { members, totalCount, onSelectMember }: Props = $props();
@@ -33,57 +33,30 @@
     <ul class="rows">
       {#each visibleMembers as member (member.id)}
         <li class="row-item">
-          {#if onSelectMember}
-            <button type="button" class="row is-clickable" onclick={() => onSelectMember(member)}>
-              <span class="avatar" aria-hidden="true"
-                ><Avatar name={member.name} image={member.image} /></span
-              >
-              <div class="identity">
-                <span class="name">
-                  <strong>{member.name}</strong>
-                  {#if member.isCurrentUser}
-                    <Pill tone="mid">Tu</Pill>
-                  {/if}
-                </span>
-                <span class="email">{member.email}</span>
-              </div>
-              <span class="role" class:delegate={member.role === "delegate"}>
-                {#if member.role === "delegate"}
-                  <i aria-hidden="true"></i>
-                  Delegado
-                {:else if member.role === "admin"}
-                  Admin
-                {:else}
-                  Estudante
+          <button type="button" class="row" onclick={() => onSelectMember(member)}>
+            <span class="avatar" aria-hidden="true"
+              ><Avatar name={member.name} image={member.image} /></span
+            >
+            <div class="identity">
+              <span class="name">
+                <strong>{member.name}</strong>
+                {#if member.isCurrentUser}
+                  <Pill tone="mid">Tu</Pill>
                 {/if}
               </span>
-            </button>
-          {:else}
-            <div class="row">
-              <span class="avatar" aria-hidden="true"
-                ><Avatar name={member.name} image={member.image} /></span
-              >
-              <div class="identity">
-                <span class="name">
-                  <strong>{member.name}</strong>
-                  {#if member.isCurrentUser}
-                    <Pill tone="mid">Tu</Pill>
-                  {/if}
-                </span>
-                <span class="email">{member.email}</span>
-              </div>
-              <span class="role" class:delegate={member.role === "delegate"}>
-                {#if member.role === "delegate"}
-                  <i aria-hidden="true"></i>
-                  Delegado
-                {:else if member.role === "admin"}
-                  Admin
-                {:else}
-                  Estudante
-                {/if}
-              </span>
+              <span class="email">{member.email}</span>
             </div>
-          {/if}
+            <span class="role" class:delegate={member.role === "delegate"}>
+              {#if member.role === "delegate"}
+                <i aria-hidden="true"></i>
+                Delegado
+              {:else if member.role === "admin"}
+                Admin
+              {:else}
+                Estudante
+              {/if}
+            </span>
+          </button>
         </li>
       {/each}
     </ul>
@@ -142,17 +115,12 @@
   }
 
   .row {
-    width: 100%;
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: 0.8125rem 0;
     border: 0;
     background: transparent;
     text-align: left;
-  }
-
-  .row.is-clickable {
     margin: 0 -0.75rem;
     width: calc(100% + 1.5rem);
     padding: 0.8125rem 0.75rem;
@@ -162,7 +130,7 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .row.is-clickable:hover {
+    .row:hover {
       background-color: var(--color-bg-subtle);
     }
   }
