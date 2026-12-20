@@ -40,6 +40,12 @@ bun run db:seed
 bun run dev
 ```
 
+Para correr os testes (precisam do MongoDB ligado e usam a base de dados `unisync_test`, apagada no fim):
+
+```bash
+bun run test
+```
+
 Endereços locais:
 
 - Frontend: `http://localhost:5173`

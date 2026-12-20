@@ -13,6 +13,7 @@
     "dev:frontend": "bun --filter @unisync/frontend dev",
     "build": "bun --filter @unisync/frontend build",
     "typecheck": "bun --filter '*' typecheck",
+    "test": "bun --filter '*' test",
     "format": "bun ./node_modules/@biomejs/biome/bin/biome format --write .",
     "lint": "bun ./node_modules/@biomejs/biome/bin/biome lint .",
     "check": "bun ./node_modules/@biomejs/biome/bin/biome check --write .",
