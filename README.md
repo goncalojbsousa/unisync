@@ -68,3 +68,22 @@ bun run db:seed --reset
 ```
 
 O seed cria também 15 alunos de exemplo em cada turma (13 cursos, 3 anos, turmas A a C), com a mesma palavra-passe. O email segue o formato `aluno.<curso><ano><turma><número>@ipvc.pt`, por exemplo `aluno.ei1a01@ipvc.pt` ou `aluno.tur3c15@ipvc.pt`.
+
+## Produção (MongoDB Atlas)
+
+Em desenvolvimento é usado o MongoDB local. Em produção é usado o endereço do Atlas definido em `MONGODB_URI`: se faltar, ou se não for possível ligar, o backend não arranca.
+
+1. Em [cloud.mongodb.com](https://cloud.mongodb.com), criar um utilizador em **Database Access** e autorizar o IP do servidor em **Network Access**.
+2. Copiar o endereço em **Connect > Drivers** e acrescentar o nome da base de dados: `...mongodb.net/unisync?...`.
+3. Definir no serviço de deploy as variáveis de `backend/.env.production.example`. Para usar o Atlas a partir do próprio computador, copiar esse ficheiro para `backend/.env.production`.
+4. Popular o Atlas com os mesmos dados do seed local, incluindo as contas de teste (usa o `backend/.env.production`):
+
+```bash
+bun run db:seed:prod
+```
+
+5. Arrancar o backend em modo de produção:
+
+```bash
+bun run start:backend
+```

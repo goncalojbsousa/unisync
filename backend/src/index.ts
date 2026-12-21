@@ -17,12 +17,19 @@ const EXPIRY_CHECK_INTERVAL_MS = 60_000;
 
 // arranque do servidor: liga ao mongo, cria os indices e abre a porta http
 async function bootstrap() {
-  // se o mongo estiver desligado o servidor arranca na mesma e avisa
+  // sem mongo: em producao o servidor nao arranca, em desenvolvimento arranca na mesma e avisa
   try {
     await connectMongo();
     await ensureIndexes();
     console.log("[db] Ligado ao MongoDB e índices verificados com sucesso.");
   } catch (error) {
+    if (env.isProduction) {
+      console.error(
+        "[db] Não foi possível ligar ao MongoDB. Confirma o MONGODB_URI e os IPs autorizados no Atlas.",
+        error instanceof Error ? error.message : error
+      );
+      process.exit(1);
+    }
     console.warn(
       "[db] Não foi possível ligar ao MongoDB no arranque. Inicia o container com `bun run db:up`.",
       error instanceof Error ? error.message : error

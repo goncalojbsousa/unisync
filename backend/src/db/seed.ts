@@ -16,7 +16,7 @@ import { seedStudents } from "./seed/students.seed";
 const shouldReset = process.argv.includes("--reset");
 
 async function resetDevCollections() {
-  if (env.nodeEnv === "production") {
+  if (env.isProduction) {
     throw new Error("Não é permitido usar --reset em produção.");
   }
 

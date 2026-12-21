@@ -11,6 +11,7 @@
     "dev": "bun run --parallel dev:backend dev:frontend",
     "dev:backend": "bun --filter @unisync/backend dev",
     "dev:frontend": "bun --filter @unisync/frontend dev",
+    "start:backend": "bun --filter @unisync/backend start",
     "build": "bun --filter @unisync/frontend build",
     "typecheck": "bun --filter '*' typecheck",
     "test": "bun --filter '*' test",
@@ -20,7 +21,8 @@
     "db:up": "docker compose up -d mongodb",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f mongodb",
-    "db:seed": "bun --filter @unisync/backend db:seed"
+    "db:seed": "bun --filter @unisync/backend db:seed",
+    "db:seed:prod": "bun --filter @unisync/backend db:seed:prod"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11"

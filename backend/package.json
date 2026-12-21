@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/index.ts",
-    "start": "bun run src/index.ts",
+    "start": "NODE_ENV=production bun run src/index.ts",
     "db:seed": "bun run src/db/seed.ts",
+    "db:seed:prod": "NODE_ENV=production bun run src/db/seed.ts",
     "test": "bun test",
     "typecheck": "bun ../node_modules/typescript/bin/tsc --noEmit"
   },
