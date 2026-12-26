@@ -18,6 +18,7 @@ import type { ApiErrorResponse } from "./types/api";
 import { socketEngine } from "./ws/socket";
 
 // cria a aplicacao elysia com todas as rotas, por esta ordem:
+// - serveFrontend: so em producao, responde aos pedidos das paginas do frontend
 // - onError: trata os erros de todas as rotas e responde sempre no formato da api
 //   (tem de vir primeiro, o elysia so aplica os hooks as rotas registadas depois)
 // - cors: so o frontend pode chamar a api, com cookies (credentials)
@@ -25,8 +26,9 @@ import { socketEngine } from "./ws/socket";
 // - better auth em /api/auth (registo, login, logout, sessao e admin)
 // - socket.io: os pedidos em /socket.io passam para o motor do socket
 // - api rest em /api/v1
-export function createApp() {
+export function createApp(serveFrontend?: (request: Request) => Response | undefined) {
   return new Elysia({ name: "unisync-api" })
+    .onRequest(({ request }) => serveFrontend?.(request))
     .onError(({ code, error, set }): ApiErrorResponse => {
       if (error instanceof AppError) {
         set.status = error.status;

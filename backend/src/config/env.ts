@@ -27,7 +27,9 @@ function readMongodbUri(): string {
   return uri;
 }
 
-// endereco publico do servico
+// endereco publico do servico, definido automaticamente pelo render
+const renderUrl = process.env.RENDER_EXTERNAL_URL;
+
 // configuracao do servidor, lida uma vez no arranque
 // os valores por defeito servem para desenvolvimento local
 export const env = {
@@ -35,12 +37,12 @@ export const env = {
   host: readEnv("HOST", "0.0.0.0"),
   port: Number(readEnv("PORT", "3000")),
   // endereco do frontend, usado no cors e no better auth
-  webOrigin: readEnv("WEB_ORIGIN", "http://localhost:5173"),
+  webOrigin: readEnv("WEB_ORIGIN", renderUrl ?? "http://localhost:5173"),
   mongodbUri: readMongodbUri(),
   // segredo usado pelo better auth para assinar as sessoes (mudar em producao)
   betterAuthSecret: readEnv(
     "BETTER_AUTH_SECRET",
     "dev-only-secret-change-before-production-32chars"
   ),
-  betterAuthUrl: readEnv("BETTER_AUTH_URL", "http://localhost:3000"),
+  betterAuthUrl: readEnv("BETTER_AUTH_URL", renderUrl ?? "http://localhost:3000"),
 } as const;

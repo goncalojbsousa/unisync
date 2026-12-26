@@ -1,0 +1,19 @@
+# Deploy no Render: um único serviço serve a API, o Socket.IO e o frontend
+services:
+  - type: web
+    name: unisync
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: bun install --frozen-lockfile && bun run build
+    startCommand: cd backend && bun run start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: BUN_VERSION
+        value: 1.4.5
+      # pedido no painel ao criar o serviço
+      - key: MONGODB_URI
+        sync: false
+      # gerado pelo Render
+      - key: BETTER_AUTH_SECRET
+        generateValue: true

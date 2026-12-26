@@ -87,3 +87,9 @@ bun run db:seed:prod
 ```bash
 bun run start:backend
 ```
+
+### Deploy no Render
+
+O `render.yaml` cria um único serviço gratuito, em que o backend serve também o frontend. No Render: **New > Blueprint**, escolher o repositório e preencher o `MONGODB_URI`. O segredo e os endereços públicos são definidos automaticamente.
+
+No Atlas, autorizar em **Network Access** os IPs do serviço (**Connect > Outbound** no Render).
